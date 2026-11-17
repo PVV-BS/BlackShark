@@ -48,7 +48,7 @@ type
   TSchemeParser     = TVirtualTree<TSchemeShape>;
   TSchemeParserNode = TSchemeParser.PVirtualTreeNode;
   TListSchemeItems  = TListDual<TSchemeShape>;
-  TMapSchemeItems   = TBinTreeTemplate<int32, TSchemeShape>;
+  TMapSchemeItems   = TAvlTree<int32, TSchemeShape>;
 
   TSchemeShape = class
   private
@@ -281,8 +281,8 @@ type
   private
     type
       TSchemClasses        = THashTable<AnsiString, TSchemeShapeClass>;
-      TSchemClassesDicLoad = TBinTreeTemplate<int32, TSchemeShapeClass>;
-      TSchemClassesDicSave = TBinTreeTemplate<TSchemeShapeClass, int32>;
+      TSchemClassesDicLoad = TAvlTree<int32, TSchemeShapeClass>;
+      TSchemClassesDicSave = TAvlTree<TSchemeShapeClass, int32>;
   private
     FTree: TSchemeParser;
     FFileScheme: string;
@@ -937,39 +937,38 @@ begin
   if (NewID < 0) or FItems.Find(NewID, i) then
     exit;
   if FItems.Find(Shape.ID, i) and (Shape = i) then
-    FItems.Remove(Shape.ID);
+    FItems.Delete(Shape.ID);
   FItems.Add(NewID, Shape);
 end;
 
-function TSchemeModel.OnCreateSchemeItem(
-  Shape: TSchemeShape): TListSchemeItems.PListItem;
+function TSchemeModel.OnCreateSchemeItem(Shape: TSchemeShape): TListSchemeItems.PListItem;
 begin
   if Shape <> Self then
-    begin
+  begin
     Result := FListItems.PushToEnd(Shape);
     if not (Loading) then
-      begin
+    begin
       Shape.ID := CurrentID;
-      end;
+    end;
     if Assigned(FOnCreateShape) then
       FOnCreateShape(Shape);
-    end else
+  end
+  else
     Result := nil;
 end;
 
-procedure TSchemeModel.OnDeleteSchemeItem(Shape: TSchemeShape;
-  ListItem: TListSchemeItems.PListItem);
+procedure TSchemeModel.OnDeleteSchemeItem(Shape: TSchemeShape; ListItem: TListSchemeItems.PListItem);
 var
   n: TSchemeParserNode;
 begin
   FListItems.Remove(ListItem);
-  FItems.Remove(Shape.ID);
+  FItems.Delete(Shape.ID);
   if Shape.FNode <> nil then
-    begin
+  begin
     n := Shape.FNode;
     Shape.FNode := nil;
     FTree.DeleteNode(n, true, false);
-    end;
+  end;
 
   if (Shape <> Self) and Assigned(FOnDeleteShape) then
     FOnDeleteShape(Shape);
@@ -981,10 +980,10 @@ begin
     exit;
   { the Node is free by FTree.Clear, otherewise outside by user }
   if Node.Data.FNode <> nil then
-    begin
+  begin
     Node.Data.FNode := nil;
     FreeAndNil(Node.Data);
-    end;
+  end;
 end;
 
 procedure TSchemeModel.OnNodeLoad(Node: TSchemeParser.PVirtualTreeNode;
@@ -1114,6 +1113,7 @@ end;
 
 procedure TSchemeModel.Save(Stream: TStream);
 var
+  key: TSchemeShapeClass;
   cl_id: int32;
   l: int32;
   cl_name: AnsiString;
@@ -1121,17 +1121,17 @@ begin
   { save dictionary of shape classes }
   l := SaveDic.Count;
   Stream.Write(l, 4);
-  if SaveDic.Iterator.SetToBegin(cl_id) then
+  if SaveDic.IterateFirst(key, cl_id) then
     repeat
-    { id }
-    Stream.Write(cl_id, 4);
-    cl_name := StringToAnsi(SaveDic.Iterator.CurrentNode.Key.ClassName);
-    l := length(cl_name);
-    { len name }
-    Stream.Write(l, 4);
-    { name }
-    Stream.Write(cl_name[1], l);
-    until not SaveDic.Iterator.Next(cl_id);
+      { id }
+      Stream.Write(cl_id, 4);
+      cl_name := StringToAnsi(key.ClassName);
+      l := length(cl_name);
+      { len name }
+      Stream.Write(l, 4);
+      { name }
+      Stream.Write(cl_name[1], l);
+    until not SaveDic.IterateNext(key, cl_id);
   inherited;
 end;
 

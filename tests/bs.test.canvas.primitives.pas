@@ -285,9 +285,14 @@ type
 implementation
 
 uses
-  bs.config, bs.align, bs.utils, bs.mesh.primitives;
+    bs.config
+  , bs.align
+  , bs.utils
+  , bs.mesh.primitives
+  ;
 
 { TBSTestCanvasPrimitive }
+
 constructor TBSTestCanvasPrimitive.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
@@ -311,6 +316,7 @@ begin
 end;
 
 { TBSTestCanvasTriangle }
+
 constructor TBSTestCanvasTriangle.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
@@ -403,6 +409,7 @@ begin
 end;
 
 { TBSTestCanvasLines }
+
 constructor TBSTestCanvasLines.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
@@ -422,6 +429,7 @@ begin
 end;
 
 { TBSTestCanvasPath }
+
 constructor TBSTestCanvasPath.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
@@ -911,6 +919,7 @@ begin
 end;
 
 { TBSTestLayout }
+
 constructor TBSTestLayout.Create(ARenderer: TBlackSharkRenderer);
 var
   layout: TCanvasLayout;
@@ -930,13 +939,16 @@ begin
   root.Position2d := vec2(20.0, 20.0);
   root.BanScalableMode := true;
   root.Build;
+  root.Data.Caption := 'root';
   // root.Anchors[aRight] := true;
   // root.Anchors[aBottom] := true;
   layout := TCanvasLayout.Create(canvas, root);
   layout.Size := vec2(120, 150);
   layout.BanScalableMode := true;
   layout.Build;
-  layout.align := TObjectAlign.oaLeft;
+  layout.Align := TObjectAlign.oaLeft;
+  layout.Data.Caption := 'layout';
+  //layout.Color := BS_CL_MAROON;
   child := TRectangle.Create(canvas, layout);
   child.Fill := false;
   child.WidthLine := 3;
@@ -1031,8 +1043,7 @@ begin
   end;
 end;
 
-function TBSTestLayout.OnSelectInstance
-  (Instance: PRendererGraphicInstance): Pointer;
+function TBSTestLayout.OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
 var
   res: TBlackSharkSelectorBB;
 begin
@@ -1216,6 +1227,7 @@ begin
 end;
 
 { TBSTestCanvasLines2 }
+
 constructor TBSTestCanvasLines2.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;

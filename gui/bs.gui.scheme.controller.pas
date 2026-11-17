@@ -201,7 +201,7 @@ type
     FListSelected: TListItemDual;
     FListSelectedNoVisual: TListItemDual;
     DropedToSchemeRegion: ISchemeItemVisual;
-    AcceptingSchemeRegions: TBinTreeTemplate<ISchemeItemVisual, ISchemeItemVisual>;
+    AcceptingSchemeRegions: TAvlTree<ISchemeItemVisual, ISchemeItemVisual>;
     FOnSelectChangeSchemeItem: TSchemeItemVisualEvent;
     FSelected: ISchemeItemVisual;
     FIsResizing: boolean;
@@ -222,7 +222,7 @@ type
     FScale: BSFloat;
     FDrawGrid: boolean;
     FNeedUpdate: TListVec<ISchemeItemVisual>;
-    FViewportPositions: TBinTreeTemplate<TSchemeBlock, TVec2f>;
+    FViewportPositions: TAvlTree<TSchemeBlock, TVec2f>;
     FEventAfterLoadLevel: IBEmptyEvent;
   private
     class var VisualClasses: THashTable<string, ISchemeItemVisualClass>;
@@ -1051,7 +1051,7 @@ begin
   FViewedBlock := FModel;
   FListSelected := TListItemDual.Create;
   FListSelectedNoVisual := TListItemDual.Create;
-  AcceptingSchemeRegions := TBinTreeTemplate<ISchemeItemVisual, ISchemeItemVisual>.Create(@PtrCmp);
+  AcceptingSchemeRegions := TAvlTree<ISchemeItemVisual, ISchemeItemVisual>.Create(@PtrCmp);
   FScale := 1.0;
   FDrawGrid := true;
   FGridStep := 10;
@@ -1059,7 +1059,7 @@ begin
   FGridColor := BS_CL_GRAY;
   FGridColor2 := BS_CL_GREEN;
   FGridOpacity := 10;
-  FViewportPositions := TBinTreeTemplate<TSchemeBlock, TVec2f>.Create(@PtrCmp);
+  FViewportPositions := TAvlTree<TSchemeBlock, TVec2f>.Create(@PtrCmp);
   FEventAfterLoadLevel := CreateEmptyEvent;
 end;
 
@@ -1212,7 +1212,7 @@ begin
   url := StringToAnsi(IntToStr(Shape.ID));
   try
     if Shape is TSchemeBlock then
-      FViewportPositions.Remove(TSchemeBlock(Shape));
+      FViewportPositions.Delete(TSchemeBlock(Shape));
     if Assigned(FOnDeleteItem) and (Shape.View <> nil) then
       FOnDeleteItem(ISchemeItemVisual(Shape.View));
   finally
@@ -1818,7 +1818,7 @@ var
   old_pos: TVec2f;
 begin
   if FViewedBlock <> nil then
-    FViewportPositions.AddOrReplaceValue(FViewedBlock, GetViewPortPosition);
+    FViewportPositions.UpdateOrInsert(FViewedBlock, GetViewPortPosition);
   if FViewedBlock <> Value then
     SaveThemeCurrentBlock;
   FViewedBlock := Value;
@@ -2029,8 +2029,8 @@ begin
 
   while AcceptingSchemeRegions.Count > 0 do
   begin
-    DropedToSchemeRegion := AcceptingSchemeRegions.Root.Key;
-    AcceptingSchemeRegions.Remove(DropedToSchemeRegion);
+    DropedToSchemeRegion := AcceptingSchemeRegions.RootKey;
+    AcceptingSchemeRegions.Delete(DropedToSchemeRegion);
     if FDrawGrid then
     begin
       { align on grid }

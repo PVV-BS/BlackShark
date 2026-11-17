@@ -233,8 +233,6 @@ procedure GenerateCubicHermiteSpline(InBaseVertexes: PArrayVec3f; CountBaseVerte
 
 procedure GenerateCubicSpline(InBaseVertexes: PArrayVec3f; CountBaseVertexes: int32; var OutSplineVertexes: TListVec3f; SmoothingFactor: BSFloat);
 
-procedure CreateBorder(SourceShape, DestinationShape: TMesh; Width: BSFloat; Closed: boolean = true);
-
 implementation
 
   uses
@@ -456,8 +454,7 @@ begin
   Shape.CalcBoundingBox(true);
 end;
 
-procedure GenerateImage(Shape: TMesh;
-  const Size: TVec2f; const TexRect: TRectBSf);
+procedure GenerateImage(Shape: TMesh;  const Size: TVec2f; const TexRect: TRectBSf);
 begin
   TBlackSharkFactoryShapesP.GeneratePlane(Shape, Size);
   Shape.Write(0, TVertexComponent.vcTexture1, vec2(TexRect.Left, TexRect.Top + TexRect.Height));
@@ -466,43 +463,43 @@ begin
   Shape.Write(3, TVertexComponent.vcTexture1, vec2(TexRect.Left + TexRect.Width, TexRect.Top + TexRect.Height));
 end;
 
-procedure ConvertToLines(SourceShape,
-  DestinationShape: TMesh);
+procedure ConvertToLines(SourceShape, DestinationShape: TMesh);
 type
   TEdge = record
-    case boolean of
-    true:
+    case byte of
+    0:
     (index1: int32;
       index2: int32);
-    false: (indexes: array[0..1] of int32);
+    1: (indexes: array[0..1] of int32);
+    2: (value: int64);
   end;
 
 var
-  edges: TBinTree<int32>;
+  edges: TAvlTree<TEdge, int32>;
   val: int32;
 
   procedure AddEdg(const edg: TEdge);
   var
     edge_inv: TEdge;
   begin
-  edge_inv.index1 := edg.index2;
-  edge_inv.index2 := edg.index1;
-  if edges.Find(@edg, SizeOf(TEdge), val) then
+    edge_inv.index1 := edg.index2;
+    edge_inv.index2 := edg.index1;
+    if edges.Find(edg, val) then
     begin
-    edges.Remove(@edg, SizeOf(TEdge));
-    edges.Remove(@edge_inv, SizeOf(TEdge));
-    exit;
+      edges.Delete(edg);
+      edges.Delete(edge_inv);
+      exit;
     end;
-  edges.Add(@edg, SizeOf(TEdge), edg.index1+1);
-  edges.Add(@edge_inv, SizeOf(TEdge), edg.index2+1);
+    edges.Add(edg, edg.index1+1);
+    edges.Add(edge_inv, edg.index2+1);
   end;
 
   procedure AddVrtex(const edg: TEdge);
   begin
-  DestinationShape.Indexes.Add(DestinationShape.CountVertex);
-  DestinationShape.AddVertex(SourceShape.ReadPoint(edg.index1));
-  DestinationShape.Indexes.Add(DestinationShape.CountVertex);
-  DestinationShape.AddVertex(SourceShape.ReadPoint(edg.index2));
+    DestinationShape.Indexes.Add(DestinationShape.CountVertex);
+    DestinationShape.AddVertex(SourceShape.ReadPoint(edg.index1));
+    DestinationShape.Indexes.Add(DestinationShape.CountVertex);
+    DestinationShape.AddVertex(SourceShape.ReadPoint(edg.index2));
   end;
 
 var
@@ -510,11 +507,11 @@ var
   n: byte;
   edge: TEdge;
 begin
-  edges := TBinTree<int32>.Create;
+  edges := TAvlTree<TEdge, int32>.Create(@Int64Cmp);
   if SourceShape.DrawingPrimitive = GL_TRIANGLES then
-    begin
+  begin
     for i := 0 to SourceShape.Indexes.Count div 3 - 1 do
-      begin
+    begin
       k := i*3;
       edge.index1 := SourceShape.Indexes.Items[k];
       edge.index2 := SourceShape.Indexes.Items[k+1];
@@ -525,29 +522,31 @@ begin
       edge.index1 := edge.index2;
       edge.index2 := SourceShape.Indexes.Items[k];
       AddEdg(edge);
-      end;
+    end;
     n := 0;
     for i := 0 to SourceShape.Indexes.Count - 1 do
-      begin
+    begin
       edge.indexes[n] := SourceShape.Indexes.Items[i];
       if n = 1 then
+      begin
+        if edges.Find(edge, val) then
         begin
-        if edges.Find(@edge, SizeOf(TEdge), val) then
-          begin
           DestinationShape.Indexes.Add(DestinationShape.CountVertex);
           DestinationShape.AddVertex(SourceShape.ReadPoint(edge.index1));
           DestinationShape.Indexes.Add(DestinationShape.CountVertex);
           DestinationShape.AddVertex(SourceShape.ReadPoint(edge.index2));
           edge.index1 := edge.index2;
           n := 1;
-          end else
+        end
+        else
           continue;
-        end else
+      end
+      else
         inc(n);
-      end;
-    end else
+    end;
+  end else
   if SourceShape.DrawingPrimitive = GL_TRIANGLE_STRIP then
-    begin
+  begin
     edge.index1 := SourceShape.Indexes.Items[0];
     edge.index2 := SourceShape.Indexes.Items[1];
     AddVrtex(edge);
@@ -555,177 +554,39 @@ begin
     edge.index2 := SourceShape.Indexes.Items[0];
     AddVrtex(edge);
     for i := 1 to SourceShape.Indexes.Count - 3 do
-      begin
+    begin
       edge.index1 := SourceShape.Indexes.Items[i];
       edge.index2 := SourceShape.Indexes.Items[i+2];
       AddVrtex(edge);
-      end;
+    end;
     edge.index1 := SourceShape.Indexes.Items[SourceShape.Indexes.Count - 2];
     edge.index2 := SourceShape.Indexes.Items[SourceShape.Indexes.Count - 1];
     AddVrtex(edge);
-    end else
+  end else
   if SourceShape.DrawingPrimitive = GL_TRIANGLE_FAN then
-    begin
+  begin
     for i := 1 to SourceShape.Indexes.Count - 2 do
-      begin
+    begin
       edge.index1 := SourceShape.Indexes.Items[i];
       edge.index2 := SourceShape.Indexes.Items[i+1];
       AddVrtex(edge);
-      end;
+    end;
     if SourceShape.Indexes.Items[1] <> SourceShape.Indexes.Items[SourceShape.Indexes.Count - 1] then
-      begin
+    begin
       edge.index1 := SourceShape.Indexes.Items[0];
       edge.index2 := SourceShape.Indexes.Items[1];
       AddVrtex(edge);
       edge.index1 := SourceShape.Indexes.Items[0];
       edge.index2 := SourceShape.Indexes.Items[SourceShape.Indexes.Count - 1];
       AddVrtex(edge);
-      end;
-
     end;
+
+  end;
   edges.Free;
   DestinationShape.CalcBoundingBox(true);
 end;
 
-type
-  TEdge = record
-    normal: TVec3f;
-    case int8 of
-    0:
-    (index1: int32;
-      index2: int32);
-    1: (indexes: array[0..1] of int32);
-    2: (key: int64);
-  end;
-
-procedure CreateBorder(SourceShape,
-  DestinationShape: TMesh; Width: BSFloat; Closed: boolean = true);
-
-var
-  edges: TBinTree<TEdge>;
-  edges_index: TBinTree<TEdge>;
-  path: TListVec3f;
-  val: TEdge;
-  edge, edge2: TEdge;
-  n, v1, v2, v3: TVec3f;
-  k, i: int32;
-  ok: boolean;
-
-  procedure AddEdg(const edg: TEdge);
-  var
-    edge_inv: TEdge;
-  begin
-  edge_inv.index1 := edg.index2;
-  edge_inv.index2 := edg.index1;
-  edge_inv.normal := edg.normal;
-  if (edges.Find(@edg, SizeOf(TEdge), val)) or (edges.Find(@edge_inv, SizeOf(TEdge), val)) then
-    exit;
-  edges.Add(@edg, SizeOf(TEdge), edg);
-  edges_index.Add(edg.index1, edg);
-  edges_index.Add(edg.index2, edg);
-  end;
-
-begin
-  edges := TBinTree<TEdge>.Create;
-  edges_index := TBinTree<TEdge>.Create(nil);
-  path := TListVec3f.Create;
-  if SourceShape.DrawingPrimitive = GL_TRIANGLES then
-  begin
-    for i := 0 to SourceShape.Indexes.Count div 3 - 1 do
-    begin
-      k := i*3;
-      v1 := SourceShape.ReadPoint(k);
-      v2 := SourceShape.ReadPoint(k+1);
-      v3 := SourceShape.ReadPoint(k+2);
-      n := VecNormalize(VecCross(v2-v1, v3-v1));
-      n.x := abs(n.x);
-      n.y := abs(n.y);
-      n.z := abs(n.z);
-      edge.normal := n;
-      edge.index1 := SourceShape.Indexes.Items[k];
-      edge.index2 := SourceShape.Indexes.Items[k+1];
-      AddEdg(edge);
-      edge.index1 := edge.index2;
-      edge.index2 := SourceShape.Indexes.Items[k+2];
-      AddEdg(edge);
-      edge.index1 := edge.index2;
-      edge.index2 := SourceShape.Indexes.Items[k];
-      AddEdg(edge);
-    end;
-
-    edge := edges.Root.Value;
-    edges.Remove(@edges, SizeOf(TEdge));
-    while edges.Count > 0 do
-    begin
-      ok := false;
-      while edges_index.Find(edge.index2, edge2) do
-      begin
-        edges_index.Remove(edge.index2);
-        if (edge2.index1 = edge.index1) and (edge2.index2 = edge.index1) then
-          continue else
-        begin
-          ok := true;
-          break;
-        end;
-      end;
-      if not ok then
-      begin
-        while edges_index.Find(edge.index1, edge2) do
-        begin
-          edges_index.Remove(edge.index1);
-          if (edge2.index1 = edge.index1) and (edge2.index2 = edge.index1) then
-            continue else
-          begin
-            ok := true;
-            break;
-          end;
-        end;
-      end;
-      path.Add(SourceShape.ReadPoint(edge.index1));
-      path.Add(SourceShape.ReadPoint(edge.index2));
-      edges.Remove(@edges, SizeOf(TEdge));
-      if not ok then
-      begin
-        GeneratePath2d(DestinationShape, path.ShiftData[0], path.Count, Width, Closed, true);
-        path.Count := 0;
-        edge := edges.Root.Value;
-      end else
-      begin
-        edge := edge2;
-      end;
-    end;
-  end else
-  if SourceShape.DrawingPrimitive = GL_TRIANGLE_STRIP then
-  begin
-    i := SourceShape.Indexes.Count - 1;
-    while i > 0 do
-    begin
-      path.Add(SourceShape.ReadPoint(i));
-      dec(i, 2);
-    end;
-    i := 0;
-    while i < SourceShape.Indexes.Count - 1 do
-    begin
-      path.Add(SourceShape.ReadPoint(i));
-      inc(i, 2);
-    end;
-    GeneratePath2d(DestinationShape, path.ShiftData[0], path.Count, Width, Closed, true);
-  end else
-  if SourceShape.DrawingPrimitive = GL_TRIANGLE_FAN then
-  begin
-    for i := 1 to SourceShape.Indexes.Count - 1 do
-      path.Add(SourceShape.ReadPoint(i));
-    path.Add(SourceShape.ReadPoint(1));
-    GeneratePath2d(DestinationShape, path.ShiftData[0], path.Count, Width, Closed);
-  end;
-  path.Free;
-  edges.Free;
-  edges_index.Free;
-  //DestinationShape.CalcBoundingBox(true);
-end;
-
-class procedure TBlackSharkFactoryShapesP.GenerateArrow2d(
-  Shape: TMesh; ALength, Width, LenTip, WidthTip: BSFloat);
+class procedure TBlackSharkFactoryShapesP.GenerateArrow2d(Shape: TMesh; ALength, Width, LenTip, WidthTip: BSFloat);
 var
   half_len, half_w: BSFloat;
   i: int8;

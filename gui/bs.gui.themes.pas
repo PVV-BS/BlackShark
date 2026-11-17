@@ -121,7 +121,7 @@ type
   TStyleGroup = class
   private
   type
-    TStyleItems = TBinTreeTemplate<AnsiString, TStyleItem>;
+    TStyleItems = TAvlTree<AnsiString, TStyleItem>;
   private
     FCaption: AnsiString;
     FTheme: TBTheme;
@@ -163,8 +163,8 @@ type
     SaveDic: TSchemClassesDicSave;
     function OnSaveGetTypeID(StyleItem: TStyleItemClass): int32;
     function OnLoadGetStyleClass(ID: int32): TStyleItemClass;
-    class var RegistredStyleItems: TBinTreeTemplate<AnsiString, TStyleItemClass>;
-    class var RegistredStyleItemsByTypeName: TBinTreeTemplate<AnsiString, TStyleItemClass>;
+    class var RegistredStyleItems: TAvlTree<AnsiString, TStyleItemClass>;
+    class var RegistredStyleItemsByTypeName: TAvlTree<AnsiString, TStyleItemClass>;
     class constructor Create;
     class destructor Destroy;
   protected
@@ -289,8 +289,8 @@ end;
 
 class constructor TBTheme.Create;
 begin
-  RegistredStyleItems := TBinTreeTemplate<AnsiString, TStyleItemClass>.Create(@StrCmpA);
-  RegistredStyleItemsByTypeName := TBinTreeTemplate<AnsiString, TStyleItemClass>.Create(@StrCmpA);
+  RegistredStyleItems := TAvlTree<AnsiString, TStyleItemClass>.Create;
+  RegistredStyleItemsByTypeName := TAvlTree<AnsiString, TStyleItemClass>.Create;
 end;
 
 function TBTheme.CreateStyleGroup(const URL: AnsiString): TStyleGroup;
@@ -529,7 +529,7 @@ var
   k: AnsiString;
 begin
   k := AnsiUp(StyleItemClass.TypeName);
-  if (RegistredStyleItemsByTypeName.FindNode(k) = nil) then
+  if not RegistredStyleItemsByTypeName.Exists(k) then
   begin
     RegistredStyleItems.Add(AnsiUp(StringToAnsi(StyleItemClass.ClassName)), StyleItemClass);
     RegistredStyleItemsByTypeName.Add(k, StyleItemClass);
@@ -538,6 +538,7 @@ end;
 
 function TBTheme.Save(Stream: TStream): boolean;
 var
+  k: AnsiString;
   id: int32;
   i: int32;
   val: TStyleItemClass;
@@ -552,14 +553,14 @@ begin
       node.DeleteChilds;
     { save a dictionary of types }
     id := 0;
-    if RegistredStyleItems.Iterator.SetToBegin(val) then
+    if RegistredStyleItems.IterateFirst(k, val) then
     repeat
       SaveDic.Items[val] := id;
       child := node.AddChild('it');
       child.AddAttribute('id', id);
-      child.AddAttribute('name', RegistredStyleItems.Iterator.CurrentNode.Key);
+      child.AddAttribute('name', k);
       inc(id);
-    until not RegistredStyleItems.Iterator.Next(val);
+    until not RegistredStyleItems.IterateNext(k, val);
 
     for i := 0 to NodeComponents.CountChilds - 1 do
     begin
@@ -626,12 +627,15 @@ begin
 end;
 
 procedure TStyleGroup.Clear;
+var
+  k: AnsiString;
+  style: TStyleItem;
 begin
-  if StyleItems.Iterator.SetToBegin then
+  if StyleItems.IterateFirst(k, style) then
   repeat
-    StyleItems.Iterator.CurrentNode.Value.Free;
-  until not StyleItems.Iterator.Next;
-  StyleItems.Clear(true);
+    Style.Free;
+  until not StyleItems.IterateNext(k, style);
+  StyleItems.Clear;
 end;
 
 constructor TStyleGroup.Create(const AURL: AnsiString; ATheme: TBTheme);
@@ -639,7 +643,7 @@ begin
   FTheme := ATheme;
   FCaption := GetEndNameFromPath(AURL);
   FURL := AURL;
-  StyleItems := TStyleItems.Create(@StrCmpA);
+  StyleItems := TStyleItems.Create;
 end;
 
 destructor TStyleGroup.Destroy;
@@ -687,6 +691,7 @@ end;
 
 procedure TStyleGroup.Save;
 var
+  k: AnsiString;
   it: TStyleItem;
   node, child: TheXmlNode;
   i: int32;
@@ -699,7 +704,7 @@ begin
   else
     node.DeleteChilds;
 
-  if StyleItems.Iterator.SetToBegin(it) then
+  if StyleItems.IterateFirst(k, it) then
   repeat
     child := node.AddChild('prop');
     { id }
@@ -707,7 +712,7 @@ begin
     { name of the property }
     child.AddAttribute('nm', it.FCaption);
     it.Save(child);
-  until not StyleItems.Iterator.Next(it);
+  until not StyleItems.IterateNext(k, it);
 
   for i := 0 to _NodeInTree.CountChilds - 1 do
   begin
@@ -855,7 +860,7 @@ begin
   end else
   begin
     m.Code := GetCodePointerSet(Instance, PropInfo);
-    name := TObject.MethodName(m.Code);
+    name := StringToAnsi(TObject.MethodName(m.Code));
     if Assigned(m.Code) then
     begin
       m.Data := Instance;

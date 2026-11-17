@@ -30,6 +30,7 @@ interface
 uses
     bs.basetypes
   , bs.collections
+  , bs.events
   , bs.scene
   , bs.scene.objects
   , bs.shader
@@ -184,12 +185,13 @@ type
     FParentTransforms: TMatrix4f;
     FAniUpdater: IBAnimationLinearFloat;
     FAniUpdaterObserver: IBAnimationLinearFloatObsrv;
+    FCreateBeforeDrawObserver: IBeforeSceneDrawEventObserver;
     procedure SetAnimation(const Value: string);
     procedure FindRoots;
     procedure DoStartAnimation;
     procedure DoStopAnimation;
     procedure SetSkin(const Value: TGraphicObject);
-    procedure BeforeDrawObject({%H-}Item: TGraphicObject);
+    procedure BeforeDrawScene({%H-}const AData: BEmpty);
     procedure LinkBonesToVertexes;
     procedure DoRecalcAnimation; inline;
     procedure RecalcAnimation; inline;
@@ -339,7 +341,7 @@ begin
   DoRecalcAnimation;
 end;
 
-procedure TSkeleton.BeforeDrawObject(Item: TGraphicObject);
+procedure TSkeleton.BeforeDrawScene(const AData: BEmpty);
 var
   duration: BSFloat;
   frame: PSkeletonFrame;
@@ -362,6 +364,7 @@ begin
   end;
 
   RecalcAnimation;
+  FSkin.Shader.UseProgram(false);
   if FCalculateOnGPU and Assigned(CurrentTransformsUniform) then
     glUniformMatrix4fv(CurrentTransformsUniform.Location, FCurrentTrasforms.Count, GL_FALSE, FCurrentTrasforms.ShiftData[0]);
   { enforce to update the timer in order to off an application idle }
@@ -452,15 +455,14 @@ begin
 
   FCurrentFrame := 0;
   FindRoots;
-  FSkin.AddBeforeDrawMethod(BeforeDrawObject);
+  FCreateBeforeDrawObserver := CreateBeforeDrawObserver(FRenderer.EventBeforeDraw, BeforeDrawScene);
   if FCalculateOnGPU then
   begin
     FSkinShaderAnim := FSkin.Shader;
     FSkinShaderAnim._AddRef;
     if FSkin.Mesh.HasComponent(TVertexComponent.vcTexture1) then
-    begin
       FSkin.Shader := BSShaderManager.Load('', TBlackSharkSkeletonTexturedShader, true)
-    end else
+    else
       FSkin.Shader := BSShaderManager.Load('', TBlackSharkSingleColorAniShader, true);
 
     {$ifdef DEBUG_BS}
@@ -586,12 +588,12 @@ begin
   BSWriteMsg('TSkeleton.DoStopAnimation begin');
   {$endif}
 
+  FCreateBeforeDrawObserver := nil;
   if FCalculateOnGPU then
   begin
     if not FSkin.Mesh.HasComponent(vcBones) or not Assigned(FSkinShaderAnim) then
       exit;
     FSkin.DrawInstance := FSkinDrawInstanceMethod;
-    FSkin.DelBeforeDrawMethod(BeforeDrawObject);
     FSkin.Shader := FSkinShaderAnim;
     BSShaderManager.FreeShader(FSkinShaderAnim);
     FSkinShaderAnim := nil;

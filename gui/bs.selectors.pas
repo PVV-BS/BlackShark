@@ -48,7 +48,7 @@ type
 
   { TBlackSharkSelectorInstances }
 
-  TTreeGraphicItems =  TBinTreeTemplate<PRendererGraphicInstance, Pointer>;
+  TTreeGraphicItems =  TAvlTree<PRendererGraphicInstance, Pointer>;
   { can return any user association (Pointer) with instance; when coming a event deselect this
     association will send as parameter in TBlackSharkSelectorInstances.OnUnSelectObjectProc }
   TOnSelectObjectProc = function (Instance: PRendererGraphicInstance): Pointer of object;
@@ -342,14 +342,15 @@ end;
 
 procedure TBlackSharkSelectorInstances.RecoverySelected;
 var
+  k: PRendererGraphicInstance;
   associate: Pointer;
   no_eof: boolean;
 begin
-  no_eof := FSelectedTree.Iterator.SetToBegin(associate);
+  no_eof := FSelectedTree.IterateFirst(k, associate);
   while no_eof do
   begin
-    Canvas.Renderer.Scene.InstanceSetSelected(FSelectedTree.Iterator.CurrentNode.Key.Instance, true);
-    no_eof := FSelectedTree.Iterator.Next(associate);
+    Canvas.Renderer.Scene.InstanceSetSelected(k.Instance, true);
+    no_eof := FSelectedTree.IterateNext(k, associate);
   end;
 end;
 
@@ -401,16 +402,17 @@ end;
 
 procedure TBlackSharkSelectorInstances.ResetSelected(Silent: boolean);
 var
+  k: PRendererGraphicInstance;
   associate: Pointer;
   no_eof: boolean;
 begin
-  no_eof := FSelectedTree.Iterator.SetToBegin(associate);
+  no_eof := FSelectedTree.IterateFirst(k, associate);
   while no_eof do
   begin
-    Canvas.Renderer.Scene.InstanceSetSelected(FSelectedTree.Iterator.CurrentNode.Key.Instance, false);
+    Canvas.Renderer.Scene.InstanceSetSelected(k.Instance, false);
     if not Silent and Assigned(FOnUnSelectInstance) then
-      FOnUnSelectInstance(FSelectedTree.Iterator.CurrentNode.Key, associate);
-    no_eof := FSelectedTree.Iterator.Next(associate);
+      FOnUnSelectInstance(k, associate);
+    no_eof := FSelectedTree.IterateNext(k, associate);
   end;
   FSelectedTree.Clear;
 end;
@@ -436,23 +438,23 @@ begin
       FOnUnSelectInstance(Instance, tmp);
     end;
   end;
-  FSelectedTree.Remove(Instance);
+  FSelectedTree.Delete(Instance);
   Canvas.Renderer.Scene.InstanceSetSelected(Instance.Instance, false);
 end;
 
 procedure TBlackSharkSelectorInstances.ReselectAll;
 var
-  associate: Pointer;
-  no_eof: boolean;
+  pairs: TArray<TAvlTreePair<PRendererGraphicInstance, Pointer>>;
+  i: Integer;
 begin
-  no_eof := FSelectedTree.Iterator.SetToBegin(associate);
-  while no_eof do
+  pairs := FSelectedTree.Pairs;
+  FSelectedTree.Clear;
+  for i := 0 to Length(pairs) - 1 do
   begin
     if Assigned(FOnUnSelectInstance) then
-      FOnUnSelectInstance(FSelectedTree.Iterator.CurrentNode.Key, associate);
+      FOnUnSelectInstance(pairs[i].Key, pairs[i].Value);
     if Assigned(FOnSelectInstance) then
-      FSelectedTree.Iterator.CurrentNode.Value := FOnSelectInstance(FSelectedTree.Iterator.CurrentNode.Key);
-    no_eof := FSelectedTree.Iterator.Next(associate);
+      FSelectedTree.Add(pairs[i].Key, FOnSelectInstance(pairs[i].Value));
   end;
 end;
 
@@ -500,7 +502,7 @@ begin
       begin
         if FSelectedTree.Find(gi, tmp) then
         begin
-          FSelectedTree.Remove(gi);
+          FSelectedTree.Delete(gi);
           FOnUnSelectInstance(gi, tmp);
         end;
       end;
@@ -847,6 +849,7 @@ var
 begin
   Lines.Clear;
   Lines.BeginUpdate;
+
   bb.Max := FSelectItem.Instance.Owner.Mesh.FBoundingBox.Max +   BSConfig.VoxelSize;
   bb.Min := FSelectItem.Instance.Owner.Mesh.FBoundingBox.Min + (-BSConfig.VoxelSize);
 
@@ -873,6 +876,7 @@ begin
     FillZMin;
   FillZ;
   Lines.EndUpdate;
+  Lines.Position := FSelectItem.Instance.Position;
 end;
 
 procedure TBlackSharkSelectorBB.HideDragArea;

@@ -1364,7 +1364,7 @@ begin
     Stream.Read({%H-}buf[0], SizeOf(buf));
     for j := 0 to SizeOf(buf) - 1 do
     begin
-      Signatures.FindSoft(@buf[j], SizeOf(buf) - j, decoder);
+      Signatures.Find(@buf[j], SizeOf(buf) - j, decoder);
       if Assigned(decoder) and (decoder^.SignatureBoundaryBegin >= j) and
         (decoder^.SignatureBoundaryEnd <= j) then
       begin
@@ -1381,7 +1381,7 @@ begin
   if Ext <> '' then
   begin
     upExt := AnsiUp(Ext);
-    Extentions.FindSoft(@upExt[1], Length(upExt), decoder);
+    Extentions.Find(@upExt[1], Length(upExt), decoder);
     if Assigned(decoder) then
     begin
       Result := decoder^.Codec.Create;

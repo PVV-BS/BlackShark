@@ -450,7 +450,7 @@ type
     FOnSelectProcessor: TOnSelectSchemeItem;
     Selector: TBlackSharkSelectorInstances;
     SelectorsBB: TListVec<TBlackSharkSelectorBB>;
-    SelectorsUsed: TBinTreeTemplate<TSchemeItemVisual, TBlackSharkSelectorBB>;
+    SelectorsUsed: TAvlTree<TSchemeItemVisual, TBlackSharkSelectorBB>;
     Grid: TGrid;
     SmallGrid: TGrid;
 {$IFDEF debug_scheme}
@@ -2388,7 +2388,7 @@ begin
   Selector.OnUnSelectInstance := UnSelectInstance;
 
   SelectorsBB := TListVec<TBlackSharkSelectorBB>.Create;
-  SelectorsUsed := TBinTreeTemplate<TSchemeItemVisual, TBlackSharkSelectorBB>.Create(@PtrCmp);
+  SelectorsUsed := TAvlTree<TSchemeItemVisual, TBlackSharkSelectorBB>.Create(@PtrCmp);
   ObsrvMDownOnSceen := ARenderer.EventMouseDown.CreateObserver(GUIThread, MouseDownOnScreen);
   // ObsrvMDragDrop := AScene.EventEndDrag.CreateObserver(GUIThread, EndDrag);
   ObsrvMUpOnSceen := ARenderer.EventMouseUp.CreateObserver(GUIThread, OnMouseUp);
@@ -2520,7 +2520,7 @@ begin
   end;
   if Assigned(Item.Selector) then
   begin
-    SelectorsUsed.Remove(Item);
+    SelectorsUsed.Delete(Item);
     Item.Selector.SelectItem := nil;
     SelectorsBB.Add(Item.Selector);
     Item.Selector := nil;

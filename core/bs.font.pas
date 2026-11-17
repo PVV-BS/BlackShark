@@ -2838,19 +2838,16 @@ end;
 
 destructor TFontParser.Destroy;
 var
+  key: AnsiString;
   proc: PProcParse;
 begin
-  Signs.Iterator.SetToBegin(proc);
-  while proc <> nil do
-    begin
-    dispose(proc);
-    Signs.Iterator.Next(proc);
-    end;
+  if Signs.IterateFirst(key, proc) then
+    repeat
+      dispose(proc);
+    until not Signs.IterateNext(key, proc);
   Signs.Free;
   GlyphOffsets.Free;
-  //Symblols.Free;
   flags.free;
-  //TListGlyphPoints.UnInit(@Points);
   inherited;
 end;
 
@@ -3998,7 +3995,6 @@ var
   glyph_dst: PGlyph;
   edgeNormal: TVec2f;
   edgeNormalBefore: TVec2f;
-  MyFile: TextFile;
 
   procedure AddPoint(const APoint: TVec3f);
   var

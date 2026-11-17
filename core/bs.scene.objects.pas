@@ -72,15 +72,16 @@ type
     OpacityUniform: PShaderParametr;
     MVPUniform: PShaderParametr;
 
-    procedure BeforeDraw({%H-}Item: TGraphicObject); inline;
   protected
     procedure SetShader(const AShader: TBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     procedure ChangedMesh; override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure DrawVertexs(Instance: PRendererGraphicInstance);
+    procedure AfterDraw({%H-}Item: TGraphicObject); override;
     { bind vertexes componets }
     procedure BindVBO; inline;
-    procedure DrawVertexs(Instance: PRendererGraphicInstance);
     procedure Clear; override;
     procedure Restore; override;
     property VBO_Vertexes: GLUint read FVBO_Vertexes;
@@ -104,7 +105,6 @@ type
     FReplaceColor: boolean;
     AreaUVUniform: PShaderParametr;
     HLSUniform: PShaderParametr;
-    procedure BeforeDrawSetData({%H-}Item: TGraphicObject);
   private
     procedure SetReplaceColor(const Value: boolean);
   protected
@@ -117,6 +117,7 @@ type
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     destructor Destroy; override;
     class function CreateMesh: TMesh; override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
     property Texture: PTextureArea read FTexture write SetTexture;
     property ReplaceColor: boolean read FReplaceColor write SetReplaceColor;
   end;
@@ -132,7 +133,6 @@ type
   TColoredVertexes = class(TObjectVertexes)
   strict private
     ColorUniform: PShaderParametr;
-    procedure BeforeDrawSetData({%H-}Item: TGraphicObject);
   private
     FColor: TColor4f;
   protected
@@ -141,6 +141,7 @@ type
     procedure SetShader(const AShader: TBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
   end;
 
   {  }
@@ -176,7 +177,6 @@ type
     ColorUniform: PShaderParametr;
     StrokeLenUniform: PShaderParametr;
     FStrokeLength: BSFloat;
-    procedure BeforeDraw({%H-}Item: TGraphicObject);
     procedure SetMultiColor(const Value: boolean);
     procedure SetStrokeLength(const Value: BSFloat);
   protected
@@ -192,31 +192,10 @@ type
     procedure WriteComponent(AIndexVertex: int32; AVertexComponent: TVertexComponent; const AValue: TVec3f); overload;
     procedure WriteComponent(AIndexVertex: int32; AVertexComponent: TVertexComponent; const AValue: TVec4f); overload;
     procedure Build;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
     property MultiColor: boolean read FMultiColor write SetMultiColor;
     { if it is more 0 then the line has strokes }
     property StrokeLength: BSFloat read FStrokeLength write SetStrokeLength;
-  end;
-
-  TLayoutObject = class(TColoredVertexes)
-  private
-    FDrawOn: boolean;
-    FLineThickness: BSFloat;
-    FSize: TVec2f;
-    FStep: BSfloat;
-    FDrawedData: TMesh;
-    procedure DrawLayout(Instance: PRendererGraphicInstance);
-    procedure SetDrawOn(const Value: boolean);
-    procedure SetLineThickness(const Value: BSFloat);
-    procedure SetSize(const Value: TVec2f);
-  public
-    constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
-    destructor Destroy; override;
-    procedure Build(ALoadToGpuAfter: boolean);
-    procedure ChangedMesh; override;
-    property DrawOn: boolean read FDrawOn write SetDrawOn;
-    property LineThickness: BSFloat read FLineThickness write SetLineThickness;
-    property Size: TVec2f read FSize write SetSize;
-    property Step: BSfloat read FStep write FStep;
   end;
 
   { TColorPatettePlane }
@@ -279,6 +258,25 @@ type
     property DrawByTriangleOnly: boolean read FDrawByTriangleOnly write SetDrawByTriangleOnly;
   end;
 
+  TLayoutObject = class(TColoredVertexes)
+  private
+    FDrawOn: boolean;
+    FLineThickness: BSFloat;
+    FSize: TVec2f;
+    //FDrawedData: TMesh;
+    //procedure DrawLayout(Instance: PRendererGraphicInstance);
+    procedure SetDrawOn(const Value: boolean);
+    procedure SetLineThickness(const Value: BSFloat);
+    procedure SetSize(const Value: TVec2f);
+  public
+    constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
+    destructor Destroy; override;
+    procedure Build(ALoadToGpuAfter: boolean);
+    property DrawOn: boolean read FDrawOn write SetDrawOn;
+    property LineThickness: BSFloat read FLineThickness write SetLineThickness;
+    property Size: TVec2f read FSize write SetSize;
+  end;
+
   { TGraphicObjectBiColoredSolidLines }
 
   TGraphicObjectBiColoredSolidLines = class(TColoredVertexes)
@@ -287,10 +285,10 @@ type
     FLineWidthHalf: BSFloat;
     FCountLines: int32;
     FLineColor2: TColor4f;
-    procedure BeforeDrawMethod({%H-}Item: TGraphicObject);
     procedure SetLineWidth(AValue: BSFloat);
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
     // draw double colored solid lines
     procedure Draw(AWidth: BSFloat; AHorizontal: boolean; ACount: int32);
     procedure Clear; override;
@@ -337,9 +335,8 @@ type
     procedure SetText(const AValue: string);
     procedure CheckShaders;
     procedure CheckTextProcessor;
-    procedure BeforeDraw({%H-}Item: TGraphicObject);
     procedure SetFont(const Value: IBlackSharkFont);
-    function SelectStartPos(PropLine: PLineProp): BSFloat; inline;
+    function SelectStartPos(PropLine: PLineProp): BSFloat; //inline;
     { select average width blank for oaClient align mode }
     function SelectBlankWidth(PropLine: PLineProp): BSFloat; inline;
     procedure OnChangeFontEvent({%H}const Value: BEmpty);
@@ -359,8 +356,10 @@ type
     procedure CalcLineThickness;
     procedure CreateLines;
     procedure SetColorLine(const Value: TColor4f);
-    procedure UpdateTextProcessorLineHeight;
+    procedure UpdateTextProcessorProperties;
     procedure SetAlign(const Value: TTextAlign);
+    function GetCountLines: int32;
+    function GetTextLine(Index: int32): string;
   protected
     FColor: TColor4f;
     procedure SetColor(const Value: TColor4f); override;
@@ -370,10 +369,12 @@ type
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     destructor Destroy; override;
     class function CreateMesh: TMesh; override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
     { method bulds mesh for out a text data }
     procedure Build;
     procedure BeginChangeProp;
     procedure EndChangeProp;
+    function GetTextLines(IndexLineFirst, IndexLineLast: int32; BreakLines: boolean = false): string;
 
     property Text: string read GetText write SetText;
     property DefaultGlyph: string read FDefaultGlyph write FDefaultGlyph;
@@ -382,7 +383,7 @@ type
     property TxtProcessor: TTextProcessor read GetTxtProcessor write SetTxtProcessor;
     { drawed a font; assigned only outside }
     property Font: IBlackSharkFont read FFont write SetFont;
-    { after build it defines which row from array of strings was showed
+    { after build it defines which row from array of strings were showed last
       (array of strings see in TxtProcessor property) }
     property IndexLastStringInViewport: int32 read FIndexLastStringInViewport;
     property DiscardBlanks: boolean read FDiscardBlanks write SetDiscardBlanks;
@@ -398,13 +399,13 @@ type
     { color of Underline and Strikethrough }
     property ColorLine: TColor4f read FColorLine write SetColorLine;
     property Align: TTextAlign read FAlign write SetAlign;
+    property CountLines: int32 read GetCountLines;
+    property TextLine[Index: int32]: string read GetTextLine;
   end;
 
   { TColoredVertexesOrTextured }
 
   TColoredVertexesOrTextured = class(TObjectVertexes)
-  strict private
-    procedure BeforeDrawSetData({%H-}Item: TGraphicObject);
   private
     FColor: TColor4f;
     FTexture: PTextureArea;
@@ -413,6 +414,7 @@ type
     procedure SetTexture(const Value: PTextureArea);
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
     property Color: TColor4f read FColor write FColor;
     property Texture: PTextureArea read FTexture write SetTexture;
     property ShaderNameSingleColored: string read FShaderNameSingleColor write FShaderNameSingleColor;
@@ -456,12 +458,12 @@ type
   end;
 
   TGraphicObjectFog = class(TObjectVertexes)
-  strict private
+  private
     FStartTime: uint32;
     FSize: TVec2f;
-    procedure BeforeDrawFog({%H-}Item: TGraphicObject);
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
     property Size: TVec2f read FSize write FSize;
   end;
 
@@ -561,46 +563,37 @@ begin
   inherited ChangedMesh;
   if StaticObject then
   begin
-    if Assigned(FMesh) then
+    if Assigned(FMesh) and (FMesh.CountVertex > 0) then
     begin
-      // create VBO for all vertex components
-      if (FMesh.CountVertex > 0) then
+      if SupportsVAO then
       begin
-        CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FMesh.VertexesData, FMesh.CountVertex * FMesh.SizeOfVertex);
-        {$ifdef DEBUG_BS}
-        //BSWriteMsg('TObjectVertexes.ChangedMesh after reload VBO_Vertexes "' + Caption +  '":', IntToStr(FVBO_Vertexes));
-        {$endif}
-      end;
-      // create VBO for indexes
-      if (FMesh.Indexes.Count > 0) then
-      begin
-        CreateVBO(FVBO_Indexes, GL_ELEMENT_ARRAY_BUFFER, FMesh.Indexes.ShiftData[0], FMesh.Indexes.Count * FMesh.Indexes.IndexSizeOf);
-        {$ifdef DEBUG_BS}
-        //BSWriteMsg('TObjectVertexes.ChangedMesh after reload VBO_Indexes "' + Caption +  '":', IntToStr(FVBO_Indexes));
-        {$endif}
-      end;
-
-      {$ifndef ultibo}
-      if SupportsVAO and (FVBO_Indexes > 0) then
-      begin
-        if (FVAO = 0) then
-        begin
+        if FVAO = 0 then
           glGenVertexArrays(1, @FVAO);
-          if FVAO = 0 then
-            SupportsVAO := false;
-        end;
 
-        if (FVAO > 0) then
+        if FVAO = 0 then
+          SupportsVAO := false;
+
+        if FVAO > 0 then
         begin
           glBindVertexArray(FVAO);
           Shader.UseProgram(true);
-          BindVBO;
-          glBindVertexArray(0);
         end;
       end;
-      {$endif}
 
-      // Automticaly set visibility by depend at position Frustum
+      // create VBO for all vertex components
+      CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FMesh.VertexesData, FMesh.CountVertex * FMesh.SizeOfVertex);
+
+      // create VBO for indexes
+      if (FMesh.Indexes.Count > 0) then
+        CreateVBO(FVBO_Indexes, GL_ELEMENT_ARRAY_BUFFER, FMesh.Indexes.ShiftData[0], FMesh.Indexes.Count * FMesh.Indexes.IndexSizeOf);
+
+      if SupportsVAO and (FVAO > 0) then
+      begin
+        BindVBO;
+        glBindVertexArray(0);
+      end;
+
+      // Automticaly set visibility by depend on position of Frustum
       if UpdateCount <= 0 then
         FScene.InstanceTransform(BaseInstance, true);
 
@@ -609,30 +602,22 @@ begin
   begin
     if VBO_Vertexes > 0 then
     begin
-      {$ifdef DEBUG_BS}
-      //BSWriteMsg('TObjectVertexes.BeforeChangedMesh before reload VBO_Vertexes "' + Caption +  '":', IntToStr(FVBO_Vertexes));
-      {$endif}
       glDeleteBuffers(1, @FVBO_Vertexes);
       FVBO_Vertexes := 0;
     end;
 
     if VBO_Indexes > 0 then
     begin
-      {$ifdef DEBUG_BS}
-      //BSWriteMsg('TObjectVertexes.BeforeChangedMesh before reload VBO_Indexes "' + Caption +  '":', IntToStr(FVBO_Indexes));
-      {$endif}
       glDeleteBuffers(1, @FVBO_Indexes);
       FVBO_Indexes := 0;
     end;
 
-    {$ifndef ultibo}
     if FVAO > 0 then
     begin
       glDeleteVertexArrays(1, @FVAO);
       FVAO := 0;
     end;
-    {$endif}
-  end;
+ end;
 end;
 
 procedure TObjectVertexes.Clear;
@@ -662,7 +647,6 @@ end;
 constructor TObjectVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  AddBeforeDrawMethod(BeforeDraw);
   DrawInstance := DrawVertexs;
   FMesh := CreateMesh;
 end;
@@ -674,7 +658,6 @@ begin
 
   if StaticObject then
   begin
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, VBO_Indexes );
     glDrawElements(FMesh.DrawingPrimitive, FMesh.Indexes.Count, FMesh.Indexes.Kind, nil);
   end else
   begin
@@ -703,6 +686,13 @@ begin
   begin
     OpacityUniform := Shader.Uniform['Opacity'];
     MVPUniform := Shader.Uniform['MVP'];
+    if FVAO > 0 then
+    begin
+      glBindVertexArray(FVAO);
+      Shader.UseProgram(true);
+      BindVBO;
+      glBindVertexArray(0);
+    end;
   end else
   begin
     OpacityUniform := nil;
@@ -750,15 +740,22 @@ begin
   end;
 end;
 
+procedure TObjectVertexes.AfterDraw(Item: TGraphicObject);
+begin
+  inherited;
+  if FVAO > 0 then
+    glBindVertexArray(0);
+end;
+
 procedure TObjectVertexes.BeforeDraw(Item: TGraphicObject);
 begin
-  {$ifndef ultibo}
   if FVAO > 0 then
   begin
-    glBindVertexArray(FVAO)
+    glBindVertexArray(FVAO);
   end else
-  {$endif}
   begin
+    if VBO_Indexes > 0 then
+      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, VBO_Indexes);
     BindVBO;
   end;
   if Assigned(OpacityUniform) then
@@ -767,8 +764,9 @@ end;
 
 { TBlackSharkTexturedGraphicItem }
 
-procedure TTexturedVertexes.BeforeDrawSetData(Item: TGraphicObject);
+procedure TTexturedVertexes.BeforeDraw(Item: TGraphicObject);
 begin
+  inherited;
   if Assigned(FTexture) then
   begin
     BSTextureManager.UseTexture(RefTexture);
@@ -787,7 +785,6 @@ end;
 constructor TTexturedVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  AddBeforeDrawMethod(BeforeDrawSetData);
   Shader := BSShaderManager.Load(TBlackSharkTextureOutShader);
 end;
 
@@ -867,8 +864,9 @@ end;
 
 { TColoredVertexes }
 
-procedure TColoredVertexes.BeforeDrawSetData(Item: TGraphicObject);
+procedure TColoredVertexes.BeforeDraw(Item: TGraphicObject);
 begin
+  inherited;
   if Assigned(ColorUniform) then
     glUniform4fv(ColorUniform^.Location, 1, @FColor);
 end;
@@ -889,7 +887,6 @@ constructor TColoredVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AS
 begin
   inherited;
   Shader := BSShaderManager.Load(TBlackSharkVectorToSingleColorShader);
-  AddBeforeDrawMethod(BeforeDrawSetData);
   FColor := BS_CL_RED;
 end;
 
@@ -905,8 +902,9 @@ end;
 
 { TColoredVertexesOrTextured }
 
-procedure TColoredVertexesOrTextured.BeforeDrawSetData(Item: TGraphicObject);
+procedure TColoredVertexesOrTextured.BeforeDraw(Item: TGraphicObject);
 begin
+  inherited;
   if FTexture <> nil then
   begin
     BSTextureManager.UseTexture(FTexture.Texture);
@@ -920,8 +918,6 @@ begin
   inherited;
   FShaderNameSingleColor := 'SingleColor';
   FShaderNameTextured := 'SimpleTexture';
-  //FMeshClass := TMeshP;
-  AddBeforeDrawMethod(BeforeDrawSetData);
   FColor := BS_CL_RED;
 end;
 
@@ -1035,6 +1031,7 @@ end;
 
 procedure TGraphicObjectText.BeforeDraw(Item: TGraphicObject);
 begin
+  inherited;
   if not FFont.IsVectoral then
     BSTextureManager.UseTexture(FontText);
   if Assigned(ColorUniform) then
@@ -1048,7 +1045,6 @@ begin
   FColorLine := BS_CL_GREEN;
   SettedSize := false;
   FDiscardBlanks := true;
-  AddBeforeDrawMethod(BeforeDraw);
   { default shader }
   Shader := BSShaderManager.Load(TTextFromTextureShader);
 end;
@@ -1092,12 +1088,59 @@ begin
   Result := FColor;
 end;
 
+function TGraphicObjectText.GetCountLines: int32;
+begin
+  if Assigned(FTxtProcessor) then
+    Result := FTxtProcessor.Lines.Count
+  else
+    Result := 0;
+end;
+
 function TGraphicObjectText.GetText: string;
 begin
   if FText <> nil then
     Result := FText^
   else
     Result := '';
+end;
+
+function TGraphicObjectText.GetTextLine(Index: int32): string;
+begin
+  Result := GetTextLines(Index, Index);
+end;
+
+function TGraphicObjectText.GetTextLines(IndexLineFirst, IndexLineLast: int32; BreakLines: boolean = false): string;
+var
+  count: int32;
+  i, j, index: int32;
+  line: PLineProp;
+  src: string;
+begin
+  Result := '';
+  if not Assigned(FTxtProcessor) or (IndexLineFirst >= FTxtProcessor.Lines.Count) then
+    exit;
+
+  src := Text;
+  count := 1;
+  for index := IndexLineFirst to IndexLineLast do
+  begin
+    line := FTxtProcessor.Lines.ShiftData[Index];
+    SetLength(Result, Length(Result) + Line.CountChars);
+    j := line.IndexBegin;
+    for i := 0 to line.CountChars - 1 do
+    begin
+      Result[count] := src[j];
+      inc(j);
+      inc(count);
+    end;
+
+    if BreakLines and (index < IndexLineLast) then
+    begin
+      Result := Result + sLineBreak;
+      inc(count, Length(sLineBreak));
+    end;
+
+  end;
 end;
 
 function TGraphicObjectText.GetTxtProcessor: TTextProcessor;
@@ -1155,7 +1198,7 @@ begin
   CheckShaders;
 
   if Assigned(FTxtProcessor) then
-    UpdateTextProcessorLineHeight;
+    UpdateTextProcessorProperties;
 
   if FFont.IsVectoral then
   begin
@@ -1258,7 +1301,7 @@ begin
   if FTxtProcessor = nil then
   begin
     FTxtProcessor := TTextProcessor.Create(SelectorKey);
-    UpdateTextProcessorLineHeight;
+    UpdateTextProcessorProperties;
     CalcLineThickness;
     OwnTextProcessor := true;
   end;
@@ -1379,7 +1422,6 @@ var
   print_chars: int32;
   countPrintChars: int32;
   start_x: BSFloat;
-  offsetItalic: int32;
   firstEmptyStrings: int32;
   fullLineHeight: BSFloat;
   k: int8;
@@ -1441,7 +1483,7 @@ begin
     LineProp := FTxtProcessor.Lines.ShiftData[FIndexLastStringInViewport];
     x := SelectStartPos(LineProp);
 
-    if (FAlign = TTextAlign.taClient) and (FTxtProcessor.Lines.Count - FIndexLastStringInViewport > 1) then
+    if (FAlign = TTextAlign.taClient) and (FTxtProcessor.AllowedLines - FIndexLastStringInViewport > 1) then
       w_average := SelectBlankWidth(LineProp)
     else
       w_average := FTxtProcessor.BlankWidth;
@@ -1457,7 +1499,6 @@ begin
     if Assigned(FLines) then
       FLines.BeginUpdate;
 
-    offsetItalic := round(FFont.SizeInPixels*FFont.ItalicWeight);
     firstCharOffset := 0;
 
     { an adjusted empty shape for a right align on parent if will be not typed symbols }
@@ -1490,7 +1531,7 @@ begin
         chars := 1;
         firstCharOffset := 0;
 
-        if (FIndexLastStringInViewport >= FTxtProcessor.Lines.Count) or (y > h_parent) then
+        if (FIndexLastStringInViewport >= FTxtProcessor.AllowedLines) or (y > h_parent) then
           break;
 
         LineProp := FTxtProcessor.Lines.ShiftData[FIndexLastStringInViewport];
@@ -1498,7 +1539,7 @@ begin
         char_index := LineProp.IndexBegin;
         start_x := SelectStartPos(LineProp);
         x := start_x;
-        if (FAlign = TTextAlign.taClient) and (FTxtProcessor.Lines.Count - FIndexLastStringInViewport > 1) then
+        if (FAlign = TTextAlign.taClient) and (FTxtProcessor.AllowedLines - FIndexLastStringInViewport > 1) then
           w_average := SelectBlankWidth(LineProp)
         else
           w_average := FTxtProcessor.BlankWidth;  // last line
@@ -1547,7 +1588,7 @@ begin
         firstCharOffset := x - off_left;
 
       if FFont.Italic then
-        x := x + FTxtProcessor.Delta + AddKeyToShape(KeyInfo, Mesh, vec2(x - off_left, h_parent - y), FFont.IsVectoral).x - offsetItalic
+        x := x + FTxtProcessor.Delta + AddKeyToShape(KeyInfo, Mesh, vec2(x - off_left, h_parent - y), FFont.IsVectoral).x - FTxtProcessor.ItalicOffset
       else
         x := x + FTxtProcessor.Delta + AddKeyToShape(KeyInfo, Mesh, vec2(x - off_left, h_parent - y), FFont.IsVectoral).x;
 
@@ -1628,7 +1669,7 @@ begin
   if Assigned(FTxtProcessor) then
   begin
     FTxtProcessor.OnQueryKey := SelectorKey;
-    UpdateTextProcessorLineHeight;
+    UpdateTextProcessorProperties;
   end;
 end;
 
@@ -1646,11 +1687,15 @@ begin
     FreeAndNil(FLines);
 end;
 
-procedure TGraphicObjectText.UpdateTextProcessorLineHeight;
+procedure TGraphicObjectText.UpdateTextProcessorProperties;
 begin
   if not Assigned(FFont) then
     exit;
   FTxtProcessor.LineHeight := FFont.SizeInPixels;
+  if FFont.Italic then
+    FTxtProcessor.ItalicOffset := round(FFont.SizeInPixels*FFont.ItalicWeight)
+  else
+    FTxtProcessor.ItalicOffset := 0;
   FTxtProcessor.Interligne := round(FFont.SizeInPixels*0.2);
   if FTxtProcessor.Interligne < 1 then
     FTxtProcessor.Interligne := 1;
@@ -1870,9 +1915,9 @@ end;
 
 { TGraphicObjectFog }
 
-procedure TGraphicObjectFog.BeforeDrawFog(Item: TGraphicObject);
+procedure TGraphicObjectFog.BeforeDraw(Item: TGraphicObject);
 begin
-
+  inherited;
   glUniform1f( TBlackSharkFogOutShader(Shader).Time^.Location, (TBTimer.CurrentTime.Low - FStartTime)/1000 );
   glUniform2f ( TBlackSharkFogOutShader(FShader).Resolution^.Location, FSize.x, FSize.y);
 
@@ -1885,7 +1930,6 @@ constructor TGraphicObjectFog.Create(AOwner: TObject; AParent: TGraphicObject;
 begin
   inherited;
   FStartTime := TBTimer.CurrentTime.Low;
-  AddBeforeDrawMethod(BeforeDrawFog);
   Shader := BSShaderManager.Load(TBlackSharkFogOutShader);
 end;
 
@@ -1989,8 +2033,9 @@ end;
 
 { TGraphicObjectBiColoredSolidLines }
 
-procedure TGraphicObjectBiColoredSolidLines.BeforeDrawMethod(Item: TGraphicObject);
+procedure TGraphicObjectBiColoredSolidLines.BeforeDraw(Item: TGraphicObject);
 begin
+  inherited;
   glUniform4fv( TBlackSharkVectorToDoubleColorShader(Shader).Color2^.Location, 1, @FLineColor2 );
 end;
 
@@ -2008,7 +2053,6 @@ begin
   FLineColor2 := BS_CL_BLUE;
   FMesh.TypePrimitive := tpLines;
   Shader := BSShaderManager.Load(TBlackSharkVectorToDoubleColorShader);
-  AddBeforeDrawMethod(BeforeDrawMethod);
 end;
 
 class function TGraphicObjectBiColoredSolidLines.CreateMesh: TMesh;
@@ -2146,157 +2190,166 @@ end;
 { TLayoutObject }
 
 procedure TLayoutObject.Build(ALoadToGpuAfter: boolean);
-var
-  i: int32;
+//var
+//  i: int32;
 begin
   Mesh.Clear;
-  FDrawedData.Clear;
   TBlackSharkFactoryShapesP.GeneratePlane(Mesh, vec2(FSize.Width, FSize.Height));
+  ChangedMesh;
+  //FLines.Clear;
+//
+//  for i := 0 to round(FSize.x / FStep) - 1 do
+//  begin
+//    if i mod 2 > 0 then
+//      continue;
+//    FLines.Line(vec3(FStep*i, 0.0, 0.0), vec3(FStep*(i+1), 0.0, 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(FStep*i, 0.0, 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(FStep*(i+1), 0.0, 0.0));
+//  end;
 
-  for i := 0 to round(FSize.x / FStep) - 1 do
-  begin
-    if i mod 2 > 0 then
-      continue;
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(FStep*i, 0.0, 0.0));
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(FStep*(i+1), 0.0, 0.0));
-  end;
-
-  for i := 0 to round(FSize.y / FStep) - 1 do
-  begin
-    if i mod 2 > 0 then
-      continue;
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(FSize.x, FStep*i, 0.0));
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(FSize.x, FStep*(i+1), 0.0));
-  end;
-
-  for i := 0 to round(FSize.x / FStep) - 1 do
-  begin
-    if i mod 2 > 0 then
-      continue;
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(FStep*i, FSize.y, 0.0));
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(FStep*(i+1), FSize.y, 0.0));
-  end;
-
-  for i := 0 to round(FSize.y / FStep) - 1 do
-  begin
-    if i mod 2 > 0 then
-      continue;
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(0.0, FStep*i, 0.0));
-    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
-    FDrawedData.AddVertex(vec3(0.0, FStep*(i+1), 0.0));
-  end;
-
-  FDrawedData.CalcBoundingBox(true);
-  if StaticObject and ALoadToGpuAfter then
-    ChangedMesh
+//  for i := 0 to round(FSize.y / FStep) - 1 do
+//  begin
+//    if i mod 2 > 0 then
+//      continue;
+    //FLines.Line(vec3(FSize.x, FStep*i, 0.0), vec3(FSize.x, FStep*(i+1), 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(FSize.x, FStep*i, 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(FSize.x, FStep*(i+1), 0.0));
+//  end;
+//
+//  for i := 0 to round(FSize.x / FStep) - 1 do
+//  begin
+//    if i mod 2 > 0 then
+//      continue;
+    //FLines.Line(vec3(FStep*i, FSize.y, 0.0), vec3(FStep*(i+1), FSize.y, 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(FStep*i, FSize.y, 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(FStep*(i+1), FSize.y, 0.0));
+//  end;
+//
+//  for i := 0 to round(FSize.y / FStep) - 1 do
+//  begin
+//    if i mod 2 > 0 then
+//      continue;
+//    FLines.Line(vec3(0.0, FStep*i, 0.0), vec3(0.0, FStep*(i+1), 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(0.0, FStep*i, 0.0));
+//    FDrawedData.Indexes.Add(FDrawedData.CountVertex);
+//    FDrawedData.AddVertex(vec3(0.0, FStep*(i+1), 0.0));
+//  end;
+//
+//  //FDrawedData.CalcBoundingBox(true);
+//
+//  if StaticObject and ALoadToGpuAfter then
+//  begin
+//    //FLines.ChangedMesh;
+//    ChangedMesh;
+//  end;
 end;
 
-procedure TLayoutObject.ChangedMesh;
-begin
-
-  if StaticObject then
-  begin
-    // create VBO for all vertex components
-    if (FDrawedData.CountVertex > 0) then
-      CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FDrawedData.VertexesData, FDrawedData.CountVertex * FDrawedData.SizeOFVertex);
-    // create VBO for indexes
-    if (FDrawedData.Indexes.Count > 0) then
-      CreateVBO(FVBO_Indexes, GL_ELEMENT_ARRAY_BUFFER, FDrawedData.Indexes.ShiftData[0], FDrawedData.Indexes.Count * FDrawedData.Indexes.IndexSizeOf);
-    // Automticaly set visibility by depend at position Frustum
-    if UpdateCount <= 0 then
-      FScene.InstanceTransform(BaseInstance, true);
-  end else
-  begin
-  if VBO_Vertexes > 0 then
-  begin
-    glDeleteBuffers(1, @FVBO_Vertexes);
-    FVBO_Vertexes := 0;
-  end;
-
-  if VBO_Indexes > 0 then
-  begin
-    glDeleteBuffers(1, @FVBO_Indexes);
-    FVBO_Indexes := 0;
-  end;
-  end;
-end;
+//procedure TLayoutObject.ChangedMesh;
+//begin
+//
+//  if StaticObject then
+//  begin
+//    // create VBO for all vertex components
+//    if (FDrawedData.CountVertex > 0) then
+//      CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FDrawedData.VertexesData, FDrawedData.CountVertex * FDrawedData.SizeOFVertex);
+//    // create VBO for indexes
+//    if (FDrawedData.Indexes.Count > 0) then
+//      CreateVBO(FVBO_Indexes, GL_ELEMENT_ARRAY_BUFFER, FDrawedData.Indexes.ShiftData[0], FDrawedData.Indexes.Count * FDrawedData.Indexes.IndexSizeOf);
+//    // Automticaly set visibility by depend at position Frustum
+//    if UpdateCount <= 0 then
+//      FScene.InstanceTransform(BaseInstance, true);
+//  end else
+//  begin
+//  if VBO_Vertexes > 0 then
+//  begin
+//    glDeleteBuffers(1, @FVBO_Vertexes);
+//    FVBO_Vertexes := 0;
+//  end;
+//
+//  if VBO_Indexes > 0 then
+//  begin
+//    glDeleteBuffers(1, @FVBO_Indexes);
+//    FVBO_Indexes := 0;
+//  end;
+//  end;
+//end;
 
 constructor TLayoutObject.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited Create(AOwner, AParent, AScene);
-  FDrawedData := TMeshP.Create;
-
-  FLineThickness := 2;
-  FStep := 5;
+  //FDrawedData := TMeshP.Create;
+  //FLines := TGraphicObjectLines.Create(Self, Self, AScene);
+  //FLines.LineWidth := 2;
+  //FStep := 5;
   FDrawOn := true;
   Color := BS_CL_GRAY;
-  ClearBeforeDrawListMethods;
-  DrawInstance := DrawLayout;
+  //DrawInstance := DrawLayout;
   Shader := BSShaderManager.Load(TBlackSharkLayoutShader);
-  FDrawedData.TypePrimitive := tpLines;
+  //FDrawedData.TypePrimitive := tpLines;
 end;
 
 destructor TLayoutObject.Destroy;
 begin
-  FDrawedData.Free;
+  //FDrawedData.Free;
+  //FLines.Free;
   inherited;
 end;
 
-procedure TLayoutObject.DrawLayout(Instance: PRendererGraphicInstance);
-begin
-  glUniformMatrix4fv (TBlackSharkLayoutShader(Shader).MVP.Location, 1, GL_FALSE, @Instance.LastMVP );
-  glUniform4fv( TBlackSharkLayoutShader(Shader).Color^.Location, 1, @FColor );
-  if StaticObject then
-  begin
-    glBindBuffer ( GL_ARRAY_BUFFER, VBO_Vertexes );
-      if FShader.VertexComponentLocations[vcCoordinate] >= 0 then
-        glVertexAttribPointer(
-          FShader.VertexComponentLocations[vcCoordinate], // attribute. No particular reason for 1, but must match the layout in the shader.
-          FDrawedData.CountVarComponent[vcCoordinate],          // size : U+V => 2
-          FShader.VertexComponentTypes[vcCoordinate],     // type
-          GL_FALSE,                             // normalized?
-          FDrawedData.SizeOFVertex,                   // stride
-          {%H-}Pointer(FDrawedData.OffsetComponent[vcCoordinate])   // array buffer offset
-        );
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, VBO_Indexes);
-    glDrawElements(FDrawedData.DrawingPrimitive, FDrawedData.Indexes.Count, FDrawedData.Indexes.Kind, nil);
-  end else
-  begin
-    glBindBuffer ( GL_ARRAY_BUFFER, 0 );
-    glVertexAttribPointer(
-      FShader.VertexComponentLocations[vcCoordinate], // attribute. No particular reason for 1, but must match the layout in the shader.
-      FDrawedData.CountVarComponent[vcCoordinate],          // size : U+V => 2
-      FShader.VertexComponentTypes[vcCoordinate],     // type
-      GL_FALSE,                             // normalized?
-      FDrawedData.SizeOFVertex,                   // stride
-      {%H-}Pointer(FMesh.VertexesData + FDrawedData.OffsetComponent[vcCoordinate])   // array buffer offset
-    );
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    glDrawElements(FDrawedData.DrawingPrimitive , FDrawedData.Indexes.Count, FDrawedData.Indexes.Kind, FDrawedData.Indexes.ShiftData[0]);
-  end;
-
-  {$ifndef ultibo}
-  if VAO > 0 then
-    glBindVertexArray(GL_NONE);
-  {$endif}
-end;
+//procedure TLayoutObject.DrawLayout(Instance: PRendererGraphicInstance);
+//begin
+//  glUniformMatrix4fv (TBlackSharkLayoutShader(Shader).MVP.Location, 1, GL_FALSE, @Instance.LastMVP );
+//  glUniform4fv( TBlackSharkLayoutShader(Shader).Color^.Location, 1, @FColor );
+//  if StaticObject then
+//  begin
+//    glBindBuffer ( GL_ARRAY_BUFFER, VBO_Vertexes );
+//      if FShader.VertexComponentLocations[vcCoordinate] >= 0 then
+//        glVertexAttribPointer(
+//          FShader.VertexComponentLocations[vcCoordinate], // attribute. No particular reason for 1, but must match the layout in the shader.
+//          FDrawedData.CountVarComponent[vcCoordinate],          // size : U+V => 2
+//          FShader.VertexComponentTypes[vcCoordinate],     // type
+//          GL_FALSE,                             // normalized?
+//          FDrawedData.SizeOFVertex,                   // stride
+//          {%H-}Pointer(FDrawedData.OffsetComponent[vcCoordinate])   // array buffer offset
+//        );
+//    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, VBO_Indexes);
+//    glDrawElements(FDrawedData.DrawingPrimitive, FDrawedData.Indexes.Count, FDrawedData.Indexes.Kind, nil);
+//  end else
+//  begin
+//    glBindBuffer ( GL_ARRAY_BUFFER, 0 );
+//    glVertexAttribPointer(
+//      FShader.VertexComponentLocations[vcCoordinate], // attribute. No particular reason for 1, but must match the layout in the shader.
+//      FDrawedData.CountVarComponent[vcCoordinate],          // size : U+V => 2
+//      FShader.VertexComponentTypes[vcCoordinate],     // type
+//      GL_FALSE,                             // normalized?
+//      FDrawedData.SizeOFVertex,                   // stride
+//      {%H-}Pointer(FMesh.VertexesData + FDrawedData.OffsetComponent[vcCoordinate])   // array buffer offset
+//    );
+//    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+//    glDrawElements(FDrawedData.DrawingPrimitive , FDrawedData.Indexes.Count, FDrawedData.Indexes.Kind, FDrawedData.Indexes.ShiftData[0]);
+//  end;
+//
+//  {$ifndef ultibo}
+//  if VAO > 0 then
+//    glBindVertexArray(GL_NONE);
+//  {$endif}
+//end;
 
 procedure TLayoutObject.SetDrawOn(const Value: boolean);
 begin
   if FDrawOn = Value then
     exit;
   FDrawOn := Value;
-  if FDrawOn then
-    DrawInstance := DrawLayout
-  else
-    DrawInstance := nil;
+//  if FDrawOn then
+//    DrawInstance := DrawLayout
+//  else
+//    DrawInstance := nil;
 end;
 
 procedure TLayoutObject.SetLineThickness(const Value: BSFloat);
@@ -2313,6 +2366,7 @@ end;
 
 procedure TComplexCurveObject.BeforeDraw(Item: TGraphicObject);
 begin
+  inherited;
   if Assigned(ColorUniform) then
     glUniform4fv(ColorUniform^.Location, 1, @FColor);
   if Assigned(StrokeLenUniform) then
@@ -2337,7 +2391,6 @@ constructor TComplexCurveObject.Create(AOwner: TObject; AParent: TGraphicObject;
 begin
   inherited;
   Shader := BSShaderManager.Load(TBlackSharkVectorToSingleColorShader);
-  AddBeforeDrawMethod(BeforeDraw);
   FColor := BS_CL_RED;
 end;
 

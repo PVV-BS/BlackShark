@@ -62,7 +62,7 @@ type
     type
       { grouped values TY by TX }
       PGroupValues = ^TGroupValues;
-      TTreeValues = TBinTreeTemplate<TX, PGroupValues>;
+      TTreeValues = TAvlTree<TX, PGroupValues>;
       TGroupValues = record
         ValueX: TX;
         ValuesSum: TY;
@@ -564,7 +564,7 @@ type
   public
     type
       TDataContainer = TBChartCircular<int32, BSFloat>.TDataContainerPairXY;
-      TTreeStringGroups = TBinTreeTemplate<string, TDataContainer.PGroupValues>;
+      TTreeStringGroups = TAvlTree<string, TDataContainer.PGroupValues>;
   private
     TreeGroups: TTreeStringGroups;
     FactoryID: int32;
@@ -808,14 +808,12 @@ begin
   FMaxY := OpY.Low;
   FMinX := OpX.High;
   FMinY := OpY.High;
-  FTreeValues.Iterator.SetToBegin(value);
-  while Assigned(value) do
-  begin
+  if FTreeValues.IterateFirst(value) then
+  repeat
     if Assigned(value^.GraphIntegral) then
       value^.GraphIntegral.Free;
     Dispose(value);
-    FTreeValues.Iterator.Next(value);
-  end;
+  until not FTreeValues.IterateNext(value);
 
   for i := 0 to FValues.Count - 1 do
     if Assigned(FValues.Items[i].GraphArg) then
@@ -825,8 +823,7 @@ begin
   FListValues.Count := 0;
 end;
 
-class function TDataContainer<TX, TY>.CompGroupValues(const Value1,
-  Value2: PGroupValues): int8;
+class function TDataContainer<TX, TY>.CompGroupValues(const Value1, Value2: PGroupValues): int8;
 begin
   Result := Value1.Comparator(Value1.ValueX, Value2.ValueX);
 end;
@@ -2480,7 +2477,6 @@ begin
 
   i := 0;
   Height_hint_text := FCanvas.Font.SizeInPixels + 3*ToHiDpiScale;
-  current_angle := 0;
   if (Quad_spread_smal_arc[1] > 0) or (Quad_spread_smal_arc[4] > 0) then
     LegendsOffset := FRadius*0.5
   else //BASE_FOR_HINT + round(Font.AverageWidth * 5.0) else
@@ -3047,16 +3043,10 @@ end;
 procedure TBChartCircularStr.AddPair(const ValueX: string; PartTY: BSFloat);
 var
   pie: TDataContainerPairXY.PGroupValues;
-  n: TTreeStringGroups.PBinTreeItem;
 begin
-  n := TreeGroups.FindNode(ValueX);
-  if Assigned(n) then
-  begin
-    if n.Key <> ValueX then
-      raise EComponentAlreadyExists.CreateFmt('Value %s already exists!', [ValueX])
-    else
-      raise EComponentAlreadyExists.CreateFmt('Similar key %s on Value %s already exists!', [n.Key, ValueX]);
-  end;
+  if TreeGroups.Find(ValueX, pie) then
+    raise EComponentAlreadyExists.CreateFmt('Value %s already exists!', [ValueX]);
+
   pie := AddPart(FactoryID, PartTY, ColorEnum.CurrentColor);
   TreeGroups.Add(ValueX, pie);
   inc(FactoryID);

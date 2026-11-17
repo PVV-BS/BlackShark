@@ -649,11 +649,12 @@ var
           if not Assigned(n) then
             continue;
           j := 1;
-          l := length(n.StrData);
+          val := WideToString(n.StrData);
+          l := length(val);
           Result.Mesh.CapacityVertex := source.GetAttribute('count', 0);
           while j < l do
           begin
-            j := ReadIntValues(WideToString(n.StrData), stride, j, values_i);
+            j := ReadIntValues(val, stride, j, values_i);
 
             // mapping of vertex indexes and index points of the mesh
             tmp_int_arr := map_vertex_points.Items[values_i[off_v]];
@@ -663,7 +664,6 @@ var
 
             Result.Mesh.Indexes.Add(Result.Mesh.CountVertex);
             v := vertexes.Items[values_i[off_v]];
-            //v := upCorrection*v;
             Result.Mesh.AddVertex(v);
 
             if has_n then
@@ -707,7 +707,7 @@ var
         s := ANode.Parent.GetAttribute('id', '');
         {%H-}skeletons_root_node.TryAdd(s, skeleton);
         s := ANode.Parent.GetAttribute('name', '');
-        // double registration the same skeleton, because of some models links by id, another by name
+        // double registration the same skeleton, because of some models link by id, another by name
         if (s <> '') and (s <> skeleton.Caption) then
           {%H-}skeletons_root_node.TryAdd(s, skeleton);
         skeleton.ParentTransforms := ARootTransformationUp;

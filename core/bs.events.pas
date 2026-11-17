@@ -196,6 +196,10 @@ type
 
   TEventRealign = IBEmptyEvent;
 
+  IBeforeSceneDrawEvent = IBEmptyEvent;
+  IBeforeSceneDrawEventObserver = IBEmptyEventObserver;
+
+
   function MouseData(Instance: Pointer; X, Y, DeltaWeel: int32; Button: TBSMouseButtons; ShiftState: TBSShiftState): BMouseData; inline;
   function KeyData(Instance: Pointer; Key: Word; Shift: TBSShiftState): BKeyData; inline;
 
@@ -390,6 +394,10 @@ type
     OnRsvProc: TGenericRecieveProc<BTransformData>;
     ThreadContext: TBThread = nil): IBChangeMVPEventObserver;
 
+  function CreateBeforeDrawEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBeforeSceneDrawEvent;
+  function CreateBeforeDrawObserver(const BeforeDrawEvent: IBeforeSceneDrawEvent;
+    OnRsvProc: TGenericRecieveProc<BEmpty>;
+    ThreadContext: TBThread = nil): IBeforeSceneDrawEventObserver;
 
 implementation
 
@@ -671,6 +679,19 @@ function CreateChangeMvpObserver(const ChangeMVPEvent: IBChangeMVPEvent; OnRsvPr
   ThreadContext: TBThread = nil): IBChangeMVPEventObserver;
 begin
   Result := BObserver<BTransformData>.Create(ChangeMVPEvent, ThreadContext);
+  Result.OnRecieveData := OnRsvProc;
+end;
+
+function CreateBeforeDrawEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBeforeSceneDrawEvent;
+begin
+  Result := TBEmptyEvent.Create(ThreadSafe, ThreadContext);
+end;
+
+function CreateBeforeDrawObserver(const BeforeDrawEvent: IBeforeSceneDrawEvent;
+  OnRsvProc: TGenericRecieveProc<BEmpty>;
+  ThreadContext: TBThread = nil): IBeforeSceneDrawEventObserver;
+begin
+  Result := BObserver<BEmpty>.Create(BeforeDrawEvent, ThreadContext);
   Result.OnRecieveData := OnRsvProc;
 end;
 

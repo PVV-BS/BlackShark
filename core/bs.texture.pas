@@ -420,7 +420,6 @@ type
 
     class procedure UseTexture(const ATexture: IBlackSharkTexture; ID: int32 = 0);
     class procedure AreaFree(var Area: PTextureArea);
-    //procedure AreaExchange(const AreaNew: PTextureArea; var AreaOld: PTextureArea);
 
     class property UseTextureMaps: boolean read FUseTextureMaps write FUseTextureMaps;
     class property TextureByName[const Name: string]: IBlackSharkTexture read GetTextureByName;
@@ -1501,7 +1500,7 @@ begin
   id := 0;
   while FTexturesName.Find(nn, tex) do
   begin
-    nn := IntToStr(id)+PrefixName;
+    nn := IntToStr(id) + PrefixName;
     inc(id);
   end;
   ctex := ClassTexture.Create(DefaultWidth, DefaultHeight, nn);
