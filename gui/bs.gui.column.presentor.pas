@@ -909,7 +909,7 @@ begin
 
     end else
     if Assigned(cell) then
-      UpdatePosition(cell, index) // update position on case of horizontal scrolling
+      UpdatePosition(cell, index) // update position in case of horizontal scrolling
     else
       DoCreateCell(index);
 

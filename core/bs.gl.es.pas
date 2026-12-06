@@ -1042,7 +1042,6 @@ var
 
   procedure testDEBUGPROC(source: GLenum; tyype: GLenum; id: GLuint; severity: GLenum; length: GLsizei; message: PAnsichar; userParam: Pointer); {$ifdef MSWINDOWS}stdcall;{$else}cdecl;{$endif}
 
-
 var
   {$ifdef FPC}
   GLESLib: TLibHandle = 0;
@@ -1057,7 +1056,6 @@ uses
     bs.log
   ;
 {$endif}
-
 
 {$ifdef FPC}
 function glGetProcAddress(ahlib: TLibHandle; ProcName: PAnsiChar; CountParamBytes: int8 = 0): Pointer;

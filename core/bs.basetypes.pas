@@ -623,7 +623,7 @@ const
   BS_CL_MSVS_BORDER           : TColor4f = (x:45/255; y:45/255; z:45/255; a:1.0);
 
   { create array colors for allow enumerating;
-    delphi compiler do not alow to fill array defined above constants, therefor
+    the Delphi compiler does not allow to fill array defined above constants, therefore
     fills again by digits }
   TBSColorsSet: array[TBSColors] of TColor4f =
    ((x:0.0; y:0.0; z:0.0; a:1.0), // BS_CL_BLACK,
@@ -682,7 +682,7 @@ type
 
   { for simple types operators }
 
-  { so Delphi do not support templates, therefor define methods for math
+  { so Delphi does not support templates, therefore define methods for math
     operations }
 
   TComparatorFunc<T> = function (const Value1, Value2: T): int8;
@@ -919,7 +919,7 @@ type
   function Vec3(x, y, z: BSFloat): TVec3f; overload; inline;
   function Vec3(x, y, z: BSInt): TVec3i; overload; inline;
   function Vec3(x, y, z: byte): TVec3b; overload; inline;
-  { compiler do not see differnt b/w Vec3(x, y, z: BSFloat), therefor define
+  { compiler does not see difference between Vec3(x, y, z: BSFloat), therefore define
     an explicit method }
   function Vec3d(x, y, z: double): TVec3d; overload; inline;
   function Vec4(x, y, z, w: BSFloat): TVec4f; overload; inline;

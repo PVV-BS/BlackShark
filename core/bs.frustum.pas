@@ -187,7 +187,7 @@ type
     property NearPlaneHalfHeight: BSFloat read FNearPlaneHalfHeight;
     property FarPlaneWidth: BSFloat read FFarPlaneWidth;
     property FarPlaneHeight: BSFloat read FFarPlaneHeight;
-    { if you have only 2d scene, then better set it true, otherwise can be visible little distortions }
+    { if you have only a 2D scene, set this to true; otherwise, small distortions may be visible }
     property OrthogonalProjection: boolean read FOrthogonalProjection write SetOrthogonalProjection;
     // event for optimization to find all objects hit into frustum
     property OnChangeFrustum: TOnChangeFrustumNotify read FOnChangeFrustum write FOnChangeFrustum;

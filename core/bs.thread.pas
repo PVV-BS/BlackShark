@@ -49,8 +49,8 @@ type
 
   TQueueWrapperClass = class of TQueueWrapper;
 
-  TUntypedRecieveProc = procedure (var Value) of object;
-  TGenericRecieveProc<T> = procedure (const Value: T) of object;
+  TUntypedReceiveProc = procedure (var Value) of object;
+  TGenericReceiveProc<T> = procedure (const Value: T) of object;
 
   { one thread (owner) asking List is not locking its, any other can add and
     delete items; it is not protected from sequential invoke Add and Del }
@@ -85,7 +85,7 @@ type
     Position: TListDQueues.PListItem;
     QueueFate: TQueueFate;
   protected
-    FReciever: TUntypedRecieveProc;
+    FReceiver: TUntypedReceiveProc;
     FDispatcher: TQueueDispatcher;
     FHasData: boolean;
     FSrcThr: TBThread;
@@ -94,7 +94,7 @@ type
     function _Release: int32;
     procedure _AddRef;
   public
-    constructor Create(AReciever: TUntypedRecieveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread); virtual;
+    constructor Create(AReceiver: TUntypedReceiveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread); virtual;
     property SrcThr: TBThread read FSrcThr;
     property Dispatcher: TQueueDispatcher read FDispatcher;
   end;
@@ -106,10 +106,10 @@ type
       only for notify about contains of data in queue }
     procedure OnWrite(Source: TQueueFIFO<T>);
   protected
-    { the callback invoked by FSrcThr for ask all queues (a recieve of data) }
+    { the callback invoked by FSrcThr for ask all queues (a Receive of data) }
     procedure Process; override;
   public
-    constructor Create(AReciever: TUntypedRecieveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread); override;
+    constructor Create(AReceiver: TUntypedReceiveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread); override;
     destructor Destroy; override;
     property Queue: TQueueFIFO<T> read FQueue;
   end;
@@ -130,7 +130,7 @@ type
     destructor Destroy; override;
     procedure OnWrite({%H-}Source: TQueueWrapper);
     function GetQueueForWrite(SrcThr: TBThread; QueueClass: TQueueWrapperClass;
-      RecieveFunc: TUntypedRecieveProc): TQueueWrapper;
+      ReceiveFunc: TUntypedReceiveProc): TQueueWrapper;
     procedure RemoveQueue(Queue: TQueueWrapper);
     property CountQueues: int32 read GetCountQueues;
     property QueuesHaveData: boolean read FQueuesHaveData;
@@ -147,7 +147,7 @@ type
 
     Wrapper above TThread; if to constructor to translate AAsFiction = true, then
     TThread doesn't create; it is made for use the class-template for events are
-    working only on user side (GUI); all events generated in a some
+    working only on user side (GUI); all events generated in each
     TBThread-context broadcast between the contexts
 
    }
@@ -619,7 +619,7 @@ end;
 
 function TQueueDispatcher.GetQueueForWrite(SrcThr: TBThread;
   QueueClass: TQueueWrapperClass;
-  RecieveFunc: TUntypedRecieveProc): TQueueWrapper;
+  ReceiveFunc: TUntypedReceiveProc): TQueueWrapper;
 var
   it: TListDQueues.PListItem;
   i: int32;
@@ -631,7 +631,7 @@ begin
     begin
       Result := it.Item;
       if (Result.QueueFate <> qfDeleting) and (Result.FSrcThr = SrcThr) and (Result.ClassType = QueueClass) and
-        (@RecieveFunc = @Result.FReciever) then
+        (@ReceiveFunc = @Result.FReceiver) then
       begin
           Result._AddRef;
           exit;
@@ -643,14 +643,14 @@ begin
     begin
       Result := NewQueues.Items[i];
       if (Result.FSrcThr = SrcThr) and (Result.ClassType = QueueClass) and
-        (@RecieveFunc = @Result.FReciever) then
+        (@ReceiveFunc = @Result.FReceiver) then
       begin
           Result._AddRef;
           exit;
       end;
     end;
 
-    Result := QueueClass.Create(RecieveFunc, Self, SrcThr);
+    Result := QueueClass.Create(ReceiveFunc, Self, SrcThr);
     NewQueues.Add(Result);
     Result.QueueFate := qfNew;
   finally
@@ -745,9 +745,9 @@ end;
 
 { TQueueWrapper }
 
-constructor TQueueWrapper.Create(AReciever: TUntypedRecieveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread);
+constructor TQueueWrapper.Create(AReceiver: TUntypedReceiveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread);
 begin
-  FReciever := AReciever;
+  FReceiver := AReceiver;
   FDispatcher := ADispatcher;
   FSrcThr := ASrcThr;
   _References := 1;
@@ -766,7 +766,7 @@ end;
 
 { TQueueTemplate<T> }
 
-constructor TQueueTemplate<T>.Create(AReciever: TUntypedRecieveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread);
+constructor TQueueTemplate<T>.Create(AReceiver: TUntypedReceiveProc; ADispatcher: TQueueDispatcher; ASrcThr: TBThread);
 begin
   inherited;
   { do not use async mode, because it leds to dead lock }
@@ -794,7 +794,7 @@ begin
   while FQueue.Count > 0 do
   begin
     val := FQueue.Pop;
-    FReciever(val);
+    FReceiver(val);
   end;
 end;
 

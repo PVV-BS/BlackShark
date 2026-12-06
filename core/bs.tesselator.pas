@@ -43,7 +43,7 @@ type
     AsClockArr: boolean;
     { if a glyph is composite then Group defines set of all contours }
     Group: int8;
-    { if NeedScale = true then need multiple all Points on ScaleTransformations }
+    { if NeedScale is true, multiply all Points by ScaleTransformations }
     NeedScale: boolean;
     ScaleTransformations: TMatrix2f;
     { Points offset; apply after multiple ScaleTransformations (if need) }

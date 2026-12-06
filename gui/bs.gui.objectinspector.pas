@@ -680,7 +680,7 @@ begin
     FFoldUnfoldRect.Size := vec2(UNFOLD_RECT_SIZE, UNFOLD_RECT_SIZE);
     FFoldUnfoldRect.Data.Interactive := false;
     // adjust above FBorderShape, otherwise they will be on the same layer and
-    // can occure draw collisions
+    // can occur draw collisions
     FFoldUnfoldRect.Layer2d := Inspector.BorderShape.Layer2d + 1;
     FFoldUnfoldRect.Build;
     PlusMinusFoldUnfold := TLines.Create(FCanvas, FFoldUnfoldRect);

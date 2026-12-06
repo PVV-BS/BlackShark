@@ -81,7 +81,7 @@ begin
   //Renderer.Frustum.Position := vec3(7.0, 0.0, 0.0);
   Renderer.Frustum.Angle := vec3(0.0, 20.0, 0.0);
   Canvas := TBCanvas.Create(ARenderer, nil);
-  Canvas.Font.Size := 6;
+  Canvas.Font.Size := 10;
   AnimationsCombo := TBComboBox.Create(Canvas);
   AnimationsCombo.OnSelectComboBoxItem := OnSelectAnimation;
   AnimationsCombo.Resize(100*ToHiDpiScale, 25*ToHiDpiScale);
@@ -264,7 +264,7 @@ begin
 
   {$ifdef DEBUG_BS}
   if Skeleton.PauseAnimation then
-    BSWriteMsg('TBSTestCollada.PauseResume', 'Animation is stoped')
+    BSWriteMsg('TBSTestCollada.PauseResume', 'Animation is stopped')
   else
     BSWriteMsg('TBSTestCollada.PauseResume', 'Animation is run');
   {$endif}

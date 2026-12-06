@@ -47,14 +47,14 @@ type
   TListNodes = TListVec<PNodeSpaceTree>;
   TNodeSpaceTree = record
   private
-    { the var valid only if visible in a tree; if a directive DEBUG_ST off, then
-      this var will used only for leaf nodes, containing an user model a data }
+    { the var is valid only if visible in a tree; if the DEBUG_ST directive is off, then
+      this var is used only for leaf nodes containing user model data }
     __PosInList: TBiDiListNodes.PListItem;
   public
     Volume: BSFloat;
     { further variables need for support the tree }
     Parent: PNodeSpaceTree;
-    { relatively self position in the Parent.Childs }
+    { relative self position in the Parent.Childs }
     Next: PNodeSpaceTree;
     Prev: PNodeSpaceTree;
 
@@ -133,12 +133,12 @@ type
   public
     constructor Create; virtual;
     destructor Destroy; override;
-    { sets a position of view port and him size; when invokes this method then
-      can happen enents OnHideUserData and OnShowUserData }
+    { sets the view port position and size; when this method is invoked,
+      OnHideUserData and OnShowUserData events can occur }
     procedure ViewPort(const BB: TBox3d); overload; // virtual;
     procedure ViewPort(X, Y, Width, Height: double); overload;
     procedure ViewPortUpdateSilent(X, Y, Width, Height: double);
-    { methods selects a data in any area; in different from ViewPort don't happen enents
+    { methods select data in any area; in contrast to ViewPort, events
       OnHideUserData and OnShowUserData }
     procedure SelectData(X, Y, Width, Height: double; var List: TListNodes); overload;
     procedure SelectData(const BB: TBox3d; var List: TListNodes); overload;
@@ -164,7 +164,7 @@ type
 
     procedure Clear;
     property VisibleData: TBiDiListNodes read FVisibleData;
-    { triggers for notify when show/hide BB containing an user data }
+    { triggers for notify when show/hide BB containing user data }
     property OnHideUserData: TOnChangeNode read FOnHideUserData write FOnHideUserData;
     property OnShowUserData: TOnChangeNode read FOnShowUserData write FOnShowUserData;
     property OnDeleteUserData: TOnChangeNode read FOnDeleteUserData write FOnDeleteUserData;
@@ -175,7 +175,7 @@ type
     property Root: PNodeSpaceTree read FRoot;
     property Dimensions: TAxisSet read FDimensions write FDimensions;
     property CurrentViewPort: TBox3d read FViewPort;
-    { if it is true then executes of the data selection }
+    { if true, data selection is performed }
     property Selecting: boolean read FSelecting;
     property Count: int32 read FCount;
     { Debug property }
@@ -237,7 +237,7 @@ type
     LastSelectedArea: TBox3d;
 
     procedure BreakNode(Node: PNodeSpaceTree; const Overlap: TBox3d);
-    { if BB will be absorbed with other areas then return true }
+    { if BB can be absorbed by other areas, return true }
     function UnionWithAreas(const BB: TBox3d; CancelArea: boolean; ExceptNode: PNodeSpaceTree): boolean;
     procedure SelectNodesInCurrentBox;
   protected
@@ -887,7 +887,7 @@ begin
   end;
 
   // Test intersection with the 2 planes perpendicular to the OBB's Y axis
-  // Exactly the same thing than above.
+  // Exactly the same thing as above.
 
   axis := vec3(0.0, 1.0, 0.0);
   d := VecDot(Ray.Direction, axis);
@@ -2029,7 +2029,7 @@ var
   data: Pointer;
 begin
   if FSelecting then
-    raise Exception.Create('You can not update data position because at the time are selecting data by the Viewport method');
+    raise Exception.Create('You cannot update data position because data selection by the Viewport method is in progress');
   Result := OldPosition;
   Result.Volume := Box3Volume(NewBB);
   data := Result.BB.TagPtr;

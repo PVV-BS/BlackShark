@@ -43,7 +43,7 @@ uses
   {$endif}
   , bs.frustum
   , bs.fbo
-  , bs.shader
+  , bs.shader.intf
   , bs.texture
   , bs.graphics
   ;
@@ -64,7 +64,9 @@ type
     Attachments: TAttachmentsFBO;
     PrevPass: PRenderPass;
     NextPass: PRenderPass;
-    Shader: TBlackSharkShader;
+    Shader: IBlackSharkShader;
+    RatioResolutions: PShaderParametr;
+    Position: PShaderParametr;
     Left: int32;
     Top: int32;
     Width: int32;
@@ -322,7 +324,7 @@ type
     procedure KeyDown(var Key: Word; Shift: TBSShiftState); virtual;
     procedure KeyUp(var Key: Word; Shift: TBSShiftState); virtual;
 
-    function AddPass(AShader: TBlackSharkShader; ARenderer: TRendererFunc; ALeft, ATop, AViewPortWidth, AViewPortHeight: int32;
+    function AddPass(AShader: IBlackSharkShader; ARenderer: TRendererFunc; ALeft, ATop, AViewPortWidth, AViewPortHeight: int32;
       AViewportClient: boolean; AAttachments: TAttachmentsFBO = [atColor, atDepth]; AColorFormat: int32 = GL_RGBA): PRenderPass;
 
     procedure DeletePass(APass: PRenderPass);
@@ -429,7 +431,7 @@ type
     property Color: TColor4f read FColor write FColor;
     property CurrentUnderMouseInstance: PRendererGraphicInstance read FCurrentUnderMouseInstance;
 
-    { Automatical select and drag/drop graphic object }
+    { Automatic select and drag/drop graphic object }
     property AutoSelect: boolean read FAutoSelect write FAutoSelect;
     property BlendMode: TBlendMode read FBlendMode write SetBlendMode;
     property ModalLevel: int32 read FModalLevel;
@@ -481,6 +483,7 @@ uses
   , bs.config
   , bs.geometry
   , bs.mesh
+  , bs.shader.manager
   ;
 
 function InstanceKey(Instance: PRendererGraphicInstance): TKeySortInstance; inline;
@@ -737,7 +740,7 @@ begin
 
       MatrixInvert(m3parent);
        { if multiply back into "delta" then in FPC accept bad value (bug of inline operators),
-         therefor write to v01 }
+         therefore write to v01 }
       v01 := m3parent * delta;
     end else
       v01 := delta;
@@ -1101,8 +1104,10 @@ begin
       at := [atColor, atDepth]
     else
       at := [atColor];
-    PassMSAA := AddPass(BSShaderManager.Load('SmoothMSAA', TBlackSharkSmoothMSAA),
+    PassMSAA := AddPass(BSShaderManager.Load(SHADER_SmoothMSAA),
       DrawPassMSAA, 0, 0, FWindowWidth, FWindowHeight, true, at, GL_RGB);
+    PassMSAA.RatioResolutions := PassMSAA.Shader.Uniform['RatioResol'];
+    PassMSAA.Position := PassMSAA.Shader.Attribute['Position'];
   end else
   begin
     DeletePass(PassMSAA);
@@ -1396,13 +1401,13 @@ begin
     end;
     {$ifdef debug}
     if IsNan(Instance^.DistanceToScreen) then
-      raise Exception.Create('Instance.DistanceToScreen is equal NAN! Check algorithm for calculate an object''s position!');
+      raise Exception.Create('Instance.DistanceToScreen is equal NAN! Check algorithm to calculate object position!');
     {$endif}
   end else
     Result := false;
 end;
 
-function TBlackSharkRenderer.AddPass(AShader: TBlackSharkShader;
+function TBlackSharkRenderer.AddPass(AShader: IBlackSharkShader;
   ARenderer: TRendererFunc; ALeft, ATop, AViewPortWidth,
   AViewPortHeight: int32; AViewportClient: boolean;
   AAttachments: TAttachmentsFBO; AColorFormat: int32): PRenderPass;
@@ -1421,11 +1426,6 @@ begin
   Result^.Height := AViewPortHeight;
   Result^.ViewportClient := AViewportClient;
   Result^.Shader := AShader;
-
-  // for the shader necessary frame buffer
-  if Assigned(AShader) then
-    // this looks like a funny crutch, but I dont want to use managed type if it possible
-    AShader._AddRef;
 
   if FPasses.Count > 0 then
     begin
@@ -1465,8 +1465,7 @@ begin
   {$endif}
   TListRendererPasses.Delete(FPasses, APass);
   FreeAndNil(APass.FrameBuffer);
-  if Assigned(APass.Shader) then
-    BSShaderManager.FreeShader(APass.Shader);
+  APass.Shader := nil; // interface ref counting handles cleanup
   dispose(APass);
   for i := FPasses.Count - 1 downto 1 do
   begin
@@ -2554,9 +2553,9 @@ begin
   glDisable(GL_DEPTH_TEST);
   DepthTestOn := false;
   Pass^.Shader.UseProgram(true);
-  glUniform1fv(TBlackSharkSmoothMSAA(Pass^.Shader).RatioResolutions^.Location, 1, @BSConfig.VoxelSize);
+  glUniform1fv(Pass^.RatioResolutions^.Location, 1, @BSConfig.VoxelSize);
   glVertexAttribPointer(
-    TBlackSharkSmoothMSAA(Pass^.Shader).Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
+    Pass^.Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
     3,                                    // size
     GL_FLOAT,                             // type
     GLboolean(GL_FALSE),                  // normalized?
@@ -2594,7 +2593,7 @@ begin
   BSShaderManager.UseShader(APass.Shader, true);
 
   glVertexAttribPointer(
-    TBlackSharkQUADShader(APass.Shader).Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
+    APass.Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
     3,                                    // size
     GL_FLOAT,                             // type
     GLboolean(GL_FALSE),                  // normalized?

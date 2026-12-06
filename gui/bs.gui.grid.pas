@@ -54,7 +54,7 @@ uses
   , bs.canvas
   , bs.texture
   , bs.font
-  , bs.instancing
+  , bs.instancing.intf
   , bs.geometry
   ;
 
@@ -131,54 +131,10 @@ type
 
   TGridDataPresentation = class abstract(TCommonGUIProperties)
   private
-    const
-      MAX_SPEED = 5;
-      MAX_HEALTH = 5;
-    type
-      TEasterEgg = class
-      type
-        PPart = ^TPart;
-        TPart = record
-          Health: int32;
-          Velocity: BSFloat;
-          Direction: TVec2f;
-        end;
-        PBomb = ^TBomb;
-        TBomb = record
-          BurstBombTime: TTimeCounter;
-          Area: TBox3d;
-          PosBomb: TVec2f;
-          Power: int32;
-          MaxTimeLive: int32;
-        end;
-      private
-        EmptyTask: IBEmptyTask;
-        EmptyTaskObsrv: IBEmptyTaskObserver;
-        Particles: TListVec<PPart>;
-        LastTime: TTimeCounter;
-        FDataSrc: TGridDataPresentation;
-        //Selector: TBlackSharkRTree;
-        //Bombs: TListVec<PBomb>;
-        PositionParticles: TVec2f;
-        procedure OnUpdateValue(const Value: byte);
-        function AddPart(Velos: BSFloat; const Dir: TVec2f): PPart;
-        //procedure ProcessBomb;
-      public
-        constructor Create(ADataSrc: TGridDataPresentation);
-        destructor Destroy; override;
-        //procedure DropBomb(Power: int32; const Pos: TVec2f);
-        procedure Run;
-        procedure Stop;
-        procedure Update;
-      end;
-
-  private
     FColorBackground: TColor4f;
-    EasterEgg: TEasterEgg;
     procedure SetColorBackground(const Value: TGuiColor);
     function GetColorBackground: TGuiColor;
   protected
-    Instances: TParticlesMultiUV;
     FCountInstanses: int32;
     { canvas-wrapper arround Instances (TBlackSharkParticles) }
     CanvasObjectMap: TRectangle;
@@ -192,7 +148,7 @@ type
     FHeightRow: int32;              // height row, pixels
     FWidthCol: int32;               // width interval, pixels
     FWidthColOnlyData: int32;       // width without gap b/w intervals, pixels
-    { true if an every character is multiple of FIntervalReader.IntervalSize }
+    { true if every character is a multiple of FIntervalReader.IntervalSize }
     FCharacterMultiplyOfBit: boolean;
     FBitsInCharacter: int32;        // actual only if FCharacterMultiplyOfBit = true
     ///////////////////////////////////////////////////////////////////////////
@@ -207,7 +163,6 @@ type
       LenData: int32; BeginOffset: int8): BSFloat; virtual;
     procedure EndPresent; virtual;
     procedure Clear; virtual;
-    function CreateParticlesContainer: TParticlesMultiUV; virtual; abstract;
     function GetSize: int32; virtual; abstract;
     procedure SetSize(const Value: int32); virtual; abstract;
     function GetOwner: TGUIProperties; override;
@@ -216,9 +171,13 @@ type
   public
     constructor Create(AGrid: TBGrid); virtual;
     destructor Destroy; override;
+
+    procedure EasterEggRun; virtual; abstract;
+    function EasterEggRunning: boolean; virtual; abstract;
+    procedure EasterEggStop; virtual; abstract;
+
     procedure Hide; virtual;
     procedure Show; virtual;
-    procedure EasterEggRun;
     procedure IncSize; virtual; abstract;
     procedure DecSize; virtual; abstract;
     procedure SetMaxSize; virtual; abstract;
@@ -227,8 +186,6 @@ type
     class function GetMinSize: int32; virtual; abstract;
     class function GetDefaultSize: int32; virtual; abstract;
     class function NamePresentation: string; virtual; abstract;
-    function EasterEggRunning: boolean;
-    procedure EasterEggStop;
     { init individual paramerers of cell for every presentation (descendant) }
     procedure SetDefaultSizeCell; virtual;
     { owner this presentation }
@@ -259,7 +216,68 @@ type
     property ColorBackground: TGuiColor read GetColorBackground write SetColorBackground;
   end;
 
-  TGridTextDataPresentation = class(TGridDataPresentation)
+  TGridDataPresentationGen<I: IBlackSharkParticles> = class(TGridDataPresentation)
+  private
+    const
+      MAX_SPEED = 5;
+      MAX_HEALTH = 5;
+    type
+      TEasterEgg = class
+      type
+        PPart = ^TPart;
+        TPart = record
+          Health: int32;
+          Velocity: BSFloat;
+          Direction: TVec2f;
+        end;
+        PBomb = ^TBomb;
+        TBomb = record
+          BurstBombTime: TTimeCounter;
+          Area: TBox3d;
+          PosBomb: TVec2f;
+          Power: int32;
+          MaxTimeLive: int32;
+        end;
+      private
+        EmptyTask: IBEmptyTask;
+        EmptyTaskObsrv: IBEmptyTaskObserver;
+        Particles: TListVec<PPart>;
+        LastTime: TTimeCounter;
+        FDataSrc: TGridDataPresentationGen<I>;
+        //Selector: TBlackSharkRTree;
+        //Bombs: TListVec<PBomb>;
+        PositionParticles: TVec2f;
+        procedure OnUpdateValue(const Value: byte);
+        function AddPart(Velos: BSFloat; const Dir: TVec2f): PPart;
+        //procedure ProcessBomb;
+      public
+        constructor Create(ADataSrc: TGridDataPresentationGen<I>);
+        destructor Destroy; override;
+        //procedure DropBomb(Power: int32; const Pos: TVec2f);
+        procedure Run;
+        procedure Stop;
+        procedure Update;
+      end;
+
+  private
+    EasterEgg: TEasterEgg;
+  protected
+    Instances: I;
+    function CreateParticlesContainer: I; virtual; abstract;
+    procedure BeginPresent; override;
+    procedure EndPresent; override;
+    procedure Clear; override;
+  public
+    constructor Create(AGrid: TBGrid); override;
+    destructor Destroy; override;
+    procedure EasterEggRun; override;
+    function EasterEggRunning: boolean; override;
+    procedure EasterEggStop; override;
+    procedure Hide; override;
+    procedure Show; override;
+  end;
+
+  TGridTextDataPresentation = class(TGridDataPresentationGen<IBlackSharkParticlesMultiUVSingleColor>)
   private
     ObsrvReplaceFont: IBEmptyEventObserver;
     ObsrvChangeFont: IBEmptyEventObserver;
@@ -268,7 +286,7 @@ type
     procedure OnChangeFont(const Value: BEmpty);
     procedure SelectTexture;
   protected
-    function CreateParticlesContainer: TParticlesMultiUV; override;
+    function CreateParticlesContainer: IBlackSharkParticlesMultiUVSingleColor; override;
     procedure BeginPresent; override;
     procedure EndPresent; override;
     procedure SetColor(const Value: TColor4f); override;
@@ -324,7 +342,7 @@ type
 
   { TBitsDataPresentation }
 
-  TBitsDataPresentation = class(TGridDataPresentation)
+  TBitsDataPresentation = class(TGridDataPresentationGen<IBlackSharkParticlesMultiUV>)
   public
     const
       // bit max size is imaged by circle, pixels, that is range 6x6-12x12
@@ -356,7 +374,7 @@ type
     procedure CheckColorBackground;
     procedure SetDirPictures(const Value: string);
   protected
-    function CreateParticlesContainer: TParticlesMultiUV; override;
+    function CreateParticlesContainer: IBlackSharkParticlesMultiUV; override;
     function Present(const Position: TVec2i; pData: pByte;
       LenData: int32; BeginOffset: int8): BSFloat; override;
     procedure SetColor(const Value: TColor4f); override;
@@ -577,6 +595,7 @@ uses
   , bs.math
   , bs.utils
   , bs.graphics
+  , bs.instancing
   ;
 
 const
@@ -670,21 +689,18 @@ begin
     AreaMarker := TAreaMarker.Create(SpaceTreeForMarker);
 end;
 
-procedure TBGrid.CancelSelectedArea(const Area: TRectBSd); //: TBGrid.PSelArea;
+procedure TBGrid.CancelSelectedArea(const Area: TRectBSd);
 begin
   FAreaMarker.AddArea(Area, nil, true, true);
-  //Result := nil;
-  //Result.Node := FAreaMarker.AddArea(Area, Result, false, true);
 end;
 
 procedure TBGrid.Clear;
 begin
-  //FreeAndNil(Selector);
   if FCurrentPresent <> nil then
-    begin
+  begin
     FCurrentPresent.Clear;
     AreaMarker.Clear;
-    end;
+  end;
 end;
 
 class function TBGrid.CountKindPresentations: int32;
@@ -1322,7 +1338,7 @@ var
   pos: TVec2i;
 begin
   if FCurrentPresent = nil then
-    raise Exception.Create('CurrentPresent do not assigned!');
+    raise Exception.Create('CurrentPresent not assigned!');
   pos := vec2(Position.x - Self.PositionX, Position.y - Self.PositionY);
   w := FCurrentPresent.Present(pos, pData, LenData, BeginOffset);
   if pos.x + w > FCurrentPresent.FRect.X + FCurrentPresent.FRect.Width then
@@ -1436,7 +1452,7 @@ end;
 procedure TBGrid.OnChangeCanvasFont(const AData: BData);
 begin
   if TBCanvas(AData.Instance).Font.IsVectoral or not (TBCanvas(AData.Instance).Font is TTrueTypeRasterFont) then
-    raise Exception.Create('Can not use a vectoral font!');
+    raise Exception.Create('Cannot use a vector font!');
   if FShowCursor then
     UpdateCursor;
   inherited;
@@ -1592,16 +1608,10 @@ begin
   FRect.U := MaxSingle;
   FRect.V := MaxSingle;
   FRect.Size := vec2(0.0, 0.0);
-  // for optimal load a texture to GPU (not for every symbvol)
-  if (Instances.Texture <> nil) then
-    Instances.Texture.Texture.BeginUpdate;
 end;
 
 procedure TGridDataPresentation.Clear;
 begin
-  if EasterEggRunning then
-    EasterEggStop;
-  Instances.Clear;
 end;
 
 constructor TGridDataPresentation.Create(AGrid: TBGrid);
@@ -1621,41 +1631,17 @@ begin
   CanvasObjectMap.Data.StencilTest := true;
   CanvasObjectMap.Position2d := vec2(0.0, 0.0);
   //CanvasObjectMap.Layer2d := 10;
-  Instances := CreateParticlesContainer;
 end;
 
 destructor TGridDataPresentation.Destroy;
 begin
   Clear;
   FIntervalReader.Free;
-  Instances.Texture := nil;
-  Instances.Free;
   inherited;
 end;
 
 procedure TGridDataPresentation.EndPresent;
-var
-  m: TVec2f;
 begin
-  if Assigned(Instances.Texture) then
-  begin
-    Instances.Texture.Texture.EndUpdate(true);
-  end;
-
-  if CountInstanses < Instances.CountParticle then
-    Instances.CountParticle := CountInstanses;
-
-  if Instances.CountParticle > 0 then
-  begin
-    CanvasObjectMap.Size := FGrid.ClipObject.Size;
-    CanvasObjectMap.Build;
-    m.x := FGrid.ScrollBarHor.Position mod FGrid.ScrollBarHor.Step;
-    m.y := FGrid.ScrollBarVert.Position mod FGrid.ScrollBarVert.Step;
-    CanvasObjectMap.Position2d := -CanvasObjectMap.Size * 0.5 - m;
-  end;
-
-  if EasterEgg <> nil then
-    EasterEgg.Update;
 end;
 
 function TGridDataPresentation.GetColorBackgrnd: TColor4f;
@@ -1675,8 +1661,6 @@ end;
 
 procedure TGridDataPresentation.Hide;
 begin
-  if EasterEggRunning then
-    EasterEggStop;
   CanvasObjectMap.Data.SetHiddenRecursive(true);
 end;
 
@@ -1696,19 +1680,6 @@ begin
   FIntervalReader.SetData(pData, LenData, BeginOffset);
   Result := 0.0;
 
-end;
-
-procedure TGridDataPresentation.EasterEggRun;
-begin
-  if EasterEgg <> nil then
-    exit;
-  EasterEgg := TEasterEgg.Create(Self);
-  EasterEgg.Run;
-end;
-
-function TGridDataPresentation.EasterEggRunning: boolean;
-begin
-  Result := EasterEgg <> nil;
 end;
 
 procedure TGridDataPresentation.SetColorBackgrnd(const Value: TColor4f);
@@ -1733,14 +1704,6 @@ procedure TGridDataPresentation.Show;
 begin
   CanvasObjectMap.Data.SetHiddenRecursive(false);
   //CanvasObjectMap.Position2d := vec2(-CanvasObjectMap.Width * 0.5, -CanvasObjectMap.Height * 0.5);
-end;
-
-procedure TGridDataPresentation.EasterEggStop;
-begin
-  if EasterEgg = nil then
-    exit;
-  EasterEgg.Stop;
-  FreeAndNil(EasterEgg);
 end;
 
 { TGridTextDataPresentation }
@@ -1768,12 +1731,12 @@ begin
   ObsrvChangeFont := FGrid.FCanvas.Font.OnChangeEvent.CreateObserver(GUIThread, OnChangeFont);
 end;
 
-function TGridTextDataPresentation.CreateParticlesContainer: TParticlesMultiUV;
+function TGridTextDataPresentation.CreateParticlesContainer: IBlackSharkParticlesMultiUVSingleColor;
 begin
   { wrap paticles to Canvas (FGrid) }
   Result := TParticlesMultiUVSingleColor.Create(FGrid.Canvas.Renderer, CanvasObjectMap.Data);
   Result.Capacity := 1000;
-  TParticlesMultiUVSingleColor(Result).Color := BS_CL_GREEN;
+  Result.Color := BS_CL_GREEN;
 end;
 
 procedure TGridTextDataPresentation.DecSize;
@@ -1788,7 +1751,7 @@ end;
 procedure TGridTextDataPresentation.EndPresent;
 begin
   if FGrid.Canvas.Font.IsVectoral then
-    raise Exception.Create('Can not use a vectoral font!');
+    raise Exception.Create('Cannot use a vector font!');
   FGrid.Canvas.Font.EndSelectChars;
   // enforce generate texture
   {if FGrid.Font.Texture = nil then
@@ -1810,7 +1773,7 @@ end;
 
 function TGridTextDataPresentation.GetColor: TColor4f;
 begin
-  Result := TParticlesMultiUVReplaceSingleColor(Instances).Color;
+  Result := (Instances as TParticlesMultiUVReplaceSingleColor).Color;
 end;
 
 class function TGridTextDataPresentation.GetDefaultSize: int32;
@@ -1860,13 +1823,13 @@ begin
   end;
 
   if FGrid.Canvas.Font.IsVectoral then
-    raise Exception.Create('TGridAnsiDataPresentation.BeginPresent: can not out vectoral text!');
+    raise Exception.Create('TGridAnsiDataPresentation.BeginPresent: cannot output vector text!');
   Instances.Texture := FGrid.Canvas.Font.Texture.Texture.SelfArea;
 end;
 
 procedure TGridTextDataPresentation.SetColor(const Value: TColor4f);
 begin
-  TParticlesMultiUVSingleColor(Instances).Color := Value;
+  Instances.Color := Value;
 end;
 
 procedure TGridTextDataPresentation.SetDefaultSize;
@@ -2261,9 +2224,9 @@ begin
   Result := 'Bits';
 end;
 
-function TBitsDataPresentation.CreateParticlesContainer: TParticlesMultiUV;
+function TBitsDataPresentation.CreateParticlesContainer: IBlackSharkParticlesMultiUV;
 begin
-  Result := TParticlesMultiUV.Create(FGrid.Canvas.Renderer, CanvasObjectMap.Data);
+  Result := TParticlesMultiUVImpl.Create(FGrid.Canvas.Renderer, CanvasObjectMap.Data);
   FColor1 := BS_CL_ORANGE;
 end;
 
@@ -2676,10 +2639,25 @@ begin
   SetLength(FResultRead, SizeArr);
 end;
 
-{ TGridDataPresentation.TEasterEgg }
+{ TCommonGUIProperties }
 
-function TGridDataPresentation.TEasterEgg.AddPart(Velos: BSFloat;
-  const Dir: TVec2f): PPart;
+function TCommonGUIProperties.GetColorUnit: TGuiColor;
+begin
+  Result := ColorFloatToByte(Color).value;
+end;
+
+procedure TCommonGUIProperties.SetColorUnit(const Value: TGuiColor);
+var
+  cl: TColor4f;
+begin
+  cl := ColorByteToFloat(Value);
+  cl.a := 1.0;
+  Color := cl;
+end;
+
+{ TGridDataPresentationGen<I>.TEasterEgg }
+
+function TGridDataPresentationGen<I>.TEasterEgg.AddPart(Velos: BSFloat; const Dir: TVec2f): PPart;
 begin
   new(Result);
   Result.Health := MAX_HEALTH;
@@ -2688,7 +2666,7 @@ begin
   //Result.NodeSt := nil;
 end;
 
-constructor TGridDataPresentation.TEasterEgg.Create(ADataSrc: TGridDataPresentation);
+constructor TGridDataPresentationGen<I>.TEasterEgg.Create(ADataSrc: TGridDataPresentationGen<I>);
 begin
   FDataSrc := ADataSrc;
   TBTimer.UpdateTimer(LastTime);
@@ -2701,7 +2679,7 @@ begin
   EmptyTaskObsrv := CreateEmptyTaskObserver(EmptyTask, OnUpdateValue, GUIThread);
 end;
 
-destructor TGridDataPresentation.TEasterEgg.Destroy;
+destructor TGridDataPresentationGen<I>.TEasterEgg.Destroy;
 var
   i: int32;
 begin
@@ -2719,7 +2697,7 @@ begin
   inherited;
 end;
 
-{procedure TGridDataPresentation.TEasterEgg.DropBomb(Power: int32; const Pos: TVec2f);
+{procedure TGridDataPresentationGen<I>.TEasterEgg.DropBomb(Power: int32; const Pos: TVec2f);
 var
   b: PBomb;
   pw: BSFloat;
@@ -2737,7 +2715,7 @@ begin
   Bombs.Add(b);
 end; }
 
-procedure TGridDataPresentation.TEasterEgg.OnUpdateValue(const Value: byte);
+procedure TGridDataPresentationGen<I>.TEasterEgg.OnUpdateValue(const Value: byte);
 var
   i: int32;
   pos: TVec3f;
@@ -2788,7 +2766,7 @@ begin
   end;
 end;
 
-{procedure TGridDataPresentation.TEasterEgg.ProcessBomb;
+{procedure TGridDataPresentationGen<I>.TEasterEgg.ProcessBomb;
 var
   i, max_time_live: int32;
   fluct: TVec2f;
@@ -2841,7 +2819,7 @@ begin
   //FDataSrc.CanvasObjectMap.Position2d := PositionParticles + fluct;
 end;  }
 
-procedure TGridDataPresentation.TEasterEgg.Run;
+procedure TGridDataPresentationGen<I>.TEasterEgg.Run;
 begin
   Randomize;
   PositionParticles := FDataSrc.CanvasObjectMap.Position2d;
@@ -2850,7 +2828,7 @@ begin
     EmptyTask.Run;
 end;
 
-procedure TGridDataPresentation.TEasterEgg.Stop;
+procedure TGridDataPresentationGen<I>.TEasterEgg.Stop;
 var
   i: int32;
 begin
@@ -2862,7 +2840,7 @@ begin
   //Selector.Clear;
 end;
 
-procedure TGridDataPresentation.TEasterEgg.Update;
+procedure TGridDataPresentationGen<I>.TEasterEgg.Update;
 var
   i: int32;
   vec: TVec2f;
@@ -2895,20 +2873,94 @@ begin
     end;
 end;
 
-{ TCommonGUIProperties }
 
-function TCommonGUIProperties.GetColorUnit: TGuiColor;
+{ TGridDataPresentationGen<I> }
+
+procedure TGridDataPresentationGen<I>.BeginPresent;
 begin
-  Result := ColorFloatToByte(Color).value;
+  inherited;
+  // for optimal load a texture to GPU (not for every symbvol)
+  if (Instances.Texture <> nil) then
+    Instances.Texture.Texture.BeginUpdate;
 end;
 
-procedure TCommonGUIProperties.SetColorUnit(const Value: TGuiColor);
-var
-  cl: TColor4f;
+procedure TGridDataPresentationGen<I>.Clear;
 begin
-  cl := ColorByteToFloat(Value);
-  cl.a := 1.0;
-  Color := cl;
+  if EasterEggRunning then
+    EasterEggStop;
+  Instances.Clear;
+end;
+
+constructor TGridDataPresentationGen<I>.Create(AGrid: TBGrid);
+begin
+  inherited;
+  Instances := CreateParticlesContainer;
+end;
+
+destructor TGridDataPresentationGen<I>.Destroy;
+begin
+  Instances.Texture := nil;
+  inherited;
+end;
+
+procedure TGridDataPresentationGen<I>.EasterEggRun;
+begin
+  if EasterEgg <> nil then
+    exit;
+  EasterEgg := TEasterEgg.Create(Self);
+  EasterEgg.Run;
+end;
+
+function TGridDataPresentationGen<I>.EasterEggRunning: boolean;
+begin
+  Result := EasterEgg <> nil;
+end;
+
+procedure TGridDataPresentationGen<I>.EasterEggStop;
+begin
+  if EasterEgg = nil then
+    exit;
+  EasterEgg.Stop;
+  FreeAndNil(EasterEgg);
+end;
+
+procedure TGridDataPresentationGen<I>.EndPresent;
+var
+  m: TVec2f;
+begin
+  inherited;
+  if Assigned(Instances.Texture) then
+  begin
+    Instances.Texture.Texture.EndUpdate(true);
+  end;
+
+  if CountInstanses < Instances.CountParticle then
+    Instances.CountParticle := CountInstanses;
+
+  if Instances.CountParticle > 0 then
+  begin
+    CanvasObjectMap.Size := FGrid.ClipObject.Size;
+    CanvasObjectMap.Build;
+    m.x := FGrid.ScrollBarHor.Position mod FGrid.ScrollBarHor.Step;
+    m.y := FGrid.ScrollBarVert.Position mod FGrid.ScrollBarVert.Step;
+    CanvasObjectMap.Position2d := -CanvasObjectMap.Size * 0.5 - m;
+  end;
+
+  if EasterEgg <> nil then
+    EasterEgg.Update;
+end;
+
+procedure TGridDataPresentationGen<I>.Hide;
+begin
+  inherited;
+  if EasterEggRunning then
+    EasterEggStop;
+end;
+
+procedure TGridDataPresentationGen<I>.Show;
+begin
+  inherited;
+
 end;
 
 initialization

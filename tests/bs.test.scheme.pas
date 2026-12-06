@@ -21,6 +21,7 @@ type
   TBSTestScheme = class(TBSTest)
   private
     Scheme: TSchemeView;
+    OrthoProjBeforeTest: boolean;
     procedure CreateScheme;
   public
     constructor Create(ARenderer: TBlackSharkRenderer); override;
@@ -48,6 +49,8 @@ begin
   Scheme.Resize(500, 500);
   Scheme.Position := vec2(20, 20);
   Scheme.DrawGrid := true;
+  OrthoProjBeforeTest := ARenderer.Frustum.OrthogonalProjection;
+  ARenderer.Frustum.OrthogonalProjection := true;
 end;
 
 procedure TBSTestScheme.CreateScheme;
@@ -158,6 +161,7 @@ end;
 destructor TBSTestScheme.Destroy;
 begin
   Scheme.Free;
+  Renderer.Frustum.OrthogonalProjection := OrthoProjBeforeTest;
   inherited;
 end;
 

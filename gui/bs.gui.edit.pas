@@ -438,7 +438,7 @@ begin
       AdjustViewport;
       UpdateCursorPos;
     end else
-      raise Exception.Create('The glyph have not found!');
+      raise Exception.Create('Glyph not found!');
   end;
 end;
 
@@ -660,7 +660,7 @@ begin
       if Assigned(Cursor) then
         UpdateCursorPos;
     end else
-      raise Exception.Create('The glyph have not found!');
+      raise Exception.Create('Glyph not found!');
   end;
 end;
 

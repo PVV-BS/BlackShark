@@ -253,7 +253,7 @@ type
   end;
 
   IBTaskObservable<T> = interface(IBTask)
-    function  CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>;
+    function  CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>;
   end;
 
   TAwaitTaskProc = procedure(AData: Pointer) of object;
@@ -344,59 +344,59 @@ type
 
   function CreateEmptyEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBEmptyEvent;
   function CreateEmptyObserver(const EmptyEvent: IBEmptyEvent;
-    OnRsvProc: TGenericRecieveProc<BEmpty>;
+    OnRsvProc: TGenericReceiveProc<BEmpty>;
     ThreadContext: TBThread = nil): IBEmptyEventObserver;
 
   function CreateMouseEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBMouseEvent;
   function CreateMouseObserver(const MouseEvent: IBMouseEvent;
-    OnRsvProc: TGenericRecieveProc<BMouseData>;
+    OnRsvProc: TGenericReceiveProc<BMouseData>;
     ThreadContext: TBThread = nil): IBMouseEventObserver;
 
   function CreateMessageEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBMessageEvent;
   function CreateMessageObserver(const MessageEvent: IBMessageEvent;
-    OnRsvProc: TGenericRecieveProc<BMessage>;
+    OnRsvProc: TGenericReceiveProc<BMessage>;
     ThreadContext: TBThread = nil): IBMessageEventObserver;
 
   function CreateKeyEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBKeyObject;
   function CreateKeyObserver(const KeyEvent: IBKeyObject;
-    OnRsvProc: TGenericRecieveProc<BKeyData>;
+    OnRsvProc: TGenericReceiveProc<BKeyData>;
     ThreadContext: TBThread = nil): IBKeyEventObserver;
 
   function CreateOpCodeEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBOpCodeEvent;
   function CreateOpCodeObserver(const OpCodeEvent: IBOpCodeEvent;
-    OnRsvProc: TGenericRecieveProc<BOpCode>;
+    OnRsvProc: TGenericReceiveProc<BOpCode>;
     ThreadContext: TBThread = nil): IBOpCodeEventObserver;
 
   function CreateResizeWindowEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBResizeWindowEvent;
   function CreateResizeWindowObserver(const ResizeWindowEvent: IBResizeWindowEvent;
-    OnRsvProc: TGenericRecieveProc<BResizeEventData>;
+    OnRsvProc: TGenericReceiveProc<BResizeEventData>;
     ThreadContext: TBThread = nil): IBResizeWindowEventObserver;
 
   function CreateEmptyTask(ThreadContext: TBThread = nil): IBEmptyTask;
-  function CreateEmptyTaskObserver(const Task: IBEmptyTask; OnRsvProc: TGenericRecieveProc<byte>;
+  function CreateEmptyTaskObserver(const Task: IBEmptyTask; OnRsvProc: TGenericReceiveProc<byte>;
     ThreadContext: TBThread = nil): IBEmptyTaskObserver;
 
   function CreateFocusEvent(ThreadContext: TBThread = nil; ThreadSafe:
     boolean = false): IBFocusEvent;
   function CreateFocusObserver(const EmptyEvent: IBFocusEvent;
-    OnRsvProc: TGenericRecieveProc<BFocusEventData>;
+    OnRsvProc: TGenericReceiveProc<BFocusEventData>;
     ThreadContext: TBThread = nil): IBFocusEventObserver;
 
   function CreateDragDropEvent(ThreadContext: TBThread = nil; ThreadSafe:
     boolean = false): IBDragDropEvent;
   function CreateDragDropObserver(const DragDropEvent: IBDragDropEvent;
-    OnRsvProc: TGenericRecieveProc<BDragDropData>;
+    OnRsvProc: TGenericReceiveProc<BDragDropData>;
     ThreadContext: TBThread = nil): IBDragDropEventObserver;
 
   function CreateChangeMvpEvent(ThreadContext: TBThread = nil; ThreadSafe:
     boolean = false): IBChangeMVPEvent;
   function CreateChangeMvpObserver(const ChangeMVPEvent: IBChangeMVPEvent;
-    OnRsvProc: TGenericRecieveProc<BTransformData>;
+    OnRsvProc: TGenericReceiveProc<BTransformData>;
     ThreadContext: TBThread = nil): IBChangeMVPEventObserver;
 
   function CreateBeforeDrawEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBeforeSceneDrawEvent;
   function CreateBeforeDrawObserver(const BeforeDrawEvent: IBeforeSceneDrawEvent;
-    OnRsvProc: TGenericRecieveProc<BEmpty>;
+    OnRsvProc: TGenericReceiveProc<BEmpty>;
     ThreadContext: TBThread = nil): IBeforeSceneDrawEventObserver;
 
 implementation
@@ -553,11 +553,11 @@ begin
   Result := TEmptyTask.Create(ThreadContext);
 end;
 
-function CreateEmptyTaskObserver(const Task: IBEmptyTask; OnRsvProc: TGenericRecieveProc<byte>;
+function CreateEmptyTaskObserver(const Task: IBEmptyTask; OnRsvProc: TGenericReceiveProc<byte>;
   ThreadContext: TBThread = nil): IBEmptyTaskObserver;
 begin
   Result := BObserver<byte>.Create(Task as IBEvent<byte>, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 
@@ -568,11 +568,11 @@ begin
 end;
 
 function CreateResizeWindowObserver(const ResizeWindowEvent: IBResizeWindowEvent;
-  OnRsvProc: TGenericRecieveProc<BResizeEventData>;
+  OnRsvProc: TGenericReceiveProc<BResizeEventData>;
   ThreadContext: TBThread = nil): IBResizeWindowEventObserver;
 begin
   Result := BObserver<BResizeEventData>.Create(ResizeWindowEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateMouseEvent(ThreadContext: TBThread = nil; ThreadSafe:
@@ -582,11 +582,11 @@ begin
 end;
 
 function CreateMouseObserver(const MouseEvent: IBMouseEvent;
-  OnRsvProc: TGenericRecieveProc<BMouseData>;
+  OnRsvProc: TGenericReceiveProc<BMouseData>;
   ThreadContext: TBThread = nil): IBMouseEventObserver;
 begin
   Result := BObserver<BMouseData>.Create(MouseEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateEmptyEvent(ThreadContext: TBThread = nil; ThreadSafe:
@@ -596,11 +596,11 @@ begin
 end;
 
 function CreateEmptyObserver(const EmptyEvent: IBEmptyEvent;
-  OnRsvProc: TGenericRecieveProc<BEmpty>;
+  OnRsvProc: TGenericReceiveProc<BEmpty>;
   ThreadContext: TBThread = nil): IBEmptyEventObserver;
 begin
   Result := BObserver<BEmpty>.Create(EmptyEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateMessageEvent(ThreadContext: TBThread = nil; ThreadSafe:
@@ -610,11 +610,11 @@ begin
 end;
 
 function CreateMessageObserver(const MessageEvent: IBMessageEvent;
-  OnRsvProc: TGenericRecieveProc<BMessage>;
+  OnRsvProc: TGenericReceiveProc<BMessage>;
   ThreadContext: TBThread = nil): IBMessageEventObserver;
 begin
   Result := BObserver<BMessage>.Create(MessageEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateKeyEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBKeyObject;
@@ -623,11 +623,11 @@ begin
 end;
 
 function CreateKeyObserver(const KeyEvent: IBKeyObject;
-  OnRsvProc: TGenericRecieveProc<BKeyData>;
+  OnRsvProc: TGenericReceiveProc<BKeyData>;
   ThreadContext: TBThread = nil): IBKeyEventObserver;
 begin
   Result := BObserver<BKeyData>.Create(KeyEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateOpCodeEvent(ThreadContext: TBThread = nil; ThreadSafe:
@@ -637,11 +637,11 @@ begin
 end;
 
 function CreateOpCodeObserver(const OpCodeEvent: IBOpCodeEvent;
-  OnRsvProc: TGenericRecieveProc<BOpCode>;
+  OnRsvProc: TGenericReceiveProc<BOpCode>;
   ThreadContext: TBThread = nil): IBOpCodeEventObserver;
 begin
   Result := BObserver<BOpCode>.Create(OpCodeEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateFocusEvent(ThreadContext: TBThread = nil; ThreadSafe:
@@ -651,11 +651,11 @@ begin
 end;
 
 function CreateFocusObserver(const EmptyEvent: IBFocusEvent;
-  OnRsvProc: TGenericRecieveProc<BFocusEventData>;
+  OnRsvProc: TGenericReceiveProc<BFocusEventData>;
   ThreadContext: TBThread = nil): IBFocusEventObserver;
 begin
   Result := BObserver<BFocusEventData>.Create(EmptyEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateDragDropEvent(ThreadContext: TBThread; ThreadSafe: boolean): IBDragDropEvent;
@@ -663,11 +663,11 @@ begin
   Result := TBDragDropEvent.Create(ThreadSafe, ThreadContext);
 end;
 
-function CreateDragDropObserver(const DragDropEvent: IBDragDropEvent; OnRsvProc: TGenericRecieveProc<BDragDropData>;
+function CreateDragDropObserver(const DragDropEvent: IBDragDropEvent; OnRsvProc: TGenericReceiveProc<BDragDropData>;
   ThreadContext: TBThread): IBDragDropEventObserver;
 begin
   Result := BObserver<BDragDropData>.Create(DragDropEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateChangeMvpEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBChangeMVPEvent;
@@ -675,11 +675,11 @@ begin
   Result := TBChangeMvpEvent.Create(ThreadSafe, ThreadContext);
 end;
 
-function CreateChangeMvpObserver(const ChangeMVPEvent: IBChangeMVPEvent; OnRsvProc: TGenericRecieveProc<BTransformData>;
+function CreateChangeMvpObserver(const ChangeMVPEvent: IBChangeMVPEvent; OnRsvProc: TGenericReceiveProc<BTransformData>;
   ThreadContext: TBThread = nil): IBChangeMVPEventObserver;
 begin
   Result := BObserver<BTransformData>.Create(ChangeMVPEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateBeforeDrawEvent(ThreadContext: TBThread = nil; ThreadSafe: boolean = false): IBeforeSceneDrawEvent;
@@ -688,11 +688,11 @@ begin
 end;
 
 function CreateBeforeDrawObserver(const BeforeDrawEvent: IBeforeSceneDrawEvent;
-  OnRsvProc: TGenericRecieveProc<BEmpty>;
+  OnRsvProc: TGenericReceiveProc<BEmpty>;
   ThreadContext: TBThread = nil): IBeforeSceneDrawEventObserver;
 begin
   Result := BObserver<BEmpty>.Create(BeforeDrawEvent, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 

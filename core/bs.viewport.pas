@@ -102,7 +102,7 @@ type
     FCaption: string;
     ObserverCreateContext: IBEmptyEventObserver;
     {$ifndef FPC}
-    { a model events in delphi's an apps different from fpc, therefore explicitly
+    { a model events in delphi's apps different from fpc, therefore explicitly
       cast to common behavior by the variable }
     IsMouseDblClick: boolean;
     {$endif}
@@ -785,12 +785,12 @@ begin
      if TheOwner.InheritsFrom(TControl) then
        Parent := TControl(TheOwner)
      else
-       raise Exception.Create('TheOwner MUST be only TControl or him a descendant');
+       raise Exception.Create('TheOwner MUST be only TControl or its descendant');
   {$else}
      if TheOwner.InheritsFrom(TWinControl) then
        Parent := TWinControl(TheOwner)
      else
-       raise Exception.Create('TheOwner MUST be only TWinControl or him a descendant');
+       raise Exception.Create('TheOwner MUST be only TWinControl or its descendant');
   {$endif}
 
   //DoubleBuffered := true;

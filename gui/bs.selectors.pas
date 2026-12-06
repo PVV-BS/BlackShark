@@ -87,8 +87,8 @@ type
     procedure ResetSelected(Silent: boolean = false);
     { again invoked OnUnSelectInstance and OnSelectInstance  }
     procedure ReselectAll;
-    { if in the scene occured reset selected instances (by any reasons) then you
-      can recovery them again by this method }
+    { if in the scene occurs a reset of selected instances (for any reason) then you
+      can recover them again by this method }
     procedure RecoverySelected;
     { delete from selected a list without invoke OnUnSelectInstance if Silent = true }
     procedure UnSelect(Silent: boolean; Instance: PRendererGraphicInstance);

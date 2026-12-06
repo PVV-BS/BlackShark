@@ -313,7 +313,7 @@ begin
       if (eglChooseConfig(FSharedDisplay, @attributes[0], @SharedConfigSelected, 1, @numConfigs) = EGL_FALSE) then
         exit;
       {$ifdef DEBUG_BS}
-      BSWriteMsg('TSharedEglContext.CreateSharedContext', 'AFTER remove the multisampling option - SUCSESS');
+      BSWriteMsg('TSharedEglContext.CreateSharedContext', 'AFTER remove the multisampling option - SUCCESS');
       {$endif}
     end else
       exit;
@@ -345,7 +345,7 @@ begin
   end;  }
 
   {$ifdef DEBUG_BS}
-  BSWriteMsg('TSharedEglContext.CreateSharedContext', 'SUCSESS!!!');
+  BSWriteMsg('TSharedEglContext.CreateSharedContext', 'SUCCESS!!!');
   {$endif}
 end;
 
@@ -454,7 +454,7 @@ begin
 
   eglDisplay := TSharedEglContext.SharedDisplay;
   {$ifdef DEBUG_BS}
-  BSWriteMsg('CreateEGLContext', 'SUCSESS!!!');
+  BSWriteMsg('CreateEGLContext', 'SUCCESS!!!');
   {$endif}
 
   FContextCreated := true;

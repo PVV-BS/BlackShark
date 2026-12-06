@@ -33,7 +33,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
     small symbols) beforehand prepared by the rasterizator; the texture consists
     only of alpha (GL_ALPHA), that is why a font can reserve very large textures;
     - supports mixed mode (with the use a special class TTrueTypeRasterFont)
-    allowing automaticaly for a size of font a smaller threshold to display from
+    allowing automatically for a size of font a smaller threshold to display from
     a texture and if the size more threshold to display from meshes;
     - for sharing between consumers and managing the lifetime fonts have automatic
     reference counting;
@@ -322,8 +322,6 @@ type
   TGlyph = record
     xMin, yMin, xMax, yMax: BSFloat;
     Points: TBlackSharkTesselator.TListPoints.TSingleListHead;
-    // normals of points
-    //Normals: TListFontNormals.TSingleListHead;
     EdgeNormals: TListFontNormals.TSingleListHead;
     Contours: TBlackSharkTesselator.TListContours.TSingleListHead;
   end;
@@ -359,7 +357,7 @@ type
 
   { TFontTexture }
 
-  TFontTexture = class(TObject, IFontTexture)
+  TFontTexture = class(TInterfacedObject, IFontTexture)
   private
     type
       PFontRect = ^TFontRect;
@@ -370,20 +368,10 @@ type
   private
     FTexture: IBlackSharkTexture;
     FRects: array[TTableSymbols] of TListVec<PFontRect>;
-    FCountRef: int32;
     LastFontSize: int32;
     CountUpdate: int32;
     FOnChangeEvent: IBEmptyEvent;
   protected
-    {$ifdef FPC}
-    function QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} iid : tguid;out obj) : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    function _AddRef : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    function _Release : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    {$else}
-    function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
-    function _AddRef: Integer; stdcall;
-    function _Release: Integer; stdcall;
-    {$endif}
     function GetTexture: IBlackSharkTexture; stdcall;
     function GetOnChangeEvent: IBEmptyEvent; stdcall;
     procedure BeginUpdate; stdcall;
@@ -394,7 +382,6 @@ type
     function GetRect(Code: int32; Table: TTableSymbols; out Rect: TTextureRect): boolean; stdcall;
     procedure AddRect(Code: uint32; const Rect: TTextureRect; Table: TTableSymbols); stdcall;
     property Texture: IBlackSharkTexture read GetTexture;
-    property CountRef: int32 read FCountRef;
     property OnChangeEvent: IBEmptyEvent read GetOnChangeEvent;
   end;
 
@@ -410,16 +397,12 @@ type
     function GetSizeInPixels: int16; stdcall;
     procedure SetSizeInPixels(const Value: int16); stdcall;
     function GetTexture: IFontTexture; stdcall;
-    procedure SetTexture(AValue: IFontTexture); stdcall;
+    procedure SetTexture(const AValue: IFontTexture); stdcall;
     procedure BeginSelectChars; stdcall;
     function EndSelectChars: boolean; stdcall;
     function GetSize: BSFloat; stdcall;
     procedure SetSize(const Value: BSFloat); stdcall;
     function GetCountKeys: int32; stdcall;
-//    procedure GetTextSize(const Text: string; out CountChars: int32;
-//      out TextWidth: BSFloat; out TextHeight: BSFloat;
-//      out MaxLenWordInChars: int32; out MaxLenWordInPixels: BSFloat;
-//      DistanceBWChars: BSFloat); stdcall;
     { raw data (do not triangulated) from font file }
     function GetRawKey(CodeUTF16: uint16): PKeyInfo; stdcall;
     function GetCodePage: TCodePage; stdcall;
@@ -459,7 +442,7 @@ type
 
   { TBlackSharkCustomFont }
 
-  TBlackSharkCustomFont = class(TObject, IBlackSharkFont)
+  TBlackSharkCustomFont = class(TInterfacedObject, IBlackSharkFont)
   public
     const
       { the parameters of rasterization by default }
@@ -470,7 +453,6 @@ type
     FFileName: string;
     FShortName: string;
     FCodePage: TCodePage;
-    FRefCount: int32;
     FPixelsPerInch: BSFloat;
     FPixelsPerMm: BSFloat;
     FID: uint32;
@@ -516,16 +498,6 @@ type
     CountTimeTriangulate: uint32;
     CountCalcContours: uint32;
     {$endif}
-    // the top of capital letters
-    //FTopCapital: BSFloat;
-    // the top of small letters
-    //FTopSmall: BSFloat;
-    // the bottom of capital letters
-    //FBottomCapital: BSFloat;
-    // the bottom of small letters
-    //FBottomSmall: BSFloat;
-    // the bottom of "legged" small letters like "p", "q", "g", "j" & "y"
-    //FBottomLegged: BSFloat;
     function AddPair(TableSymbols: TTableSymbols; Code: uint32; IndexToGlyph: int32): PKeyInfo;
     function AddGlyph(Index: int32): PGlyph;
     procedure CheckBoundary(Glyph: PGlyph); inline;
@@ -536,15 +508,6 @@ type
     procedure CreateTexture;
     { it calculate all contours; if the font textured then generated glyphs }
     procedure CalcContours; virtual;
-    {$ifdef FPC}
-    function QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} iid : tguid;out obj) : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    function _AddRef : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    function _Release : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    {$else}
-    function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
-    function _AddRef: Integer; stdcall;
-    function _Release: Integer; stdcall;
-    {$endif}
     function GetKey(CodeUTF16: uint16): PKeyInfo; stdcall;
     function GetKeyWideChar(CodeUTF16: WideChar): PKeyInfo; stdcall;
     function GetAverageWidth: BSFloat; stdcall;
@@ -554,7 +517,7 @@ type
     function GetSizeInPixels: int16; stdcall;
     procedure SetSizeInPixels(const Value: int16); stdcall;
     function GetTexture: IFontTexture; stdcall;
-    procedure SetTexture(AValue: IFontTexture); stdcall;
+    procedure SetTexture(const AValue: IFontTexture); stdcall;
     function GetSize: BSFloat; stdcall;
     procedure SetSize(const Value: BSFloat); virtual; stdcall;
     function GetCountKeys: int32; stdcall;
@@ -576,15 +539,7 @@ type
     procedure Clear; virtual;
     procedure BeginSelectChars; virtual; stdcall;
     function EndSelectChars: boolean; virtual; stdcall;
-    { return size text in pixels where empty symbols (for example the blank)
-      accounted for as AverageWidth;
-        - DistanceBWChars - count missed pixels between chars used in a text
-      processor in a time build words; this number take into account when
-      calculeted TextWidth; }
-//    procedure GetTextSize(const Text: string; out CountChars: int32; out TextWidth: BSFloat;
-//      out TextHeight: BSFloat; out MaxLenWordInChars: int32;
-//      out MaxLenWordInPixels: BSFloat; DistanceBWChars: BSFloat); stdcall;
-    { Recalculate for evry Key relative texture Width and Height UV coordinates }
+    { Recalculate for every Key relative texture Width and Height UV coordinates }
     procedure UpdateUV;
     property Key[CodeUTF16: uint16]: PKeyInfo read GetKey;
     property KeyByWideChar[CodeUTF16: WideChar]: PKeyInfo read GetKeyWideChar;
@@ -607,8 +562,6 @@ type
     property Italic: boolean read GetItalic write SetItalic;
     property ItalicWeight: BSFloat read GetItalicWeight write SetItalicWeight;
     property ID: uint32 read FID;
-    { for debug only }
-    property RawData: TBlackSharkCustomFont read RawDataFont;
     property OnChangeEvent: IBEmptyEvent read GetOnChangeEvent;
     property AverageWidth: BSFloat read GetAverageWidth;
     property AverageHeight: BSFloat read GetAverageHeight;
@@ -638,10 +591,6 @@ type
     procedure LoadInd;
     function GetFileInd: string;
   protected
-    {FMaxHeight: int16;
-    FMaxWidth: int16;
-    FMinHeight: int16;
-    FMinWidth: int16; }
     FQuality: BSFloat;
     ChangingQuality: boolean;
     FTriangulatedKeys: int32;
@@ -671,13 +620,8 @@ type
 
   { TTrueTypeRasterFont }
 
-  { The class presents a vectoral or raster text; a threshold representation
-    the vector text or raster defined by a value of property MaxRasterSize;
-
-    TODO:
-      - save texture to file for repeated usage or save as TBlackSharkRasterFont
-
-    }
+  { The class presents a vector or raster text; a threshold representation
+    the vector text or raster defined by a value of property MaxRasterSize }
 
   TTrueTypeRasterFont = class(TTrueTypeFont)
   private
@@ -692,12 +636,7 @@ type
         EdgeType: TEdgeType;
         Tang: BSFloat;
         Next: PEdge;
-        //Opposite: PEdge;
-        //OppositeDistance: BSFloat;
         Clockwise: boolean;
-        //IsOppositeCount: int32;
-        //Contour: int32;
-        //Drawn: boolean;
       end;
       TEdges = TListVec<PEdge>;
   public
@@ -718,7 +657,7 @@ type
     procedure Assign(Font: TBlackSharkCustomFont); override;
     procedure CalcContours; override;
     { Save as TBlackSharkRasterFont; circle closed :); that is, you can
-      prepare for self from True Type font simple raster font, which give smaler
+      prepare for self from True Type font simple raster font, which give smaller
       overhead }
     function Save(const FileName: string): boolean; override;
     procedure BeginSelectChars; override;
@@ -749,14 +688,11 @@ type
   TBlackSharkRasterFont = class(TBlackSharkCustomFont)
   private
     function LoadBSFont0(Stream: TStream): boolean;
-  protected
-    //procedure SetSize(const Value: int16); override;
   public
     procedure Assign(Font: TBlackSharkCustomFont); override;
     function AddSymbol(CodeUTF16: uint16; const Rect: TRectBSi): PKeyInfo;
     { Load Black Shark Font }
     function Load(const FileName: string): boolean; override;
-    { TODO: save texture }
     function Save(const FileName: string): boolean; override;
     procedure Triangulate(Key: PKeyInfo); override;
   end;
@@ -786,8 +722,8 @@ type
     { here containers without counting of references on objects because contain
       classes, not interfaces }
     class var FontNames: THashTable<string, TBlackSharkCustomFont>;
-    class var Textures: THashTable<string, TFontTexture>;
-    class var RawFonts: THashTable<string, TBlackSharkCustomFont>;
+    class var Textures: THashTable<string, IFontTexture>;
+    class var RawFonts: THashTable<string, IBlackSharkFont>;
     class var FFonts: TListVec<string>;
 
     class function GetRawFontData(const Name: string): TBlackSharkCustomFont;
@@ -820,7 +756,6 @@ type
     class property CountFontTextures: int32 read GetCountFontTextures;
   end;
 
-
 const
   DEFAULT_SIZE = 10;
   DEFAULT_BOLD_WEIGHT_X = 0.2;
@@ -832,56 +767,6 @@ const
     Version: 0;
   );
 
-  {RANGE_START: array[TUnicodeRange] of int32 = (
-    0, 1, 2, 3, 4, 5, 6, 7, 8,
-    $0400, //urCyrillic_0400_04FF
-    10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-    20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
-    40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
-    50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
-    60, 61, 62, 63, 64, 65, 66, 67, 68, 69,
-    70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
-    80, 81, 82, 83, 84, 85, 86, 87, 88, 89,
-    90, 91, 92, 93, 94, 95, 96, 97, 98, 99,
-    100, 101, 102, 103, 104, 105, 106, 107, 108, 109,
-    110, 111, 112, 113, 114, 115, 116, 117, 118, 119,
-    120, 121, 122
-  );
-
-  CODE_PAGE_OFSETS_IN_UNICODE: array[TCodePage] of int32 = (
-    0,
-    0, // cpLatin1,                // 1252
-    0, // cpLatin2,                // Eastern Europe 1250
-    $0400, //cpCyrillic - 1251
-    0, // cpGreek,                 // 1253
-    0, // cpTurkish,               // 1254
-    0, // cpHebrew,                // 1255
-    0, // cpArabic,                // 1256
-    0, // cpWindowsBaltic,         // 1257
-    0, // cpVietnamese,            // 1258
-    0, // cpThai,                  // 874
-    0, // cpJapan,                 // 932
-    0, // cpChineseSingapore,      // 936
-    0, // cpKoreanWansung,         // 949
-    0, // cpChineseTaiwanHongKong, // 950
-    0, // cpKoreanJohab,           // 1361
-    0, // cpIBMGreek,              // 869
-    0, // cpMSDOSRussian,          // 866
-    0, // cpMSDOSNordic,           // 865
-    0, // cpArabicOEM,             // 864
-    0, // cpMSDOSCanadianFrench,   // 863
-    0, // cpHebrewOEM,             // 862
-    0, // cpMSDOSIcelandic,        // 861
-    0, // cpMSDOSPortuguese,       // 860
-    0, // cpIBMTurkish,            // 857
-    0, // cpIBMCyrillic,           // 855
-    0, // cpLatin2OEM,             // 852
-    0, // cpMSDOSBaltic,           // 775
-    0, // cpGreekOEM,              // 737
-    0, // cpArabicASMO_708,        // 708
-    0, // cpLatin1OEM,             // 850
-    0 // cpUS                     // 437
-  ); }
 
   CODE_PAGE_NAMES: array[TCodePage] of string = (
     'cpUnicode',
@@ -1462,7 +1347,7 @@ var
         end;
       end;}
 
-      // if the edge is pivot then align position as previosly
+      // if the edge is pivot then align position as previously
       {if ed.EdgeType = etPivot then
         tang := prev.Tang
       else
@@ -2339,8 +2224,8 @@ var
       CheckGlyphBoundary(g, v_trans);
     end;
     // calc angle of last vector of last contour; for a real, we need yet
-    // to calc here angle b/w last and first vectors, but don't do, because collected
-    // values enough to know clockwise or not, points of the contour placed
+    // to calc here angle between last and first vectors, but don't do, because collected
+    // values are enough to know clockwise or not, points of the contour placed
     CalcAngle(angle_old_sum, angle_old, v_befor_befor, v_first - TVec2f(v));
     CalcAngle(angle_new_sum, angle_new, v_befor_befor_trans, TVec2f(g.Points.items[begin_point]) - {%H-}TVec2f(v_trans));
     g.Contours.Items[index_cont].AsClockArr := angle_new_sum < 0;
@@ -2597,7 +2482,7 @@ var
 begin
   Signs.Find(Name, Proc);
   if Proc = nil then
-    raise Exception.Create('Can not find "' + AnsiToString(Name) + '" table!');
+    raise Exception.Create('Cannot find "' + AnsiToString(Name) + '" table!');
   Proc^.MetodParse(Proc^.TableRec);
 end;
 
@@ -2703,7 +2588,7 @@ begin
     LoadTable('maxp');
     // 3. load offsets of glyphs
     LoadTable('loca');
-    // 4. load points of symbvols
+    // 4. load points of symbols
     LoadTable('glyf');
     // 5. load table conversion glyph code to index
     LoadTable('cmap');
@@ -2888,8 +2773,6 @@ begin
   BSWriteMsg('BSFontManager.GetFont: src := res');
   {$endif}
   src := res;
-  { inc references on raw data font (so we store as class, not as interface) }
-  res._AddRef;
   res := ClassFont.Create(sn);
   // copy raw data
   res.Assign(src);
@@ -2953,23 +2836,23 @@ begin
 end;
 
 class function BSFontManager.GetRawFontData(const Name: string): TBlackSharkCustomFont;
+var
+  res: IBlackSharkFont;
 begin
-  RawFonts.Find(Name, Result);
+  RawFonts.Find(Name, res);
+  Result := res as TBlackSharkCustomFont;
 end;
 
 class function BSFontManager.GetTexture(const Name: string; FontSize: int32; CountRects: uint32): IFontTexture;
 var
   edge: int32;
-  res: TFontTexture;
 begin
-  if not Textures.Find(Name, res) then
+  if not Textures.Find(Name, Result) then
   begin
     edge := Ceil(Sqrt(CountRects)) * FontSize;
-    res := TFontTexture.Create(edge, edge, FontSize > 9, Name);
-    Textures.Items[res.Texture.Name] := res;
-    Result := res;
-  end else
-    Result := res;
+    Result := TFontTexture.Create(edge, edge, FontSize > 9, Name);
+    Textures.Items[Result.Texture.Name] := Result;
+  end;
 end;
 
 class procedure BSFontManager.OnUpdateFont(const OldShortName: string; const Font: TBlackSharkCustomFont);
@@ -2993,13 +2876,6 @@ end;
 class procedure BSFontManager.OnDestroyFont(const Font: TBlackSharkCustomFont);
 begin
 
-  if (Font.RawDataFont <> nil) then
-  begin
-    if (Font.RawDataFont.RefCount = 1) then
-      RawFonts.Delete(Font.ShortName);
-    Font.RawDataFont._Release;
-  end;
-
   FontNames.Delete(Font.ShortName);
 
 end;
@@ -3015,11 +2891,10 @@ begin
   if ext = '.TTF' then
     Result := GetFont(FileName, TTrueTypeRasterFont)
   else
-    raise Exception.Create('Uncknown font type!');
+    raise Exception.Create('Unknown font type!');
 end;
 
-class function BSFontManager.AnsiToUTF16(Code: uint8;
-  CodePage: TCodePage): int32;
+class function BSFontManager.AnsiToUTF16(Code: uint8; CodePage: TCodePage): int32;
 var
   sl: TStringList;
   fn: string;
@@ -3030,7 +2905,7 @@ begin
   begin
     fn := GetFileExistsPath(CODE_PAGE_NAMES[CodePage]+'ToUTF16.txt', 'Fonts');
     if not FileExists(fn) then
-      raise Exception.Create('Do not found file containing convertion table - "' + fn +'". You may create file for convertion independently with use example "cpCyrillicToUTF16.txt"');
+      raise Exception.Create('Do not found file containing conversion table - "' + fn +'". You may create file for conversion independently with use example "cpCyrillicToUTF16.txt"');
 
     sl := TStringList.Create;
     try
@@ -3078,17 +2953,23 @@ end;
 class constructor BSFontManager.Create;
 begin
   FontNames := THashTable<string, TBlackSharkCustomFont>.Create(GetHashBlackSharkS, StrCmpBool);
-  RawFonts := THashTable<string, TBlackSharkCustomFont>.Create(GetHashBlackSharkS, StrCmpBool);
-  Textures := THashTable<string, TFontTexture>.Create(GetHashBlackSharkS, StrCmpBool);
+  RawFonts := THashTable<string, IBlackSharkFont>.Create(GetHashBlackSharkS, StrCmpBool);
+  Textures := THashTable<string, IFontTexture>.Create(GetHashBlackSharkS, StrCmpBool);
   InitConvertTables;
 end;
 
 class destructor BSFontManager.Destroy;
+var
+  txtArr: TArray<IFontTexture>;
 begin
 
   FFonts.Free;
   FDefaultFont := nil;
+  // fail occur when make clear and destroy textures, therefore stores in txtArr before clear
+  txtArr := Textures.Values;
   Textures.Clear(true);
+  txtArr := nil;
+  RawFonts.Clear(true);
 
   if FontNames.Count > 0 then
     raise Exception.Create('Not all fonts were released! It means that some objects which use fonts didn''t release');
@@ -3490,7 +3371,7 @@ begin
     FAverageWidth := round(FAverageWidth);
     FAverageHeight := round(FAverageHeight);
   finally
-    { if event about change font was not sended (from texture), then send by change }
+    { if event about font change was not sent (from texture), then send by change }
     if not EndSelectChars then
       Change;
   end;
@@ -3553,7 +3434,7 @@ begin
   end;
 end;
 
-procedure TBlackSharkCustomFont.SetTexture(AValue: IFontTexture);
+procedure TBlackSharkCustomFont.SetTexture(const AValue: IFontTexture);
 begin
   if FTexture = AValue then
     exit;
@@ -3624,26 +3505,6 @@ begin
 
   CalcScale;
   CalcContours;
-end;
-
-function TBlackSharkCustomFont._AddRef: int32;
-begin
-  {$ifdef FPC}
-  Result := InterLockedIncrement(FRefCount);
-  {$else}
-  Result := AtomicIncrement(FRefCount);
-  {$endif}
-end;
-
-function TBlackSharkCustomFont._Release: int32;
-begin
-  {$ifdef FPC}
-  Result := InterLockedDecrement(FRefCount);
-  {$else}
-  Result := AtomicDecrement(FRefCount);
-  {$endif}
-  if FRefCount <= 0 then
-    Destroy;
 end;
 
 procedure TBlackSharkCustomFont.BeginSelectChars;
@@ -3763,24 +3624,10 @@ begin
   FOnChangeEvent.Send(Self);
 end;
 
-{$ifdef FPC}
-function TBlackSharkCustomFont.QueryInterface(
-  {$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID : TGuid; out Obj):
-    longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-{$else}
-function TBlackSharkCustomFont.QueryInterface(const IID: TGuid; out Obj) : HResult;
-{$endif}
-begin
-  if GetInterface(IID, Obj) then
-    Result := 0
-  else
-    Result := E_NOINTERFACE;
-end;
-
 function TBlackSharkCustomFont.Save(const FileName: string): boolean;
 begin
   if (FTexture = nil) then
-    raise Exception.Create('Can not save font - not assign Texture!');
+    raise Exception.Create('Cannot save font - Texture not assigned!');
   FFileName := FileName;
   FShortName := ChangeFileExt(ExtractFileName(FFileName), '');
   Result := true;
@@ -4117,7 +3964,7 @@ begin
           continue;
         end else
         begin
-          //raise Exception.Create('Uncknown trigger!!!');
+          //raise Exception.Create('Unknown trigger!!!');
           trig := trig shr 1;
           c_curve := 2;
           indexes[0] := indexes[1];
@@ -4383,7 +4230,6 @@ end;
 function TBlackSharkRasterFont.Save(const FileName: string): boolean;
 var
   s: TFileStream;
-  //fn: WideString;
   hdr: TMainInfoFontHeader;
   bh: TBMPInfoHeader;
   fh: TBMPFileHdr;
@@ -4409,7 +4255,6 @@ begin
     bh.biBitCount := 32;
     bh.biClrImportant := 0;
     bh.biSizeImage := FTexture.Texture.Picture.Width * FTexture.Texture.Picture.Height * 4;
-    //bh.biXPelsPerMeter := ;
     hdr.MainHeader := FONT_MAIN_HEADER;
     hdr.SizeTexture := fh.bfSize;
     s.Write(hdr, SizeOf(TMainInfoFontHeader));
@@ -4441,13 +4286,6 @@ begin
   end;
   Result := true;
 end;
-
-{procedure TBlackSharkRasterFont.SetSize(const Value: int16);
-begin
-  inherited SetSize;
-
-end;
-}
 
 procedure TBlackSharkRasterFont.Triangulate(Key: PKeyInfo);
 var
@@ -4583,7 +4421,7 @@ begin
     s.Read(MainHeader{%H-}, SizeOf(TFontMainHeader));
     case MainHeader.Version of
     0: Result := LoadBSFont0(s) else
-       raise Exception.Create('Unknown version font file: ' + FileName);
+       raise Exception.Create('Unknown version of font file: ' + FileName);
     end;
   finally
     s.Free;
@@ -4699,40 +4537,6 @@ end;
 function TFontTexture.GetTexture: IBlackSharkTexture;
 begin
   Result := FTexture;
-end;
-
-{$ifdef FPC}
-function TFontTexture.QueryInterface(
-  {$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID : TGuid; out Obj):
-    longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-{$else}
-function TFontTexture.QueryInterface(const IID: TGuid; out Obj) : HResult;
-{$endif}
-begin
-  if GetInterface(IID, Obj) then
-    Result := 0
-  else
-    Result := E_NOINTERFACE;
-end;
-
-function TFontTexture._AddRef: int32;
-begin
-  {$ifdef FPC}
-  Result := InterLockedIncrement(FCountRef);
-  {$else}
-  Result := AtomicIncrement(FCountRef);
-  {$endif}
-end;
-
-function TFontTexture._Release: int32;
-begin
-  {$ifdef FPC}
-  Result := InterLockedDecrement(FCountRef);
-  {$else}
-  Result := AtomicDecrement(FCountRef);
-  {$endif}
-  if FCountRef <= 0 then
-    Destroy;
 end;
 
 initialization

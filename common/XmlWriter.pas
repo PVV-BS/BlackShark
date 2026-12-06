@@ -172,23 +172,23 @@ type
     function CreateNode(AParent: TheXmlNode; const AName: WideString): TheXmlNode;
     function DelNodeFromPath(const Path: WideString): boolean;
     function DelNodeFromPathByAttrib(const Path: WideString; const AttribName: WideString;
-      // true - значение искомого каждого следующего уровня сложено из значений предыдущих, т.е. из строки 1a\2a\3a\4a\
-      // на первом уровне будет выполнятся поиск атрибута со значением 1a, на втором 1a\2a, на третьем 1a\2a\3a и т.д.
-      // false - для каждого уровня значения разделяются, т.е. выполнится поиск значения 1a на первом уровне, 2a - на втором, 3a - на третьем, и т.д.
+      // true - the value of each next level is concatenated from previous values, i.e. from string 1a\2a\3a\4a\
+      // at the first level, search for an attribute with value 1a, at the second 1a\2a, at the third 1a\2a\3a, etc.
+      // false - values are separated for each level, i.e. search for value 1a at the first level, 2a - at the second, 3a - at the third, etc.
       SignLenInc: boolean): boolean;
-    // находит узел по пути соединённых имён узлов через слэш
+    // finds a node by a path of concatenated node names separated by slash
     function FindNodeFromPath(const Path: WideString): TheXmlNode;
-    // находит узел по пути соединённых значений атрибутов через слэш
+    // finds a node by a path of concatenated attribute values separated by slash
     function FindNodeFromPathArrtib(const Path: WideString; const AttribName: WideString;
-      // true - значение искомого каждого следующего уровня сложено из значений предыдущих, т.е. из строки 1a\2a\3a\4a\
-      // на первом уровне будет выполнятся поиск атрибута со значением 1a, на втором 1a\2a, на третьем 1a\2a\3a и т.д.
-      // false - для каждого уровня значения разделяются, т.е. выполнится поиск значения 1a на первом уровне, 2a - на втором, 3a - на третьем, и т.д.
+      // true - the value of each next level is concatenated from previous values, i.e. from string 1a\2a\3a\4a\
+      // at the first level, search for an attribute with value 1a, at the second 1a\2a, at the third 1a\2a\3a, etc.
+      // false - values are separated for each level, i.e. search for value 1a at the first level, 2a - at the second, 3a - at the third, etc.
       SignLenInc: boolean): TheXmlNode;
     function FindNode(const Name: WideString; AllChilds: boolean = false): TheXmlNode;
     function ForceAddNodeFromPath(const Path: WideString): TheXmlNode;
 
     property Root: TheXmlNode read FRoot;
-    // you can change Encoding befor save
+    // you can change Encoding before save
     property Encoding: TTypeChar read FEncoding write SetEncoding;
     property InsertLineSeparator: boolean read FInsertLineSeparator write FInsertLineSeparator;
     property URL: string read FURL write SetURL;
@@ -918,7 +918,7 @@ var
   procedure CheckPos;
   begin
     if (pos < 0) or (pos >= SizeBuf) then
-      raise Exception.Create('Can not load XML document!');
+      raise Exception.Create('Cannot load XML document!');
   end;
 
   function GetPtrData(c_p: int32): word;
@@ -997,7 +997,7 @@ var
           exit;
         end
         else if (sign_under_ptr_data = S_MORE_BRACKET) then
-        begin // close node or opening childs nodes if open_childs = true
+        begin // close node or opening children nodes if open_childs = true
           read_node_hdr := false;
           open_pos := pos + SizeChar;
         end
@@ -1010,7 +1010,7 @@ var
             inc(pos, FindMem(@Ptr[pos], SizeBuf - pos, S_MORE_BRACKET, SizeChar) + SizeChar);
             exit;
           end else
-          begin // read childs nodes
+          begin // read children nodes
             inc(pos, SizeChar);
             LoadNode(Result);
             open_pos := pos;
@@ -1188,9 +1188,9 @@ begin
 end;
 
 function TheXmlWriter.DelNodeFromPathByAttrib(const Path, AttribName: WideString;
-  // true - значение искомого каждого следующего уровня сложено из значений предыдущих, т.е. из строки 1a\2a\3a\4a\
-  // на первом уровне будет выполнятся поиск атрибута со значением 1a, на втором 1a\2a, на третьем 1a\2a\3a и т.д.
-  // false - для каждого уровня значения разделяются, т.е. выполнится поиск значения 1a на первом уровне, 2a - на втором, 3a - на третьем, и т.д.
+  // true - the value of each next level is concatenated from previous values, i.e. from string 1a\2a\3a\4a\
+  // at the first level, search for an attribute with value 1a, at the second 1a\2a, at the third 1a\2a\3a, etc.
+  // false - values are separated for each level, i.e. search for value 1a at the first level, 2a - at the second, 3a - at the third, etc.
   SignLenInc: boolean): boolean;
 var
   cn: TheXmlNode;
@@ -1481,7 +1481,7 @@ begin
           if (FRoot <> nil) then
           begin
             if UpperCase(FRoot.Name) <> UpperCase(sn) then
-              raise Exception.Create('Can not create node with AParent <> nil in empty xml document!')
+              raise Exception.Create('Cannot create node with AParent <> nil in empty xml document!')
             else
               Result := FRoot;
           end
@@ -1511,7 +1511,7 @@ var
   f: TFileStream;
 begin
   if FRoot = nil then
-    raise Exception.Create('Can not save empty xml document!');
+    raise Exception.Create('Cannot save empty xml document!');
   f := TFileStream.Create(FileName, fmCreate);
   try
     SaveToStream(f);

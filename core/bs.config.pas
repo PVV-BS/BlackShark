@@ -169,7 +169,7 @@ begin
   if not FileExists(fn) then
   begin
     {$ifdef DEBUG_BS}
-    BSWriteMsg('BSConfig.Load', 'The applicatoin file properties does not found');
+    BSWriteMsg('BSConfig.Load', 'The application file properties does not found');
     {$endif}
     UpdateCommonAttributes;
     exit;

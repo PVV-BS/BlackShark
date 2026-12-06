@@ -40,174 +40,12 @@ uses
   , bs.log
   , bs.collections
   , bs.strings
+  , bs.shader.intf
   ;
 
 type
-
-  TTypeShader = (tsVertex, tsFragment);
-  TShaderTypeLocations = (slNone, slUniform, slVertexAttribute, slVarying, slInstanceAttribute);
-
-  TShaderBaseTypes = (stNone,
-    stVoid, stBool, stInt, stUInt, stFloat, stDouble,
-    stVec2, stVec3, stVec4,
-    stDVec2, stDVec3, stDVec4,
-    stIVec2, stIVec3, stIVec4,
-    stUVec2, stUVec3, stUVec4,
-    stBVec2, stBVec3, stBVec4,
-    stMat2, stMat3, stMat4,
-    stMat2x3, stMat2x4,
-    stMat3x2, stMat3x4,
-    stMat4x2, stMat4x3,
-    stDMat2, stDMat3, stDMat4,
-    stDMat2x3, stDMat2x4,
-    stDMat3x2, stDMat3x4,
-    stDMat4x2, stDMat4x3,
-    stSampler2D,
-    stStruct,
-    stArray
-    );
-
-  TShaderTypeContent = record
-    GLPrimitieType: GLenum;
-    PrimitiveSize: GLByte;
-    VectorSize: GLInt;
-    VectorsCount: GLInt;
-  end;
-
-const
-  // TODO: Check Syntax accoding specification
-  SHADER_BASE_TYPES_SYNTAX: array[TShaderBaseTypes] of AnsiString = ( 'NAN',
-    'void', 'bool', 'int', 'uint', 'float', 'double',
-    'vec2', 'vec3', 'vec4',
-    'dvec2', 'dvec3', 'dvec4',
-    'ivec2', 'ivec3', 'ivec4',
-    'uvec2', 'uvec3', 'uvec4',
-    'bvec2', 'bvec3', 'bvec4',
-    'mat2', 'mat3', 'mat4',
-    'mat2x3', 'mat2x4',
-    'mat3x2', 'mat3x4',
-    'mat4x2', 'mat4x3',
-    'dmat2', 'dmat3', 'dmat4',
-    'dmat2x3', 'dmat2x4',
-    'dmat3x2', 'dmat3x4',
-    'dmat4x2', 'dmat4x3',
-    'sampler2D',
-    'struct',
-    'array'
-  );
-
-  SHADER_TYPE_CONTENT: array[TShaderBaseTypes] of TShaderTypeContent = (
-    (GLPrimitieType: 0; PrimitiveSize: 0; VectorSize: 0; VectorsCount: 0), // NAN
-    (GLPrimitieType: 0; PrimitiveSize: 0; VectorSize: 0; VectorsCount: 0), // void
-    (GLPrimitieType: GL_BOOL; PrimitiveSize: 1; VectorSize: 1; VectorsCount: 1), // bool
-    (GLPrimitieType: GL_INT; PrimitiveSize: 4; VectorSize: 1; VectorsCount: 1), // int
-    (GLPrimitieType: GL_UNSIGNED_INT; PrimitiveSize: 4; VectorSize: 1; VectorsCount: 1), // uint
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 1; VectorsCount: 1), // float
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 1; VectorsCount: 1), // double ???
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 2; VectorsCount: 1), // vec2
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 3; VectorsCount: 1), // vec3
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 4; VectorsCount: 1), // vec4
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 2; VectorsCount: 1), // dvec2 ???
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 2; VectorsCount: 1), // dvec3 ???
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 4; VectorsCount: 1), // dvec4 ???
-    (GLPrimitieType: GL_INT; PrimitiveSize: 4; VectorSize: 2; VectorsCount: 1), // ivec2
-    (GLPrimitieType: GL_INT; PrimitiveSize: 4; VectorSize: 3; VectorsCount: 1), // ivec3
-    (GLPrimitieType: GL_INT; PrimitiveSize: 4; VectorSize: 4; VectorsCount: 1), // ivec4
-    (GLPrimitieType: GL_UNSIGNED_INT; PrimitiveSize: 4; VectorSize: 2; VectorsCount: 1), // uvec2
-    (GLPrimitieType: GL_UNSIGNED_INT; PrimitiveSize: 4; VectorSize: 3; VectorsCount: 1), // uvec3
-    (GLPrimitieType: GL_UNSIGNED_INT; PrimitiveSize: 4; VectorSize: 4; VectorsCount: 1), // uvec4
-    (GLPrimitieType: GL_BYTE; PrimitiveSize: 1; VectorSize: 2; VectorsCount: 1), // bvec2
-    (GLPrimitieType: GL_BYTE; PrimitiveSize: 1; VectorSize: 3; VectorsCount: 1), // bvec3
-    (GLPrimitieType: GL_BYTE; PrimitiveSize: 1; VectorSize: 4; VectorsCount: 1), // bvec4
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 2; VectorsCount: 2), // mat2
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 3; VectorsCount: 3), // mat3
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 4; VectorsCount: 4), // mat4
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 2; VectorsCount: 3), // mat2x3
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 2; VectorsCount: 4), // mat2x4
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 3; VectorsCount: 2), // mat3x2
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 3; VectorsCount: 4), // mat3x4
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 4; VectorsCount: 2), // mat4x2
-    (GLPrimitieType: GL_FLOAT; PrimitiveSize: 4; VectorSize: 4; VectorsCount: 3), // mat4x3
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 2; VectorsCount: 2), // dmat2
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 3; VectorsCount: 3), // dmat3
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 4; VectorsCount: 4), // dmat4
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 2; VectorsCount: 3), // dmat2x3
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 2; VectorsCount: 4), // dmat2x4
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 3; VectorsCount: 2), // dmat3x2
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 3; VectorsCount: 4), // dmat3x4
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 4; VectorsCount: 2), // dmat4x2
-    (GLPrimitieType: 0; PrimitiveSize: 8; VectorSize: 4; VectorsCount: 3), // dmat4x3
-    (GLPrimitieType: 0; PrimitiveSize: 0; VectorSize: 0; VectorsCount: 0), // sampler2D
-    (GLPrimitieType: 0; PrimitiveSize: 0; VectorSize: 0; VectorsCount: 0), // struct
-    (GLPrimitieType: 0; PrimitiveSize: 0; VectorSize: 0; VectorsCount: 0)  // array
-  );
-
-type
   TBlackSharkShader = class;
-  PShaderParametr = ^TShaderParametr;
-  TShaderParametr = record
-    Name: AnsiString;
-    Location: GLInt;
-    DataTypeGL: GLUint;
-    ParametrType: TShaderBaseTypes;
-    MicroProgramm: AnsiString;
-    AutoLink: boolean;
-    TypeShader: TTypeShader;
-    TypeLocation: TShaderTypeLocations;
-    //Tag: NativeInt;
-    class operator Add(a, b: TShaderParametr): TShaderParametr;
-    class operator Subtract(a, b: TShaderParametr): TShaderParametr;
-    class operator Multiply(a, b: TShaderParametr): TShaderParametr;
-    class operator Divide(a, b: TShaderParametr): TShaderParametr;
-    class operator Implicit(a: TShaderParametr): AnsiString;
-  end;
-
-
-  TInstanceAttribute = record
-    ShaderType: TShaderBaseTypes;
-    Offset: int32;   // offset after all attributes placed before
-    Size: int32;
-    constructor Create(AShaderType: TShaderBaseTypes; AOffset: int32);
-  end;
-  PInstanceAttribute = ^TInstanceAttribute;
-
-
-  { TInstanceAttributes
-    buffer for instancing }
-
-  TInstanceAttributes = class
-  private
-    FInstanceAttributes: TListVec<TInstanceAttribute>;
-    FInstanceAttributesSize: int32;
-    FInstancesData: TListVec<Byte>;
-    FBuffForCopy: TArray<Byte>;
-    function GetData: Pointer;
-    function GetDataSize: int32;
-    function GetInstanceAttributes(Index: int32): TInstanceAttribute;
-    function GetInstanceAttributesCount: int32;
-    function GetInstanceCount: int32;
-    procedure SetInstanceCount(const Value: int32);
-  public
-    constructor Create;
-    destructor Destroy; override;
-    procedure Clear;
-    function AddInstanceAttribute(AShaderType: TShaderBaseTypes): int32;
-    procedure ReadInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; out AOutAttrData);
-    procedure WriteInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; const AAttrData);
-    procedure ReadInstanceAttributeVector(AInstanceIndex, AAttributeIndex, AAttributeVectorIndex: int32; out AOutAttrVectorData);
-    procedure WriteInstanceAttributeVector(AInstanceIndex, AAttributeIndex, AAttributeVectorIndex: int32; const AInAttrVectorData);
-    procedure ReadInstanceAttributes(AInstanceIndex: int32; out AOutData);
-    procedure WriteInstanceAttributes(AInstanceIndex: int32; const AInData);
-    procedure RemoveInstance(AInstanceIndex: int32);
-    procedure ExchangeInstanceAttributes(AInstanceIndex1, AInstanceIndex2: int32);
-
-    property Data: Pointer read GetData;
-    property DataSize: int32 read GetDataSize;
-    property InstanceCount: int32 read GetInstanceCount write SetInstanceCount;
-    property InstanceAttributesCount: int32 read GetInstanceAttributesCount;
-    property InstanceAttributes[Index: int32]: TInstanceAttribute read GetInstanceAttributes;
-    property InstanceAttributesSize: int32 read FInstanceAttributesSize;
-  end;
+  TBlackSharkShaderClass = class of TBlackSharkShader;
 
   TListShaderParametrs = TListVec<PShaderParametr>;
   // Handler state automat;
@@ -272,38 +110,31 @@ type
 
   TTableParams = THashTable<AnsiString, PShaderParametr>;
 
-  TBlackSharkShaderClass = class of TBlackSharkShader;
-
   { TBlackSharkShader }
 
-  TBlackSharkShader = class abstract
+  TBlackSharkShader = class abstract(TInterfacedObject, IBlackSharkShader)
   strict private
     FName: string;
     // container for all shader locations; need for quick access to shader locations by name
     Params: TTableParams;
-    function GetAttribute(const NameAttribute: AnsiString): PShaderParametr;
-    function GetUniform(const NameUniform: AnsiString): PShaderParametr;
     function LinkUniformLocation(const UniformName: AnsiString): Glint; inline;
     function LinkAttribLocation(const AttribName: AnsiString): Glint; inline;
   private
-    _Counter: int32;
     FProgramID: GLint;
     FShader: array[TTypeShader] of AnsiString;
     FMVPasUniform: boolean;
     function GetShader(index: TTypeShader): AnsiString;
-    function GetInstanceAttribute(Index: int32): PShaderParametr;
-    function GetCountInstanceAttributes: int32;
     class function ComparatorInstanceAttribute (const Item1, Item2: PShaderParametr): int8; static;
   protected
     FUniforms: array[TTypeShader] of TListShaderParametrs;
     FAttributes: array[TTypeShader] of TListShaderParametrs;
     FInstanceAttributes: TListShaderParametrs;
     FVariables: array[TTypeShader] of TListShaderParametrs;
-    function DoLinkLocations: boolean; virtual;
-  public
     VertexComponentLocations: array[TVertexComponent] of GLInt;
     VertexComponentTypes: array[TVertexComponent] of GLUInt;
-    constructor Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar); virtual;
+    function DoLinkLocations: boolean; virtual;
+  public
+    constructor Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar; AMVPasUniform: Boolean); virtual;
     destructor Destroy; override;
     class function DefaultName: string; virtual;
     class function InstancedObjectShaderClass: TBlackSharkShaderClass; virtual;
@@ -311,23 +142,37 @@ type
     procedure Unload;
     procedure Reset;
     function LinkLocations: boolean;
-    function _AddRef: int32;
     function AddUniform(const NameUniform: AnsiString; TypeUniform: TShaderBaseTypes; TypeShader: TTypeShader): PShaderParametr; virtual;
     function AddAttribute(const NameAttribute: AnsiString; TypeAttribute: TShaderBaseTypes; TypeShader: TTypeShader): PShaderParametr; virtual;
     function AddInstanceAttribute(const NameAttribute: AnsiString; TypeAttribute: TShaderBaseTypes; TypeShader: TTypeShader): PShaderParametr; virtual;
     function AddVariable(const NameVariable: AnsiString; TypeVariable: TShaderBaseTypes; TypeShader: TTypeShader): PShaderParametr; virtual;
     // methods to linking uniforms and attributes; call after compiled shader programm;
     // LinkLocations allow a descendants bind specific parameters by specific names
-    // engage the vertex or fragment program; call befor draw with first using this shader
+    // engage the vertex or fragment program; call before draw with first using this shader
     procedure UseProgram(AEnableAttrib: boolean); virtual;
-    property Name: string read FName;
-    property ProgramID: GLint read FProgramID;
+    // IBlackSharkShader
+    function GetName: string;
+    function GetDefaultName: string;
+    function GetInstancedObjectShaderClass: TClass;
+    function GetLoadShader: boolean;
+    function GetClassType: TClass;
+    function GetProgramID: GLint;
+    function GetVertexComponentLocations(Index: TVertexComponent): GLInt; inline;
+    function GetVertexComponentTypes(Index: TVertexComponent): GLUInt; inline;
+    function GetCountInstanceAttributes: int32;
+    function GetUniform(const NameUniform: AnsiString): PShaderParametr;
+    function GetAttribute(const NameAttribute: AnsiString): PShaderParametr;
+    function GetInstanceAttribute(Index: int32): PShaderParametr;
+    function GetMVPasUniform: boolean;
+  public
     property Uniform[const NameUniform: AnsiString]: PShaderParametr read GetUniform;
     property Attribute[const NameAttribute: AnsiString]: PShaderParametr read GetAttribute;
+    property Name: string read FName;
+    property ProgramID: GLint read FProgramID;
     property InstanceAttribute[Index: int32]: PShaderParametr read GetInstanceAttribute;
     property CountInstanceAttributes: int32 read GetCountInstanceAttributes;
     property Shader[index: TTypeShader]: AnsiString read GetShader;
-    property MVPasUniform: boolean read FMVPasUniform write FMVPasUniform;
+    property MVPasUniform: boolean read GetMVPasUniform;
   end;
 
   {
@@ -383,7 +228,7 @@ type
     FTime: PShaderParametr;
     FResolution: PShaderParametr;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { base input }
     { input uniforms }
@@ -398,13 +243,11 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { input variable }
     property Colors: PShaderParametr read FColors;
   end;
-
-  TBlackSharkColorSelectorShader = TBlackSharkColoredVertexesShader;
 
   TBlackSharkColoredRGBAVertexesShader = class(TBlackSharkVertexOutShader)
   private
@@ -413,7 +256,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { input variable }
     property Colors: PShaderParametr read FColors;
@@ -428,7 +271,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     { input uniform }
     property StrokeLen: PShaderParametr read FStrokeLen;
     { input variable }
@@ -442,7 +285,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { color uniform }
     property Color: PShaderParametr read FColor;
@@ -455,7 +298,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { input variable }
     property Colors: PShaderParametr read FColors;
@@ -472,7 +315,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     procedure UseProgram(AEnableAttrib: boolean); override;
     { input uniforms }
     property TexSampler: PShaderParametr read FTexSampler;
@@ -497,7 +340,6 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
     class function DefaultName: string; override;
     procedure UseProgram(AEnableAttrib: boolean); override;
     { input uniforms }
@@ -505,21 +347,6 @@ type
     property TexSampler: PShaderParametr read FTexSampler;
     { input variables }
     property TexCoord: PShaderParametr read FTexCoord;
-  end;
-
-  { TBlackSharkTexToColorShader }
-
-  { Shader fills vertexes single color, but transparent each a texel gets from a texture  }
-
-  TBlackSharkTexToColorShader = class(TBlackSharkTextureOutShader)
-  private
-    { color uniform }
-    FColor: PShaderParametr;
-  protected
-    function DoLinkLocations: boolean; override;
-  public
-    { color uniform }
-    property Color: PShaderParametr read FColor;
   end;
 
   { Shader replaces a color texture through HLS (hue, lightness/intensity, saturation) parameters }
@@ -531,6 +358,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
+    class function DefaultName: string; override;
     { HLS uniform }
     property HLS: PShaderParametr read FHLS;
   end;
@@ -540,7 +368,7 @@ type
     { color uniform }
     FColor: PShaderParametr;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { color uniform }
     property Color: PShaderParametr read FColor;
@@ -557,17 +385,16 @@ type
     property Color: PShaderParametr read FColor;
   end;
 
-
   TBlackSharkVectorToSingleColorShader = class(TBlackSharkVectorToSingleColorShaderBase)
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     class function InstancedObjectShaderClass: TBlackSharkShaderClass; override;
   end;
 
   TBlackSharkVectorToSingleColorInstancedShader = class(TBlackSharkVectorToSingleColorShaderBase)
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
   end;
 
@@ -579,7 +406,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     { color uniform }
     property Color2: PShaderParametr read FColor2;
@@ -590,10 +417,6 @@ type
   { TBlackSharkSkeletonShader }
 
   TBlackSharkSkeletonShader = class abstract(TBlackSharkVertexOutShader)
-  public
-    const
-      // when will change it value here, change it in the file SkeletonTextured.MAX_COUNT_BONES too!
-      MAX_COUNT_BONES = 32;
   private
     FBones: PShaderParametr;
     FWeights: PShaderParametr;
@@ -601,7 +424,6 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
     class function DefaultName: string; override;
     { input uniforms }
     property CurrentTransforms: PShaderParametr read FCurrentTransforms;
@@ -625,7 +447,7 @@ type
   protected
     function DoLinkLocations: boolean; override;
   public
-    constructor Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
     procedure UseProgram(AEnableAttrib: boolean); override;
     { input uniforms }
@@ -643,7 +465,7 @@ type
     FTime: PShaderParametr;
 
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     procedure UseProgram(AEnableAttrib: boolean); override;
     { input uniforms }
     property Time: PShaderParametr read FTime;
@@ -654,12 +476,12 @@ type
   private
     procedure ParceShader(const DataVertex, DataFragment: PAnsiChar);
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
   end;
 
   TBlackSharkAutoBuildShader = class abstract (TBlackSharkShader)
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     // build shader text; in case success return true, else Send error message to Log File
     // evry descendant must do self operation for main function shader and place to TShaderParametr.Microprogramm
     function Build: boolean; virtual;
@@ -671,17 +493,20 @@ type
     FTexSampler: PShaderParametr;
     FPosition: PShaderParametr;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     procedure UseProgram(AEnableAttrib: boolean); override;
     property TexSampler: PShaderParametr read FTexSampler;
     property Position: PShaderParametr read FPosition;
   end;
 
+  { TBlackSharkSmoothMSAA }
+
   TBlackSharkSmoothMSAA = class(TBlackSharkQUADShader)
   private
     FRatioResolutions: PShaderParametr;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
+    class function DefaultName: string; override;
     property RatioResolutions: PShaderParametr read FRatioResolutions;
   end;
 
@@ -689,7 +514,8 @@ type
   private
     FKernel: PShaderParametr;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
+    class function DefaultName: string; override;
     property Kernel: PShaderParametr read FKernel;
   end;
 
@@ -698,109 +524,11 @@ type
     FResolution: PShaderParametr;
     FResolutionInv: PShaderParametr;
   public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
+    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
+    class function DefaultName: string; override;
     property Resolution: PShaderParametr read FResolution;
     property ResolutionInv: PShaderParametr read FResolutionInv;
   end;
-
-  { TBlackSharkColorOutShader }
-
-  TBlackSharkColorOutShader = class(TBlackSharkAutoParseShader)
-  private
-    FColorLocName: AnsiString;
-    FColorLoc: PShaderParametr;
-    FPosCoordName: AnsiString;
-    FPosCoord: PShaderParametr;
-    FMVP: PShaderParametr;
-    FMVPName: AnsiString;
-  public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
-    destructor Destroy; override;
-    procedure UseProgram(AEnableAttrib: boolean); override;
-    property ColorLoc: PShaderParametr read FColorLoc;
-    property ColorLocName: AnsiString read FColorLocName write FColorLocName;
-    property PosCoord: PShaderParametr read FPosCoord;
-    property PosCoordName: AnsiString read FPosCoordName write FPosCoordName;
-    property MVP: PShaderParametr read FMVP;
-    property MVPName: AnsiString read FMVPName write FMVPName;
-  end;
-
-  { TBlackSharkSingleColorOutShader }
-
-  TBlackSharkSingleColorOutShader = class(TBlackSharkAutoParseShader)
-  private
-    FColorLocName: AnsiString;
-    FColorLoc: PShaderParametr;
-    FPosCoordName: AnsiString;
-    FPosCoord: PShaderParametr;
-    FMVP: PShaderParametr;
-    FMVPName: AnsiString;
-  public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar); override;
-    destructor Destroy; override;
-    property ColorLoc: PShaderParametr read FColorLoc;
-    property ColorLocName: AnsiString read FColorLocName write FColorLocName;
-    property PosCoord: PShaderParametr read FPosCoord;
-    property PosCoordName: AnsiString read FPosCoordName write FPosCoordName;
-    property MVP: PShaderParametr read FMVP;
-    property MVPName: AnsiString read FMVPName write FMVPName;
-  end;
-
-  TShaderKind = (skSingleColor, skTextured, skSingleColorAndAnimated, skTexturedAndAnimated);
-
-  { BSShaderManager }
-
-  BSShaderManager = class
-  private
-    class var FShadersName: THashTable<string, TBlackSharkShader>;
-    class var FLastUsedShader: TBlackSharkShader;
-    class var FLastUsedShaderAttrEnabled: boolean;
-    class procedure Add(BSShader: TBlackSharkShader);
-    class constructor Create;
-    class destructor Destroy;
-  public
-    class function Load(const AFileNameVertex, AFileNameFragment: string;
-      AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader; overload;
-    class function Load(const AName: string;const ADataVertex, ADataFragment: AnsiString;
-      AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader; overload;
-    class function Load(const AName: string; const ADataVertex, ADataFragment: PAnsiChar;
-      AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader; overload;
-    class function Load(const AName: string; AShaderClass: TBlackSharkShaderClass;
-      AMVPasUniform: boolean = true): TBlackSharkShader; overload;
-    class function Load(AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader; overload;
-    class procedure Restore;
-    class procedure UseShader(AShader: TBlackSharkShader; AEnableAttrib: boolean);
-    class procedure FreeShader(Shader: TBlackSharkShader);
-    class function ShaderByName(const Name: string; MvpAsUniform: boolean): TBlackSharkShader;
-  end;
-
-  procedure CreateVBO(var VBO: GlUInt; Taget { GL_ARRAY_BUFFER ...}: GLInt; Data: Pointer; SizeData: int32; ModeDraw: GLEnum = GL_STATIC_DRAW); //inline;
-
-const
-  SHADER_TYPE_TO_GL: array[TShaderBaseTypes] of GLUint =
-  (
-    GL_UNSIGNED_INT,
-    GL_UNSIGNED_INT, // ??? stVoid,
-    GL_BOOL,
-    GL_INT, GL_UNSIGNED_INT, GL_FLOAT,
-    GL_FLOAT, // ??? stDouble,
-    GL_FLOAT, GL_FLOAT, GL_FLOAT, // 'vec2', 'vec3', 'vec4'
-    GL_FLOAT, GL_FLOAT, GL_FLOAT, // ??? 'dvec2', 'dvec3', 'dvec4'
-    GL_INT, GL_INT, GL_INT, // 'ivec2', 'ivec3', 'ivec4'
-    GL_UNSIGNED_INT, GL_UNSIGNED_INT, GL_UNSIGNED_INT, //stUVec2, stUVec3, stUVec4,
-    GL_BYTE, GL_BYTE, GL_BYTE, //stBVec2, stBVec3, stBVec4,
-    GL_FLOAT, GL_FLOAT, GL_FLOAT, //stMat2, stMat3, stMat4,
-    GL_FLOAT, GL_FLOAT, //stMat2x3, stMat2x4,
-    GL_FLOAT, GL_FLOAT, //stMat3x2, stMat3x4,
-    GL_FLOAT, GL_FLOAT, //stMat4x2, stMat4x3,
-    GL_FLOAT, GL_FLOAT, GL_FLOAT, // ??? stDMat2, stDMat3, stDMat4,
-    GL_FLOAT, GL_FLOAT, // ??? stDMat2x3, stDMat2x4,
-    GL_FLOAT, GL_FLOAT, // ??? stDMat3x2, stDMat3x4,
-    GL_FLOAT, GL_FLOAT, // ??? stDMat4x2, stDMat4x3,
-    GL_UNSIGNED_INT,    // ??? stSampler2D,
-    GL_UNSIGNED_INT,    // ??? stStruct,
-    GL_UNSIGNED_INT     // ??? stArray,
-  );
 
 implementation
 
@@ -808,22 +536,6 @@ uses
     bs.utils
   , bs.exceptions
   ;
-
-procedure CreateVBO(var VBO: GlUInt; Taget: GLInt; Data: Pointer; SizeData: int32; ModeDraw: GLEnum = GL_STATIC_DRAW);
-begin
-  if VBO = 0 then
-    glGenBuffers(1, @VBO);
-  if (VBO = 0) then
-  begin
-    BSWriteMsg('BlackSharkSubGraphicItem.CreateVBO', 'Cannot create VBO!');
-    exit;
-  end;
-  if (SizeData > 0) then
-  begin
-    glBindBuffer(Taget, VBO);
-    glBufferData(Taget, SizeData, Data, ModeDraw);
-  end;
-end;
 
 { TBlackSharkVertexOutShader }
 
@@ -840,175 +552,6 @@ begin
   Result := inherited;
   VertexComponentLocations[vcCoordinate] := FPosCoord^.Location;
   VertexComponentTypes[vcCoordinate] := FPosCoord^.DataTypeGL;
-end;
-
-{ TBlackSharkTexToColorShader }
-
-function TBlackSharkTexToColorShader.DoLinkLocations: boolean;
-begin
-  FColor := AddUniform('Color', stVec4, tsFragment);
-  Result := inherited;
-end;
-
-{ BSShaderManager }
-
-class procedure BSShaderManager.Add(BSShader: TBlackSharkShader);
-begin
-  if not FShadersName.TryAdd(BSShader.Name + BoolToStr(BSShader.MVPasUniform), BSShader) then
-  begin
-    BSWriteMsg(String('BSShaderManager.Add'), String('Filed adding the shader, because Name = ') + String(BSShader.Name) + String(' alredy exists!'));
-    exit;
-  end;
-end;
-
-class function BSShaderManager.ShaderByName(const Name: string; MvpAsUniform: boolean): TBlackSharkShader;
-begin
-  FShadersName.Find(Name + BoolToStr(MvpAsUniform), Result);
-end;
-
-class function BSShaderManager.Load(AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean): TBlackSharkShader;
-begin
-  Result := Load(AShaderClass.DefaultName, AShaderClass, AMVPasUniform);
-end;
-
-class function BSShaderManager.Load(const AName: string; AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader;
-var
-  name: string;
-begin
-  if AName = '' then
-    name := AShaderClass.DefaultName
-  else
-    name := AName;
-
-  Result := Load(AppPath + 'Shaders' + PathDelim + name + '.vsh', AppPath + 'Shaders' + PathDelim + name + '.fsh', AShaderClass, AMVPasUniform);
-end;
-
-class procedure BSShaderManager.Restore;
-var
-  bucket: THashTable<string, TBlackSharkShader>.TBucket;
-  begin
-  if FShadersName.GetFirst(bucket) then
-  repeat
-    bucket.Value.Reset;
-    bucket.Value.LoadShader;
-  until not FShadersName.GetNext(bucket);
-end;
-
-class procedure BSShaderManager.UseShader(AShader: TBlackSharkShader; AEnableAttrib: boolean);
-begin
-  if (AShader <> FLastUsedShader) or (FLastUsedShaderAttrEnabled <> AEnableAttrib) then
-  begin
-    FLastUsedShader := AShader;
-    FLastUsedShaderAttrEnabled := AEnableAttrib;
-    if Assigned(FLastUsedShader) then
-      FLastUsedShader.UseProgram(AEnableAttrib)
-    else
-      glUseProgram(0);
-  end;
-end;
-
-class constructor BSShaderManager.Create;
-begin
-  FShadersName := THashTable<string, TBlackSharkShader>.Create(@GetHashBlackSharkS, @StrCmpBool);
-end;
-
-class destructor BSShaderManager.Destroy;
-var
-  bucket: THashTable<string, TBlackSharkShader>.TBucket;
-begin
-  if FShadersName.GetFirst(bucket) then
-  repeat
-    bucket.Value.Free;
-  until not FShadersName.GetNext(bucket);
-
-  FShadersName.Free;
-  inherited;
-end;
-
-class function BSShaderManager.Load(const AFileNameVertex, AFileNameFragment: string;
-  AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader;
-var
-  msfs: TMemoryStream;
-  msvs: TMemoryStream;
-  nu8: string;
-  w: uint16;
-begin
-
-  nu8 := ChangeFileExt(ExtractFileName(AFileNameFragment), '');
-
-  if FShadersName.Find(nu8 + BoolToStr(AMVPasUniform), Result) then
-    exit;
-
-  {$ifdef DEBUG_BS}
-  BSWriteMsg('BSShaderManager.Load: shader name', '"' + nu8 + '"');
-  {$endif}
-
-  {$ifdef DEBUG_BS}
-  if not FileExists(AFileNameVertex) then
-    BSWriteMsg('BSShaderManager.Load: ', 'The file "' + AFileNameVertex + '" does not exists');
-  {$endif}
-
-  {$ifdef DEBUG_BS}
-  if not FileExists(AFileNameFragment) then
-    BSWriteMsg('BSShaderManager.Load: ', 'The file "' + AFileNameFragment + '" does not exists');
-  {$endif}
-
-  msfs := TMemoryStream.Create;
-  msvs := TMemoryStream.Create;
-  try
-    w := 0;
-    msvs.LoadFromFile(AFileNameVertex);
-    msvs.Position := msvs.Size;
-    msvs.WriteBuffer(w, SizeOf(w));
-    msfs.LoadFromFile(AFileNameFragment);
-    msfs.Position := msfs.Size;
-    msfs.WriteBuffer(w, SizeOf(w));
-    Result := Load(nu8, PAnsiChar(msvs.Memory), PAnsiChar(msfs.Memory), AShaderClass, AMVPasUniform);
-  finally
-    msfs.Free;
-    msvs.Free;
-  end;
-end;
-
-class function BSShaderManager.Load(const AName: string; const ADataVertex,
-  ADataFragment: AnsiString; AShaderClass :TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader;
-begin
-  Result := Load(AName, PAnsiChar(@ADataVertex[1]), PAnsiChar(@ADataFragment[1]), AShaderClass, AMVPasUniform);
-end;
-
-class function BSShaderManager.Load(const AName: string; const ADataVertex,
-  ADataFragment: PAnsiChar; AShaderClass :TBlackSharkShaderClass; AMVPasUniform: boolean = true): TBlackSharkShader;
-var
-  name: string;
-begin
-
-  if AName = '' then
-    name := AShaderClass.DefaultName
-  else
-    name := AName;
-
-  if FShadersName.Find(AName + BoolToStr(AMVPasUniform), Result) then
-    exit;
-
-  UseShader(nil, false);
-
-  Result := AShaderClass.Create(name, ADataVertex, ADataFragment);
-  Result.MVPasUniform := AMVPasUniform;
-  Result.LinkLocations;
-  Add(Result);
-end;
-
-class procedure BSShaderManager.FreeShader(Shader: TBlackSharkShader);
-begin
-  if (Shader = nil) then
-    exit;
-  dec(Shader._Counter);
-  if Shader._Counter <= 0 then
-  begin
-    //FShadersID.Remove(Shader.ProgramID);
-    FShadersName.Delete(Shader.Name + BoolToStr(Shader.MVPasUniform));
-    Shader.Free;
-  end;
 end;
 
 { TShaderParser }
@@ -1524,11 +1067,12 @@ begin
   Result := Item1.Location - Item2.Location;
 end;
 
-constructor TBlackSharkShader.Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar);
+constructor TBlackSharkShader.Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar; AMVPasUniform: Boolean);
 var
   ts: TTypeShader;
 begin
   inherited Create;
+  FMVPasUniform := AMVPasUniform;
   Params := TTableParams.Create(@GetHashBlackSharkSA, @StrCmpABool);
   for ts := Low(ts) to High(ts) do
   begin
@@ -1537,7 +1081,6 @@ begin
     FVariables[ts] := TListShaderParametrs.Create;
   end;
   FInstanceAttributes := TListShaderParametrs.Create(@ComparatorInstanceAttribute);
-  _Counter := 0;
   FName := AName;
   FShader[TTypeShader.tsVertex] := ADataVertex;
   FShader[TTypeShader.tsFragment] := ADataFragment;
@@ -1645,7 +1188,7 @@ var
   ts: TTypeShader;
   vc: TVertexComponent;
 begin
-  BSShaderManager.UseShader(Self, false);
+  glUseProgram(FProgramID);
   Result := true;
   for vc := low(TVertexComponent) to high(TVertexComponent) do
   begin
@@ -1714,50 +1257,51 @@ begin
   end;
 end;
 
-function TBlackSharkShader._AddRef: int32;
+{ IBlackSharkShader implementations }
+
+function TBlackSharkShader.GetDefaultName: string;
 begin
-  inc(_Counter);
-  Result := _Counter;
+  Result := DefaultName;
 end;
 
-{ TBlackSharkSingleColorOutShader }
-
-constructor TBlackSharkSingleColorOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+function TBlackSharkShader.GetName: string;
 begin
-  inherited;
-  FColorLoc := AddUniform('Color', stVec4, tsVertex);
-  FPosCoord := AddAttribute('a_position', stVec4, tsVertex);
-  FMVP := AddUniform('MVP', stMat4, tsVertex);
-  {$ifdef DEBUG_BS}
-  // Check the program
-  CheckErrorGL('TBlackSharkSingleColorOutShader.Create: ', tcProgramm, FProgramID);
-  {$endif}
+  Result := FName;
 end;
 
-destructor TBlackSharkSingleColorOutShader.Destroy;
+function TBlackSharkShader.GetInstancedObjectShaderClass: TClass;
 begin
-  inherited Destroy;
+  Result := InstancedObjectShaderClass;
 end;
 
-{ TBlackSharkColorOutShader }
-
-constructor TBlackSharkColorOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+function TBlackSharkShader.GetLoadShader: boolean;
 begin
-  inherited;
-  FColorLoc := AddAttribute('a_color', stVec4, tsVertex);
-  FPosCoord := AddAttribute('a_position', stVec4, tsVertex);
-  FMVP := AddUniform('MVP', stMat4, tsVertex);
+  Result := LoadShader;
 end;
 
-destructor TBlackSharkColorOutShader.Destroy;
+function TBlackSharkShader.GetMVPasUniform: boolean;
 begin
-  inherited Destroy;
+  Result := FMVPasUniform;
 end;
 
-procedure TBlackSharkColorOutShader.UseProgram;
+function TBlackSharkShader.GetClassType: TClass;
 begin
-  inherited;
-  //glEnableVertexAttribArray ( FColorLoc );
+  Result := ClassType;
+end;
+
+function TBlackSharkShader.GetProgramID: GLint;
+begin
+  Result := FProgramID;
+end;
+
+function TBlackSharkShader.GetVertexComponentLocations(Index: TVertexComponent): GLInt;
+begin
+  Result := VertexComponentLocations[Index];
+end;
+
+function TBlackSharkShader.GetVertexComponentTypes(Index: TVertexComponent): GLUInt;
+begin
+  Result := VertexComponentTypes[Index];
 end;
 
 { TBlackSharkAutoBuildShader }
@@ -1813,7 +1357,7 @@ begin
 end;
 
 constructor TBlackSharkAutoBuildShader.Create(const AName: string; const DataVertex,
-  DataFragment: PAnsiChar);
+  DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   Build;
@@ -1857,7 +1401,7 @@ end;
 
 { TSimpleTextureOutShader }
 
-constructor TSimpleTextureOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TSimpleTextureOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FTexCoord := AddAttribute('a_texCoord', stVec2, tsVertex);
@@ -1880,7 +1424,7 @@ end;
 
 { TTextFromTextureShader }
 
-constructor TTextFromTextureShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TTextFromTextureShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColor := AddUniform('Color', stVec4, tsFragment);
@@ -1888,19 +1432,14 @@ end;
 
 class function TTextFromTextureShader.DefaultName: string;
 begin
-  Result := 'TextFromTexture';
+  Result := SHADER_TextFromTexture;
 end;
 
 { TBlackSharkTextureOutShader }
 
-constructor TBlackSharkTextureOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
-begin
-  inherited Create (AName, DataVertex, DataFragment);
-end;
-
 class function TBlackSharkTextureOutShader.DefaultName: string;
 begin
-  Result := 'SimpleTexture';
+  Result := SHADER_SimpleTexture;
 end;
 
 function TBlackSharkTextureOutShader.DoLinkLocations: boolean;
@@ -1923,7 +1462,7 @@ end;
 { TBlackSharkTextureAniShader }
 
 constructor TBlackSharkTextureAniShader.Create(const AName: string;
-  const DataVertex, DataFragment: PAnsiChar);
+  const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FTexSampler2 := AddUniform('s_texture2', stSampler2D, tsFragment);
@@ -1940,15 +1479,14 @@ end;
 { TBlackSharkAutoParseShader }
 
 constructor TBlackSharkAutoParseShader.Create(const AName: string;
-  const DataVertex, DataFragment: PAnsiChar);
+  const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   if (DataVertex <> '') and (DataFragment <> '') then
     ParceShader(DataVertex, DataFragment);
 end;
 
-procedure TBlackSharkAutoParseShader.ParceShader(const DataVertex,
-  DataFragment: PAnsiChar);
+procedure TBlackSharkAutoParseShader.ParceShader(const DataVertex, DataFragment: PAnsiChar);
 var
   Parser: TShaderParser;
 begin
@@ -1969,82 +1507,9 @@ begin
   end;
 end;
 
-{ TBlackSharkTextureOutShaderAP }
-
-{constructor TBlackSharkTextureOutShaderAP.Create(const AName: AnsiString;
-  const DataVertex, DataFragment: PAnsiChar);
-begin
-  inherited;
-
-end;
-
-destructor TBlackSharkTextureOutShaderAP.Destroy;
-begin
-
-  inherited;
-end;
-
-function TBlackSharkTextureOutShaderAP.LinkLocations: boolean;
-begin
-  inherited;
-  FMVP := Uniform['MVP'];
-  FPosCoord := Attribute['a_position'];
-  FTexCoord := Attribute['a_texCoord'];
-  // fragment shader
-  FTexSampler := Uniform['s_texture'];
-  Result := true;
-end;   }
-
-{ TShaderParametr }
-
-function BuildBinaryOperator(a, b: TShaderParametr; Oper: AnsiString): TShaderParametr; inline;
-begin
-  Result.ParametrType := a.ParametrType;
-  if (a.MicroProgramm <> '') then
-    begin
-    if (b.MicroProgramm <> '') then
-      Result.MicroProgramm := '(' + a.MicroProgramm + Oper + b.MicroProgramm + ')' else
-      Result.MicroProgramm := '(' + a.MicroProgramm + Oper + b.Name + ')';
-    end else
-  if (b.MicroProgramm <> '') then
-    begin
-    Result.MicroProgramm := '(' + a.Name + Oper + b.MicroProgramm + ')';
-    end else
-  Result.MicroProgramm := '(' + a.Name + Oper + b.Name + ')';
-end;
-
-class operator TShaderParametr.Add(a, b: TShaderParametr): TShaderParametr;
-begin
-  Result := BuildBinaryOperator(a, b, ' + ');
-  //Result.Name := '(' + a.Name + 'Add' + b.Name + ')';
-end;
-
-class operator TShaderParametr.Divide(a, b: TShaderParametr): TShaderParametr;
-begin
-  Result := BuildBinaryOperator(a, b, ' / ');
-end;
-
-class operator TShaderParametr.Implicit(a: TShaderParametr): AnsiString;
-begin
-  if a.MicroProgramm <> '' then
-    Result := a.MicroProgramm
-  else
-    Result := a.Name;
-end;
-
-class operator TShaderParametr.Multiply(a, b: TShaderParametr): TShaderParametr;
-begin
-  Result := BuildBinaryOperator(a, b, ' * ');
-end;
-
-class operator TShaderParametr.Subtract(a, b: TShaderParametr): TShaderParametr;
-begin
-  Result := BuildBinaryOperator(a, b, ' - ');
-end;
-
 { TBlackSharkVectorToColorShader }
 
-constructor TBlackSharkVectorToSingleColorShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkVectorToSingleColorShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColor := AddUniform('Color', stVec4, tsFragment);
@@ -2052,7 +1517,7 @@ end;
 
 class function TBlackSharkVectorToSingleColorShader.DefaultName: string;
 begin
-  Result := 'SingleColor';
+  Result := SHADER_SingleColor;
 end;
 
 class function TBlackSharkVectorToSingleColorShader.InstancedObjectShaderClass: TBlackSharkShaderClass;
@@ -2062,7 +1527,7 @@ end;
 
 { TBlackSharkVectorToSingleColorInstancedShader }
 
-constructor TBlackSharkVectorToSingleColorInstancedShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkVectorToSingleColorInstancedShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColor := AddInstanceAttribute('a_Color', stVec4, tsVertex);
@@ -2070,12 +1535,12 @@ end;
 
 class function TBlackSharkVectorToSingleColorInstancedShader.DefaultName: string;
 begin
-  Result := 'SingleColor.ins';
+  Result := SHADER_SingleColor + '.ins';
 end;
 
 { TBlackSharkQUADShader }
 
-constructor TBlackSharkQUADShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkQUADShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FTexSampler := AddUniform('Texture', stSampler2D, tsFragment);
@@ -2090,33 +1555,50 @@ end;
 
 { TBlackSharkSmoothMSAA }
 
-constructor TBlackSharkSmoothMSAA.Create(const AName: string;
-  const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkSmoothMSAA.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FRatioResolutions := AddUniform('RatioResol', stVec2, tsVertex);
 end;
 
+class function TBlackSharkSmoothMSAA.DefaultName: string;
+begin
+  Result:= SHADER_SmoothMSAA;
+end;
+
 { TBlackSharkSmoothByKernelMSAA }
 
-constructor TBlackSharkSmoothByKernelMSAA.Create(const AName: string; const DataVertex,
-  DataFragment: PAnsiChar);
+constructor TBlackSharkSmoothByKernelMSAA.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FKernel := AddUniform('Kernel', stMat3, tsFragment)
 end;
 
+class function TBlackSharkSmoothByKernelMSAA.DefaultName: string;
+begin
+  Result := SHADER_SmoothByKernelMSAA;
+end;
+
 { TBlackSharkSmoothFXAA }
 
-constructor TBlackSharkSmoothFXAA.Create(const AName: string; const DataVertex,
-  DataFragment: PAnsiChar);
+constructor TBlackSharkSmoothFXAA.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FResolution := AddUniform('Resolution', stVec2, tsVertex);
   FResolutionInv := AddUniform('InvResolution', stVec2, tsVertex);
 end;
 
+class function TBlackSharkSmoothFXAA.DefaultName: string;
+begin
+  Result := SHADER_SmoothFXAA;
+end;
+
 { TBlackSharkTexToColorHLSShader }
+
+class function TBlackSharkTexToColorHLSShader.DefaultName: string;
+begin
+  Result := SHADER_TextureReplaceColor;
+end;
 
 function TBlackSharkTexToColorHLSShader.DoLinkLocations: boolean;
 begin
@@ -2126,7 +1608,7 @@ end;
 
 { TBlackSharkVectorToDoubleColorShader }
 
-constructor TBlackSharkVectorToDoubleColorShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkVectorToDoubleColorShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColor2 := AddUniform('Color2', stVec4, tsFragment);
@@ -2135,7 +1617,7 @@ end;
 
 class function TBlackSharkVectorToDoubleColorShader.DefaultName: string;
 begin
-  Result := 'DoubleColor';
+  Result := SHADER_DoubleColor;
 end;
 
 function TBlackSharkVectorToDoubleColorShader.DoLinkLocations: boolean;
@@ -2147,7 +1629,7 @@ end;
 
 { TBlackSharkFogOutShader }
 
-constructor TBlackSharkFogOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkFogOutShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FTime := AddUniform('Time', stFloat, tsFragment);
@@ -2156,12 +1638,12 @@ end;
 
 class function TBlackSharkFogOutShader.DefaultName: string;
 begin
-  Result := 'Fog';
+  Result := SHADER_Fog;
 end;
 
 { TBlackSharkColoredVertexesShader }
 
-constructor TBlackSharkColoredVertexesShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkColoredVertexesShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColors := AddAttribute('a_color', stVec3, tsVertex);
@@ -2169,7 +1651,7 @@ end;
 
 class function TBlackSharkColoredVertexesShader.DefaultName: string;
 begin
-  Result := 'ColoredVertexes';
+  Result := SHADER_ColoredVertexes;
 end;
 
 function TBlackSharkColoredVertexesShader.DoLinkLocations: boolean;
@@ -2183,7 +1665,7 @@ end;
 
 class function TBlackSharkLayoutShader.DefaultName: string;
 begin
-  Result := 'Layout';
+  Result := SHADER_Layout;
 end;
 
 function TBlackSharkLayoutShader.DoLinkLocations: boolean;
@@ -2201,12 +1683,6 @@ begin
 end;
 
 { TBlackSharkSkeletonShader }
-
-constructor TBlackSharkSkeletonShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
-begin
-  inherited;
-  //FBonesAndWeights := AddAttribute('a_bones_and_weights', stVec2, tsVertex);
-end;
 
 class function TBlackSharkSkeletonShader.DefaultName: string;
 begin
@@ -2227,7 +1703,7 @@ end;
 
 { TBlackSharkSkeletonTexturedShader }
 
-constructor TBlackSharkSkeletonTexturedShader.Create(const AName: string;const ADataVertex, ADataFragment: PAnsiChar);
+constructor TBlackSharkSkeletonTexturedShader.Create(const AName: string;const ADataVertex, ADataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
 
@@ -2235,7 +1711,7 @@ end;
 
 class function TBlackSharkSkeletonTexturedShader.DefaultName: string;
 begin
-  Result := 'SkeletonTextured';
+  Result := SHADER_SkeletonTextured;
 end;
 
 function TBlackSharkSkeletonTexturedShader.DoLinkLocations: boolean;
@@ -2257,7 +1733,7 @@ end;
 
 { TBlackSharkColoredRGBAVertexesShader }
 
-constructor TBlackSharkColoredRGBAVertexesShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkColoredRGBAVertexesShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColors := AddAttribute('a_color', stVec4, tsVertex);
@@ -2277,7 +1753,7 @@ end;
 
 { TBlackSharkStrokeCurveShader }
 
-constructor TBlackSharkStrokeCurveShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkStrokeCurveShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FStrokeLen := AddUniform('StrokeLen', stFloat, tsFragment);
@@ -2293,7 +1769,7 @@ end;
 
 { TBlackSharkStrokeCurveSingleColorShader }
 
-constructor TBlackSharkStrokeCurveSingleColorShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkStrokeCurveSingleColorShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColor := AddUniform('Color', stVec3, tsFragment);
@@ -2301,7 +1777,7 @@ end;
 
 class function TBlackSharkStrokeCurveSingleColorShader.DefaultName: string;
 begin
-  Result := 'StrokeCurve';
+  Result := SHADER_StrokeCurve;
 end;
 
 function TBlackSharkStrokeCurveSingleColorShader.DoLinkLocations: boolean;
@@ -2311,7 +1787,7 @@ end;
 
 { TBlackSharkStrokeCurveMulticoloredShader }
 
-constructor TBlackSharkStrokeCurveMulticoloredShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar);
+constructor TBlackSharkStrokeCurveMulticoloredShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
 begin
   inherited;
   FColors := AddAttribute('a_color', stVec4, tsVertex);
@@ -2319,7 +1795,7 @@ end;
 
 class function TBlackSharkStrokeCurveMulticoloredShader.DefaultName: string;
 begin
-  Result := 'StrokeCurveMulticolored';
+  Result := SHADER_StrokeCurveMulticolored;
 end;
 
 function TBlackSharkStrokeCurveMulticoloredShader.DoLinkLocations: boolean;
@@ -2327,178 +1803,6 @@ begin
   Result := inherited;
   VertexComponentLocations[vcColor] := FColors^.Location;
   VertexComponentTypes[vcColor] := FColors^.DataTypeGL;
-end;
-
-{ TInstanceAttributes }
-
-function TInstanceAttributes.AddInstanceAttribute(AShaderType: TShaderBaseTypes): int32;
-var
-  attr: TInstanceAttribute;
-begin
-  Result := FInstanceAttributes.Count;
-  attr := TInstanceAttribute.Create(AShaderType, FInstanceAttributesSize);
-  FInstanceAttributes.Add(attr);
-  inc(FInstanceAttributesSize, attr.Size);
-  SetLength(FBuffForCopy, FInstanceAttributesSize);
-end;
-
-procedure TInstanceAttributes.Clear;
-begin
-  FInstancesData.Clear;
-  FInstanceAttributes.Clear;
-  FInstanceAttributesSize := 0;
-end;
-
-constructor TInstanceAttributes.Create;
-begin
-  FInstanceAttributes := TListVec<TInstanceAttribute>.Create;
-  FInstancesData := TListVec<Byte>.Create;
-end;
-
-destructor TInstanceAttributes.Destroy;
-begin
-  FInstanceAttributes.Free;
-  FInstancesData.Free;
-  inherited;
-end;
-
-procedure TInstanceAttributes.ExchangeInstanceAttributes(AInstanceIndex1, AInstanceIndex2: int32);
-var
-  off1, off2: int32;
-  data: PByte;
-begin
-  if AInstanceIndex1 = AInstanceIndex2 then
-    exit;
-  off1 := AInstanceIndex1 * FInstanceAttributesSize;
-  off2 := AInstanceIndex2 * FInstanceAttributesSize;
-  data := FInstancesData.ShiftData[0];
-  move(data[off1], FBuffForCopy[0], FInstanceAttributesSize);
-  move(data[off2], data[off1], FInstanceAttributesSize);
-  move(FBuffForCopy[0], data[off2], FInstanceAttributesSize);
-end;
-
-function TInstanceAttributes.GetData: Pointer;
-begin
-  if FInstancesData.Count > 0 then
-    Result := FInstancesData.ShiftData[0]
-  else
-    Result := nil;
-end;
-
-function TInstanceAttributes.GetDataSize: int32;
-begin
-  Result := FInstancesData.Count;
-end;
-
-function TInstanceAttributes.GetInstanceAttributes(Index: int32): TInstanceAttribute;
-begin
-  Result := FInstanceAttributes.Items[Index];
-end;
-
-function TInstanceAttributes.GetInstanceAttributesCount: int32;
-begin
-  Result := FInstanceAttributes.Count;
-end;
-
-function TInstanceAttributes.GetInstanceCount: int32;
-begin
-  if FInstanceAttributesSize > 0 then
-    Result := FInstancesData.Count div FInstanceAttributesSize
-  else
-    Result := 0;
-end;
-
-procedure TInstanceAttributes.RemoveInstance(AInstanceIndex: int32);
-var
-  offTo, offLast: int32;
-begin
-  offTo := AInstanceIndex * FInstanceAttributesSize;
-  offLast := FInstancesData.Count - FInstanceAttributesSize;
-  if (offLast > offTo) then
-    move( FInstancesData.ShiftData[offLast]^, FInstancesData.ShiftData[offTo]^, FInstanceAttributesSize);
-  FInstancesData.Count := offLast;
-end;
-
-procedure TInstanceAttributes.ReadInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; out AOutAttrData);
-var
-  attr: PInstanceAttribute;
-  off: int32;
-begin
-  attr := FInstanceAttributes.ShiftData[AAttributeIndex];
-  off := AInstanceIndex*FInstanceAttributesSize + attr.Offset;
-  if off >= FInstancesData.Count then
-    raise EBlackShark.Create('Index out of bounds!');
-  move(FInstancesData.ShiftData[off]^, AOutAttrData, attr.Size);
-end;
-
-procedure TInstanceAttributes.ReadInstanceAttributes(AInstanceIndex: int32; out AOutData);
-var
-  off: int32;
-begin
-  off := AInstanceIndex*FInstanceAttributesSize;
-  if off >= FInstancesData.Count then
-    raise EBlackShark.Create('Index out of bounds!');
-  move(FInstancesData.ShiftData[off]^, AOutData, FInstanceAttributesSize);
-end;
-
-procedure TInstanceAttributes.ReadInstanceAttributeVector(AInstanceIndex, AAttributeIndex, AAttributeVectorIndex: int32; out AOutAttrVectorData);
-var
-  attr: PInstanceAttribute;
-  off: int32;
-begin
-  attr := FInstanceAttributes.ShiftData[AAttributeIndex];
-  off := AInstanceIndex*FInstanceAttributesSize + attr.Offset + AAttributeVectorIndex*SHADER_TYPE_CONTENT[attr.ShaderType].VectorSize*SHADER_TYPE_CONTENT[attr.ShaderType].PrimitiveSize;
-  if off >= FInstancesData.Count then
-    raise EBlackShark.Create('Index out of bounds!');
-  move(FInstancesData.ShiftData[off]^, AOutAttrVectorData, SHADER_TYPE_CONTENT[attr.ShaderType].VectorSize*SHADER_TYPE_CONTENT[attr.ShaderType].PrimitiveSize);
-end;
-
-procedure TInstanceAttributes.SetInstanceCount(const Value: int32);
-begin
-  FInstancesData.Count := Value * FInstanceAttributesSize;
-end;
-
-procedure TInstanceAttributes.WriteInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; const AAttrData);
-var
-  attr: PInstanceAttribute;
-  off: int32;
-begin
-  attr := FInstanceAttributes.ShiftData[AAttributeIndex];
-  off := AInstanceIndex*FInstanceAttributesSize + attr.Offset;
-  if off >= FInstancesData.Count then
-    FInstancesData.Count := (AInstanceIndex+1)*FInstanceAttributesSize;
-  move(AAttrData, FInstancesData.ShiftData[off]^, attr.Size);
-end;
-
-procedure TInstanceAttributes.WriteInstanceAttributes(AInstanceIndex: int32; const AInData);
-var
-  off: int32;
-begin
-  off := AInstanceIndex*FInstanceAttributesSize;
-  if off >= FInstancesData.Count then
-    FInstancesData.Count := off + FInstanceAttributesSize;
-  move(AInData, FInstancesData.ShiftData[off]^, FInstanceAttributesSize);
-end;
-
-procedure TInstanceAttributes.WriteInstanceAttributeVector(AInstanceIndex, AAttributeIndex, AAttributeVectorIndex: int32; const AInAttrVectorData);
-var
-  attr: PInstanceAttribute;
-  off: int32;
-begin
-  attr := FInstanceAttributes.ShiftData[AAttributeIndex];
-  off := AInstanceIndex*FInstanceAttributesSize + attr.Offset + AAttributeVectorIndex*SHADER_TYPE_CONTENT[attr.ShaderType].VectorSize*SHADER_TYPE_CONTENT[attr.ShaderType].PrimitiveSize;
-  if off >= FInstancesData.Count then
-    FInstancesData.Count := (AInstanceIndex+1)*FInstanceAttributesSize;
-  move(AInAttrVectorData, FInstancesData.ShiftData[off]^, SHADER_TYPE_CONTENT[attr.ShaderType].VectorSize*SHADER_TYPE_CONTENT[attr.ShaderType].PrimitiveSize);
-end;
-
-{ TInstanceAttribute }
-
-constructor TInstanceAttribute.Create(AShaderType: TShaderBaseTypes; AOffset: int32);
-begin
-  ShaderType := AShaderType;
-  Offset := AOffset;
-  Size := SHADER_TYPE_CONTENT[ShaderType].PrimitiveSize*SHADER_TYPE_CONTENT[ShaderType].VectorSize*SHADER_TYPE_CONTENT[ShaderType].VectorsCount;
 end;
 
 end.

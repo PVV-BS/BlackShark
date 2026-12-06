@@ -178,7 +178,7 @@ type
       to SpaceTree.OnShowUserData/OnHideUserData/OnUpdatePositionUserData; }
     procedure DataAdd(Data: Pointer; const Rect: TRectBSf; out Node: PNodeSpaceTree);
     { space tree (property SpaceTree) nothing doesn't know about changing a position data,
-      therefor, in that case you should to invoke this method for defining hitting into
+      therefore, in that case you should invoke this method for defining hitting into
       current viewport the space tree }
     procedure DataUpdateRect(Position: PNodeSpaceTree; const NewRect: TRectBSf);
     { Position of viewport (ClipObject) over data (scrolled area), pixels }
@@ -202,8 +202,7 @@ type
       the SpaceTree initializes in BuildGui, in order to befor you can assign
       in you own a descendant own kind of a space tree }
     property SpaceTree: TBlackSharkSpaceTree read FSpaceTree;
-    { if to change tne property then SpaceTree will recreated and invoked
-      ReloadSpaceTree;  }
+    { if to change the property then SpaceTree will be recreated and ReloadSpaceTree invoked }
     property SpaceTreeClass: TBlackSharkSpaceTreeClass read FSpaceTreeClass write SetSpaceTreeClass;
     property OnChangePosition: TOnChangePositionNotify read FOnChangePosition write FOnChangePosition;
     property ShowBorder: boolean read FShowBorder write SetShowBorder;
@@ -216,9 +215,9 @@ type
     property ScrollBarHor: TBScrollBar read FScrollBarHor;
     property ScrollBarVert: TBScrollBar read FScrollBarVert;
     property Opacity: int32 read FOpacity write SetOpacity;
-    { color for the border; the color is applyed if ShowBorder is true }
+    { color for the border; the color is applied if ShowBorder is true }
     property ColorBorder: TGuiColor read GetColorBorder write SetColorBorder;
-    { paddings in FClipObject for scrolbars; it allow to reserve area for custom visual data }
+    { paddings in FClipObject for scrollbars; it allows to reserve area for custom visual data }
     property ScrollBarsPaddingLeft: BSFloat read FScrollBarsPaddingLeft write SetScrollBarsPaddingLeft;
     property ScrollBarsPaddingTop: BSFloat read FScrollBarsPaddingTop write SetScrollBarsPaddingTop;
     property ScrollBarsPaddingRight: BSFloat read FScrollBarsPaddingRight write SetScrollBarsPaddingRight;
@@ -230,9 +229,9 @@ type
     property ScrollBarHor;
     property ScrollBarVert;
     property Opacity;
-    { color for the border; the color is applyed if ShowBorder is true }
+    { color for the border; the color is applied if ShowBorder is true }
     property ColorBorder;
-    { paddings in FClipObject for scrolbars; it allow to reserve area for custom visual data }
+    { paddings in FClipObject for scrollbars; it allows to reserve area for custom visual data }
     property ScrollBarsPaddingLeft;
     property ScrollBarsPaddingTop;
     property ScrollBarsPaddingRight;
@@ -397,7 +396,7 @@ begin
   FScrollBarHor.Horizontal := true;
   FScrollBarHor.MainBody.Data.DragResolve := false;
   // be careful, because if TBScrolledWindowCustom will have parent with high Layer2d
-  // then ScrollBar can be hided or one of its parts
+  // then ScrollBar can be hidden or one of its parts
   FScrollBarHor.MainBody.Layer2d := Round(TBlackSharkFrustum.MAX_COUNT_LAYERS - 20);
   FScrollBarHor.OnChangePosition := ChangeScrollHor;
   FScrollBarHor.MainBody.Parent := FClipObject;
@@ -481,7 +480,7 @@ begin
 
   if not FAllowDragWindowOverData then
   begin
-    { align the view of window to zero position if the bars of scroll is hide }
+    { align the window view to zero position if the scroll bars are hidden }
     if (not FScrollBarHor.Visible) and (FPosition.x > 0) then
     begin
       FPosition.x := 0;

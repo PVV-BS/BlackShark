@@ -504,7 +504,7 @@ var
   v, size: TVec3f;
 begin
   //if FIndexes.Count > 65536 then
-  //  raise Exception.Create('The number of indexes can not be greather than 65535!!!');
+  //  raise Exception.Create('The number of indexes cannot be greater than 65535!!!');
   FillChar(FBoundingBox, SizeOf(TBox3f), 0);
   if FCountVertex > 0 then
   begin

@@ -116,7 +116,7 @@ procedure BSWriteMsg(const Source: string; Msg: int32; Unical: boolean = false);
 begin
   case Msg of
       MESSAGE_INFO: BSWriteMsg(Source, 'Info', Unical);
-      MESSAGE_WARN: BSWriteMsg(Source, 'Warr', Unical);
+      MESSAGE_WARN: BSWriteMsg(Source, 'Warn', Unical);
       MESSAGE_ERROR: BSWriteMsg(Source, 'Error', Unical)
     else
       BSWriteMsg(Source, IntToStr(Msg), Unical);

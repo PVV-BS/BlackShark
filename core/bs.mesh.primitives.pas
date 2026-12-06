@@ -822,7 +822,7 @@ begin
   // The algorithm require a previous and next point to the actual point array.
   // Check if we will draw closed or open curve.
   // If closed, copy end points to beginning and first points to end
-  // If open, duplicate first points to befinning, end points to end
+  // If open, duplicate first points to beginning, end points to end
   if (Closed) then
   begin
     tmp_values.Count := CountBaseVertexes + 3;
@@ -843,7 +843,7 @@ begin
   // ok, lets start..
 
   // 1. loop goes through point array
-  // 2. loop goes through each segment between the 2 pts + 1e point before and after
+  // 2. loop goes through each segment between the 2 pts + 1 point before and after
   for i := 1 to tmp_values.Count - 3 do
   begin
     st := 0;

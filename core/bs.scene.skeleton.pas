@@ -33,7 +33,7 @@ uses
   , bs.events
   , bs.scene
   , bs.scene.objects
-  , bs.shader
+  , bs.shader.intf
   , bs.texture
   , bs.renderer
   , bs.mesh
@@ -165,7 +165,7 @@ type
     FAnimation: string;
     FCurrentAnimation: TSkeletonAnimation;
     FSkin: TGraphicObject;
-    FSkinShaderAnim: TBlackSharkShader;
+    FSkinShaderAnim: IBlackSharkShader;
     FSkinIsStaticObject: boolean;
     FSkinDrawInstanceMethod: TDrawInstanceMethod;
     FSkinMeshCopy: TMesh;
@@ -252,6 +252,7 @@ uses
   , bs.mesh.primitives
   , bs.thread
   , bs.exceptions
+  , bs.shader.manager
   ;
 
 { TSkeleton }
@@ -267,7 +268,7 @@ var
   bone: TBone;
 begin
   bones := TListVec<TVec3f>.Create;
-  bones.DefaultValue := vec3(TBlackSharkSkeletonShader.MAX_COUNT_BONES, 255.0, 255.0);
+  bones.DefaultValue := vec3(MAX_COUNT_BONES, 255.0, 255.0);
   bones.Count := FSkin.Mesh.CountVertex;
   weights := TListVec<TVec3f>.Create;
   weights.DefaultValue := vec3(0.0, 0.0, 0.0);
@@ -284,9 +285,9 @@ begin
         continue;
       bs := bones.Items[v_bind.VertexIndex];
       ws := weights.Items[v_bind.VertexIndex];
-      if bs.x < TBlackSharkSkeletonShader.MAX_COUNT_BONES then
+      if bs.x < MAX_COUNT_BONES then
       begin
-        if bs.y < TBlackSharkSkeletonShader.MAX_COUNT_BONES then
+        if bs.y < MAX_COUNT_BONES then
         begin
           bs.z := bone.Index;
           ws.z := v_bind.Weight;
@@ -450,7 +451,7 @@ begin
   if not FAnimations.Find(FAnimation, FCurrentAnimation) then
     exit;
 
-  if FBones.Count >= TBlackSharkSkeletonShader.MAX_COUNT_BONES then
+  if FBones.Count >= MAX_COUNT_BONES then
     FCalculateOnGPU := false;
 
   FCurrentFrame := 0;
@@ -459,11 +460,10 @@ begin
   if FCalculateOnGPU then
   begin
     FSkinShaderAnim := FSkin.Shader;
-    FSkinShaderAnim._AddRef;
     if FSkin.Mesh.HasComponent(TVertexComponent.vcTexture1) then
-      FSkin.Shader := BSShaderManager.Load('', TBlackSharkSkeletonTexturedShader, true)
+      FSkin.Shader := BSShaderManager.Load(SHADER_SkeletonTextured, true)
     else
-      FSkin.Shader := BSShaderManager.Load('', TBlackSharkSingleColorAniShader, true);
+      raise EBlackShark.Create('TODO: Implement TBlackSharkSingleColorAniShader');
 
     {$ifdef DEBUG_BS}
     CheckErrorGL('TSkeleton.DoAnimation', TTypeCheckError.tcProgramm, FSkin.Shader.ProgramID);
@@ -591,11 +591,11 @@ begin
   FCreateBeforeDrawObserver := nil;
   if FCalculateOnGPU then
   begin
-    if not FSkin.Mesh.HasComponent(vcBones) or not Assigned(FSkinShaderAnim) then
+    FSkinShaderAnim := FSkin.Shader;
+    if not Assigned(FSkinShaderAnim) then
       exit;
     FSkin.DrawInstance := FSkinDrawInstanceMethod;
     FSkin.Shader := FSkinShaderAnim;
-    BSShaderManager.FreeShader(FSkinShaderAnim);
     FSkinShaderAnim := nil;
     FSkin.Mesh.DeleteComponent(vcWeights);
     FSkin.Mesh.DeleteComponent(vcBones);

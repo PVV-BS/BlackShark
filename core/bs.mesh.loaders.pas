@@ -808,8 +808,8 @@ var
                     else
                       m := ARootTransformation;
 
-                    // because of the matrix can occur the object distortions,
-                    // therefore takes into account offset of its center (local postion)
+                    // because of the matrix the object distortions can occur,
+                    // therefore takes into account offset of its center (local position)
                     offset := go.Mesh.Transform(TMatrix3f(m), true);
                     go.Position := upCorrection*(offset + m*(upCorrectionInv*go.Position));
                     if Assigned(skeleton) then
@@ -1115,7 +1115,7 @@ begin
   if not FileExists(filePath) then
   begin
     {$ifdef DEBUG_BS}
-    BSWriteMsg('MeshLoadCollada', 'File "' + FileName + '" doesn''''t exists!');
+    BSWriteMsg('MeshLoadCollada', 'File "' + FileName + '" doesn''t exist!');
     {$endif}
     exit;
   end;

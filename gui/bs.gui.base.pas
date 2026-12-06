@@ -164,7 +164,7 @@ type
   TBControl = class (TGUIProperties)
   private
     class var FEventFocusChanged: IBFocusEvent;
-    { all registred controls }
+    { all registered controls }
     class var RegistredControls: TListVec<TGroupControls>;
     class constructor Create;
     class destructor Destroy;
@@ -1006,7 +1006,7 @@ constructor TOnMouseMoveAndClickTextureExchanger.Create(ACanvasObject: TCanvasOb
 begin
   inherited;
   if not (ACanvasObject.Data is TTexturedVertexes) then
-    raise Exception.Create('Property TCanvasObject.Data MUST BE TTexturedVertexes or him descendant!');
+    raise Exception.Create('Property TCanvasObject.Data MUST BE TTexturedVertexes or its descendant!');
 end;
 
 destructor TOnMouseMoveAndClickTextureExchanger.Destroy;

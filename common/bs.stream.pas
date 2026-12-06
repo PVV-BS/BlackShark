@@ -147,7 +147,7 @@ begin
     FCarrentCapacity := NewCapacity;
     Result := inherited Realloc(NewCapacity);
   end else
-    raise Exception.Create('Can not realloc assigned memory');
+    raise Exception.Create('Cannot realloc assigned memory');
 end;
 
 procedure TWidenBuffer.SetMemory(AMemory: Pointer; ACount: uint32);

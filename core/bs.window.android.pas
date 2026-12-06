@@ -231,7 +231,7 @@ begin
   end;
 
   {$ifdef DEBUG_BS}
-  //BSWriteMsg('BSApplicationAndroid.ProcsessOnKey', 'BSApplicationAndroid.ProcsessOnKey');
+  //BSWriteMsg('BSApplicationAndroid.ProcessOnKey', 'BSApplicationAndroid.ProcessOnKey');
   {$endif}
 
   if IsDown then

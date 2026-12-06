@@ -54,7 +54,7 @@ type
         { a position in space tree; need only for update position in tree when
           the data change position in space }
         NodeInSpaceTree: PNodeSpaceTree;
-        { custom an user data }
+        { custom user data }
         SomeData: Pointer;
       end;
 
@@ -64,9 +64,9 @@ type
 
       TController = class
       private
-        { Cache for hided leaf nodes contaning the visualaiser for a user data }
+        { Cache for hidden leaf nodes containing the visualizer for user data }
         CacheWithCO: TListVec<PVisualData>;
-        { Cache for hided no leaf nodes }
+        { Cache for hidden no leaf nodes }
         Cache: TListVec<PVisualData>;
         FViewer: TBScrollBox;
         FModel: TModel;
@@ -513,7 +513,7 @@ begin
     no Leaf BB nodes, that is why in begining free him }
   VisualizerBB.Free;
   if OnDropObsrs.CountObservers > 0 then
-    raise Exception.Create('OnDropObsrs.CountObservers muse be 0!');
+    raise Exception.Create('OnDropObsrs.CountObservers must be 0!');
   OnDropObsrs.Free;
   FViewer.Destroy;
   Cache.Free;
@@ -1552,7 +1552,7 @@ begin
   OriginalColors.Clear();
   v := vec2(FViewPort1d.Position2d.y, FViewPort1d.Position2d.y + FViewPort1d.Length);
   ListResult := Tree1d.Select(@v);
-  Selected.Text := 'Selected: ' + IntToStr(ListResult.Count) + '; Iteration: ' + IntToStr(Tree1d.SelectIteration);
+  Selected.Text := 'Selected: ' + IntToStr(ListResult.Count) + '; Iteration: ' + {$ifdef DEBUG}IntToStr(Tree1d.SelectIteration){$else} ', unknown, debug off' {$endif};
   for i := 0 to ListResult.Count - 1 do
   begin
     co := ListResult.Items[i];

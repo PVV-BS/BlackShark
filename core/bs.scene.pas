@@ -48,7 +48,7 @@ uses
   , bs.utils
   , bs.mesh
   , bs.collections
-  , bs.shader
+  , bs.shader.intf
   ;
 
 type
@@ -105,9 +105,9 @@ type
     Interactive: boolean;
     { allows to drag instance }
     DragResolve: boolean;
-    { allows automatically to select instance in scene; default equal true }
+    { allows automatic instance selection in the scene; default is true }
     SelectResolve: boolean;
-    { if Hidden = true then instance will not visible, even if hit in frustum; for
+    { if Hidden = true, the instance will not be visible, even if it hits the frustum; to
       set property use TGraphicObject.SetHiddenInstance(instance, true)
       or TGraphicObject.SetHiddenRecursive(true) }
     Hidden: boolean;
@@ -130,11 +130,11 @@ type
   PRendererGraphicInstance = ^TRendererGraphicInstance;
 
   TListRendererInstances = TListDual<PRendererGraphicInstance>;
-  { custom data for an every graphic item used for renderer }
+  { custom data for every graphic item used for renderer }
   TRendererGraphicInstance = record
-    { if it assigned then the instance can be dragged }
+    { if assigned, the instance can be dragged }
     Drag: PDragInstanceData;
-    { if it assigned then the instance is selected }
+    { if assigned, the instance is selected }
     Selected: TListRendererInstances.PListItem;
 
     Instance: PGraphicInstance;
@@ -144,7 +144,7 @@ type
     LastMVP: TMatrix4f;
     ChangeLastMVP: int32;
 
-    { if Visible - READ ONLY property setted automaticaly; if you want to hide
+    { if Visible - READ ONLY property is set automatically; if you want to hide
       visible instance, then use TGraphicObject.SetHiddenInstance(instance, true),
       or TGraphicObject.SetHiddenRecursive(true) }
     Visible: boolean;
@@ -276,7 +276,7 @@ type
     procedure CalcActualBoundingBox(Instance: PGraphicInstance);
   protected
     FScene: TBScene;
-    FShader: TBlackSharkShader;
+    FShader: IBlackSharkShader;
 
     FEventMouseDblClick: IBMouseDblClickEvent;
     FEventMouseDown: IBMouseDownEvent;
@@ -303,7 +303,7 @@ type
     //VAO: GLUint;
 
 
-    procedure SetShader(const AValue: TBlackSharkShader); virtual;
+    procedure SetShader(const AValue: IBlackSharkShader); virtual;
     procedure SetOpacity(AValue: BSFloat); virtual;
     procedure SetScale(const AValue: TVec3f); virtual;
     procedure SetPosition(AValue: TVec3f); virtual;
@@ -324,7 +324,7 @@ type
     function AddChild(AOwner: TObject; BaseType: TGraphicObjectClass; SrcMesh: TMesh): TGraphicObject; overload;
     function AddChild(AOwner: TObject; BaseType: TGraphicObjectClass): TGraphicObject; overload;
     procedure Restore; virtual;
-    { an every descendant creates own kind of a mesh }
+    { every descendant creates its own kind of mesh }
     class function CreateMesh: TMesh; virtual;
     procedure BeginUpdateTransformations;
     procedure EndUpdateTransformations(ASendEvent: boolean = true);
@@ -386,7 +386,7 @@ type
     property AbsolutePosition: TVec3f read GetAbsolutePosition;
     { method/property is drawing one instance; you can to assign an any own method }
     property DrawInstance: TDrawInstanceMethod read FDrawInstance write FDrawInstance;
-    property Shader: TBlackSharkShader read FShader write SetShader;
+    property Shader: IBlackSharkShader read FShader write SetShader;
     property CountInstances: int32 read GetCountInstances;
     property Instances: TListInstances read FInstances;
     { Transformations relatively a parent }
@@ -419,7 +419,7 @@ type
     property TagPtr: Pointer read FTagPtr write FTagPtr;
     property TagInt: NativeInt read FTagInt write FTagInt;
     property IsSelected: boolean read GetIsSelected write SetIsSelected;
-    { the property allows to hide/show an object which placed into frustum }
+    { the property allows to hide/show an object which is placed into frustum }
     property Hidden: boolean read GetHidden write SetHidden;
     { resolve to communicate with mouse events }
     property Interactive: boolean read GetInteractive write SetInteractive;
@@ -445,8 +445,8 @@ type
     property BoundingBox: TBox3f read GetBoundingBox;
     property ChildrenCount: int32 read GetChildrenCount;
     property Child[index: int32]: TGraphicObject read GetChild;
-    { if true then object draw after all no transparent, and closly to camera
-      draw first in order  }
+    { if true then object draws after all non-transparent objects, and close to camera
+      draws first in order }
     property DrawAsTransparent: boolean read FDrawAsTransparent write SetDrawAsTransparent;
     {  }
     property DrawSides: TDrawSide read FDrawSides write SetDrawSides;
@@ -456,10 +456,10 @@ type
     // property ClockWiseCullFace: boolean read FClockWiseCullFace write FClockWiseCullFace;
     property Parent: TGraphicObject read FParent write SetParent;
     property Color: TColor4f read GetColor write SetColor;
-    { if StaticObject = true, then automaticaly create VBOs for mesh (shape)
-      vertexes and indexes; else on evry draw translate to GPU data vertexes and
-      indexes; if the property even false, then not need invoke every time call
-      ChangedMesh after change mesh throw property TGraphicObject.Shape }
+    { if StaticObject = true, then automatically create VBOs for mesh (shape)
+      vertexes and indexes; else on every draw translate to GPU data vertexes and
+      indexes; if the property is even false, then not need to invoke every time call
+      ChangedMesh after change mesh through property TGraphicObject.Shape }
     property StaticObject: boolean read FStaticObject write SetStaticObject;
     property ModalLevel: int32 read FModalLevel write SetModalLevel;
     property StencilTest: boolean read FStencilTest write SetStensilTest;
@@ -723,7 +723,7 @@ begin
   Instance^.SelectResolve := AValue;
 end;
 
-procedure TGraphicObject.SetShader(const AValue: TBlackSharkShader);
+procedure TGraphicObject.SetShader(const AValue: IBlackSharkShader);
 var
   ch: TGraphicObject;
   i: int32;
@@ -738,12 +738,7 @@ begin
       ch.Shader := AValue;
   end;
 
-  if Assigned(FShader) then
-    BSShaderManager.FreeShader(FShader);
-
   FShader := AValue;
-  if Assigned(FShader) then
-    FShader._AddRef;
 end;
 
 procedure TGraphicObject.SetAngle(AValue: TVec3f);
@@ -1041,9 +1036,9 @@ begin
     FBaseInstance.ProdParentScale := FBaseInstance.Scale;
   end;
 
-  { when a parent changed then can change its position in space; so as a distance to
-    screen is included in key for sorts visible items, therefor it remove from drawed
-    items list, and to invoke handler InstanceTransform }
+  { when a parent changes then can change its position in space; so as a distance to
+    screen is included in the key for sorting visible items, therefore remove it from drawn
+    items list, and invoke handler InstanceTransform }
   //if FBaseInstance.Visible then
   begin
     FModalLevel := old_ml;
@@ -1402,7 +1397,7 @@ begin
 
   FOwner := AOwner;
   FStaticObject := true;
-  // object will out to screen only if he is closly than previous
+  // object will be rendered to screen only if it is closer than previous
   FDepthTestFunc := GL_LEQUAL;
   // default the depth test On
   FDepthTest := true;
@@ -1913,7 +1908,7 @@ begin
   glGenBuffers ( int8(high(TVBO))+1, @VBO );
   if (VBO[TVBO.vVertexes] = 0) then
     begin
-    BSWriteMsg('TBlackSharkSubGraphicItem.CreateVAO', 'Can not create VBO!');
+    BSWriteMsg('TBlackSharkSubGraphicItem.CreateVAO', 'Cannot create VBO!');
     exit(false);
     end;
   Result := true;
@@ -2004,7 +1999,7 @@ var
   j: Integer;
 begin
   if Value = nil then
-    raise Exception.Create('Property TGraphicObject.Scene can not be nil!');
+    raise Exception.Create('Property TGraphicObject.Scene cannot be nil!');
 
   if FScene = Value then
     exit;
@@ -2118,7 +2113,7 @@ begin
   begin
     FStencilParent := GetStencilParent;
     if FStencilParent = nil then
-      raise Exception.Create('Can not used in a stencil test without Parent-stencil!');
+      raise Exception.Create('Cannot be used in a stencil test without Parent-stencil!');
   end else
     FStencilParent := nil;
 end;

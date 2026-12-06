@@ -199,7 +199,7 @@ begin
  fDraftHolder.Build;
  fLayoutCurve.Position2d := vec2(0.0, 0.0);
 
- //костыль, правильная перерисовка цвета
+ // workaround, correct color repainting
  for i:=1 to  fLayoutCurve.CountPoints-1 do
    CurveSetColors(i, i+1, BS_CL_RED);
  fLayoutCurve.Data.ChangedMesh;

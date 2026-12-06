@@ -24,7 +24,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 unit bs.gui.hint;
 
-{ contain an implementation class-hint consists of vectoral shapes and text;
+{ contain an implementation class-hint consists of vector shapes and text;
   for show hint used TBlackSharkHint.Hide := false; for positioning used
   TBlackSharkHint.Position2d or TBlackSharkHint.Root.Data.Position in 3d }
 

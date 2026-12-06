@@ -113,7 +113,7 @@ type
     function GetValue(index: int32): TArgValue;
     function GetColor: TColor4f;
     procedure SetColor(const Value: TColor4f);
-    { method invoke befor draw in case UniteArgX set on;  }
+    { method invoked before drawing in case UniteArgX is set;  }
     procedure CheckTYLimits;
   protected
     FIndex: int32;
@@ -151,7 +151,7 @@ type
     property Name: string read FName write FName;
     { unites equal arguments to single point }
     property UniteArgX: boolean read FUniteArgX write FUniteArgX;
-    { if UniteArgX equal true, then UniteArgYAsSum for define of method calculate
+    { if UniteArgX is true, then UniteArgYAsSum defines the method of calculation
       TY to one point: summ if UniteArgYAsSum equal true, otherwise - average
        }
     property UniteArgYAsSum: boolean read FUniteArgYAsSum write FUniteArgYAsSum;
@@ -294,7 +294,7 @@ type
     ValidAreaMinX: TX;
     ValidAreaMinY: TY;
 
-    { so Delphi not support templates, therefor math operations define methods;
+    { so Delphi does not support templates, therefore math operations define methods;
       descendants MUST to assign methods }
     OpX: TOperators<TX>;
     OpY: TOperators<TY>;
@@ -461,9 +461,9 @@ type
     function CreateChart: TDataContainer<TX, TY>; override; final;
     procedure BuildView; override;
     procedure DrawChart(Chart: TDataContainer<TX, TY>); override;
-    { Pair auxiliary methods SetIntegralY allow easy build chart; befor first invoke
+    { Pair auxiliary methods SetIntegralY allow easy chart building; before first invocation
       AddQantity need call SetIntegralY for set full quantity all values TY;
-      further for on every invoke AddQantity automaticaly calculate added a value
+      further for on every invoke AddQantity automatically calculate added a value
       TY }
     procedure SetIntegralY(const IntegralY: TY);
     { PartTY within [0..1] }
@@ -574,7 +574,7 @@ type
     destructor Destroy; override;
     { add to legend ValueX quantity Count; for one legend can invoke many time }
     procedure AddPair(const ValueX: string; Count: int32); overload;
-    { befor call this method need invoke SetIntegralY; for one legend must invoke
+    { before calling this method need to invoke SetIntegralY; for one legend need to invoke
       only one time; in fact the metod defines size chart a pie for legend ValueX }
     procedure AddPair(const ValueX: string; PartTY: BSFloat); overload;
     procedure DeleteChart(Chart: TDataContainer); override;
@@ -1017,10 +1017,10 @@ begin
   for i := 0 to FCurves.Count - 1 do
     begin
     Chart := FCurves.Items[i];
-    { if arguments united then need to recalc TY limits befor draw; in that case
-      also reordered on grow groups united arguments, and in fact, a count added
-      values (contained in Chart.FValues) always equal count of groups values
-      (contained in Chart.FListValues}
+    { if arguments are united then need to recalc TY limits before drawing; in that case
+      also reordered on grow groups of united arguments, and in fact, the count of added
+      values (contained in Chart.FValues) always equals the count of groups of values
+      (contained in Chart.FListValues) }
     if Chart.UniteArgX then
       Chart.CheckTYLimits;
     if OpX.Comparator(Chart.MaxX, FMaxX) > 0 then
@@ -1273,7 +1273,7 @@ begin
 
   ClearTextAxis;
 
-  { befor draw calculate adjustments; don't change order! }
+  { before drawing calculate adjustments; do not change order! }
   CalcLimits;
   CalcGridStep;
   CalcPositionAxes;

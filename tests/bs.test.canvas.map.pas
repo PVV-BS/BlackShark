@@ -88,8 +88,6 @@ begin
   Directions := TListVec<TVec2f>.Create;
   Velocity := TListVec<BSFloat>.Create;
   Canvas := TBCanvas.Create(ARenderer, Self);
-  // Canvas.CreateEmptyCanvasObject;
-  // Canvas.Position2d := vec2(0.0, 0.0);
   CharsMap := TCanvasMapChars.Create(Canvas, nil);
   AniLaw := CreateAniFloatLinear(NextExecutor);
   AniLawObsr := AniLaw.CreateObserver(GUIThread, OnUpdateValue);
@@ -386,11 +384,16 @@ var
     pageEndPos := LastHolder.Rect.Y + FMap.ViewPortSize.Height;
     pos := vec2(padding, LastHolder.Rect.Y + padding);
     inc(pageCount);
+    FMap.TextMapper.TextStyle.Bold := false;
+    FMap.TextMapper.TextStyle.Italic := false;
+    FMap.TextMapper.TextStyle.Size := HEADER_SIZE[0];
+    FMap.DrawText(IntToStr(pageCount), vec2(FMap.ViewPortSize.x * 0.5 - HEADER_SIZE[0], pageEndPos - padding), TTextAlign.taNone, 1);
   end;
 
 begin
   FModels.LoadFromFile(GetFilePath(BOOK_PATH + 'LE COMTE DE MONTE-CRISTO.md'));
   FMap.TextMapper.Trim := false;
+  FMap.TextMapper.TextStyle.Bold := false;
   FMap.TextMapper.TextStyle.Italic := false;
   FMap.TextMapper.TextStyle.Size := 12;
   FMap.TextMapper.ApplyTextStyle(FMap.TextMapper.TextStyle, FMap.TextMapper.Prototype);

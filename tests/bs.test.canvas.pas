@@ -301,9 +301,9 @@ begin
   r2.Fill := true;
   r2.Build;
   r2.Position2d := vec2(40.0, 40.0);
-  { are loading vectoral font and convert to raster by TTrueTypeRasterFont class;
-    default size TTrueTypeRasterFont smaler TTrueTypeRasterFont.MAX_RASTER_SIZE_DEFAULT,
-    therefor font will automaticaly convert after create and load from vectoral
+  { are loading vector font and convert to raster by TTrueTypeRasterFont class;
+    default size TTrueTypeRasterFont smaller TTrueTypeRasterFont.MAX_RASTER_SIZE_DEFAULT,
+    therefore font will automatically convert after create and load from vector
     to raster; }
 
 

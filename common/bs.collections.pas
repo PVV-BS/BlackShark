@@ -228,7 +228,7 @@ public
   property Count: int32 read GetCount;
   { the capacity queue }
   property Capacity: int32 read FCapacity write SetCapacity;
-  { if FixedCapacity equally "false" then the capacity expands automaticaly,
+  { if FixedCapacity equals "false" then the capacity expands automatically,
     when not enough the capacity for place a value }
   property FixedCapacity: boolean read FFixedCapacity write FFixedCapacity;
   { a pointer-tag for external use }
@@ -270,7 +270,7 @@ public
     it work well for any simple types, including any pointers, but, for managed
     types, for example, strings, it works wrong, because in ideal need a
     comparator; for these occasions I recommend to use TListVec<T>;
-    therefor, use the method on you discretion without warranty of success }
+    therefore, use the method on your discretion without warranty of success }
   class function Delete(var Head: TSingleListHead; const Item: T): boolean; static; inline;
 end;
 
@@ -285,11 +285,11 @@ public
     PVirtualTreeNode = ^TVirtualTreeNode;
     TListVirtualNodes = TListDual<PVirtualTreeNode>;
     TNodeEventNotifyer = procedure (Node: PVirtualTreeNode) of object;
-    { The saver an user data (T) belonging this node; developer define this method
-      for save tne self data to Stream in current position (don't change current
+    { The saver of user data (T) belonging to this node; developer define this method
+      for save the self data to Stream in current position (don't change current
       position in stream!) }
     TNodeSaver = procedure (Node: PVirtualTreeNode; Stream: TStream) of object;
-    { The loader an user data (T) belonging to this node; developer define this method for load self
+    { The loader of user data (T) belonging to this node; developer define this method for load self
       data from Stream in current position a size equal the SizeData }
     TNodeLoader = procedure (Node: PVirtualTreeNode; Stream: TStream; SizeData: int32) of object;
     TVirtualTreeNode = record
@@ -327,7 +327,7 @@ public
   destructor Destroy; override;
   function CreateNode(Parent: PVirtualTreeNode): PVirtualTreeNode; overload;
   function CreateNode(Parent: PVirtualTreeNode; const Data: T): PVirtualTreeNode; overload;
-  { if DeleteChilds = false then for all childs assigned deleted node Parent }
+  { if DeleteChilds = false then for all children of the deleted node, Parent is assigned }
   procedure DeleteNode(Node: PVirtualTreeNode; DeleteChilds: boolean = true; Silent: boolean = false);
   { Set new parent for Node }
   procedure SetNodeParent(Node, Parent: PVirtualTreeNode);
@@ -343,7 +343,7 @@ public
   property OnDeleteNode: TNodeEventNotifyer read FOnDeleteNode write FOnDeleteNode;
   property DefaultValue: T read FDefaultValue write FDefaultValue;
   property Signature: AnsiString read FSignature write FSignature;
-  { Set Version befor SaveTo; when called LoadFrom Version loaded from data;
+  { Set Version before SaveTo; when LoadFrom is called Version is loaded from data;
     in dependly from Version you may call variable methods for load data
     belonging to a node }
   property Version: int32 read FVersion write FVersion;
@@ -356,7 +356,7 @@ end;
 {
   TAhoCorasickFSA<T> is the Finite-state automaton (machine) built by the
   Aho–Corasick algorithm: https://en.wikipedia.org/wiki/Aho–Corasick_algorithm.
-  For a right work need calculate all suffexes of words, therefor need invoke
+  For a right work need calculate all suffixes of words, therefore need invoke
   BeginUpdate befor adding, and EndUpdate after adding all words; the container
   suits for saving static data.
   You also can use the container for safe pairs word(the same key-value), and
@@ -412,8 +412,8 @@ private
   procedure BalanceRight(var Vert: PVertex; var H: boolean); inline;
   function InsertKey(Key: byte; var Vert: PVertex; var Added, H: boolean): PVertex;
   function FindVert(Key: byte; Root: PVertex): PVertex; inline;
-  { finds all suffixes for vert and its children it is a recurcive method,
-    therefor need invoke only with root vert }
+  { finds all suffixes for vert and its children it is a recursive method,
+    therefore need invoke only with root vertex }
   procedure GetSuffix(vert: PVertex);
   procedure FindAllSuffixes;
 public
@@ -422,7 +422,7 @@ public
   procedure BeginUpdate;
   procedure EndUpdate;
   { adds a new value (state) to the automaton; note, for a right work need
-    calculate all suffexes, therefor need invoke BeginUpdate befor adding,
+    calculate all suffixes, therefore need invoke BeginUpdate before adding,
     and EndUpdate after you have already added all words; by all means,
     WordExists available for using at any time }
   function Add(AWord: pByte; LenWord: int32; const Data: T): boolean; overload;
@@ -491,6 +491,8 @@ private
   function DoFind(var BucketIndex: int32; const Key: K): boolean; inline;
   procedure DoSetValue(const Key: K; const Value: V); overload; inline;
   procedure DoSetValue(Index, Hash: int32; const Key: K; const Value: V); overload; inline;
+  function GetKeys: TArray<K>;
+  function GetValues: TArray<V>;
 public
   constructor Create(ACapacity: int32 = 32); overload;
   constructor Create(AHashFunction: THashFunction<K>; AKeyComparator: TValueComparatorEqual<K>; ACapacity: int32 = 32); overload;
@@ -506,6 +508,8 @@ public
   function GetNext(out Bucket: TBucket): boolean;
   property Items[const Key: K]: V read GetValue write SetValue;
   property Count: int32 read FCount;
+  property Keys: TArray<K> read GetKeys;
+  property Values: TArray<V> read GetValues;
 end;
 
 
@@ -527,7 +531,9 @@ TAvlTreePair<K, S> = record
   Value: S;
 end;
 
-{$WARN HIDDEN_VIRTUAL OFF}
+{$ifndef fpc}
+  {$WARN HIDDEN_VIRTUAL OFF}
+{$endif}
 
 { TAvlTree<K, V, S>
 
@@ -570,10 +576,10 @@ private
     end;
 private
   FKeyComparator: TKeyComparator<K>;
-  FDefaultValue: V;
   FIterator: TIterator;
   FOnDeleteValue: TOnDeleteValue<V>;
-    FDefaultKey: K;
+  FDefaultKey: K;
+  FDefaultValue: V;
 
   {.$define RECURSION_INSERT}
 
@@ -626,7 +632,7 @@ public
   destructor Destroy; override;
 
   function Add(const Key: K; const Value: V): Pointer; overload;
-  function Delete(const Key: K): boolean; virtual; abstract;
+  //function Delete(const Key: K): boolean; virtual; abstract;
   function Exists(const Key: K): boolean;
   function Find(const Key: K; out Value: V): boolean; overload;
   procedure Select(Node: Pointer; out Left, Right: Pointer; out Key: K; out Value: S; out Balance: int8); overload;
@@ -667,7 +673,7 @@ protected
   procedure ClearNode(Node: TAvlTree<K, V, V>.PAvlTreeNode); override;
   function Delete(Node: TAvlTree<K, V, V>.PAvlTreeNode): boolean; overload;
 public
-  function Delete(const Key: K): boolean; overload; override;
+  function Delete(const Key: K): boolean; overload;
   procedure UpdateOrInsert(const Key: K; const Value: V); overload;
   procedure UpdateOrInsert(const NewKey: K; var NodePosition: Pointer; const Value: V); overload;
 end;
@@ -688,12 +694,14 @@ public
   constructor Create(const ValueComparator: TValueComparatorEqual<V>); overload;
   constructor Create(const KeyComparator: TKeyComparator<K>); overload;
   constructor Create(const KeyComparator: TKeyComparator<K>; ValueComparator: TValueComparatorEqual<V>); overload;
-  function Delete(const Key: K; const Value: V): boolean; overload;
+  function Delete(const Key: K; const Value: V): boolean;
   function Find(const Key: K; out Value: TArray<V>): boolean; overload;
   property RaiseExeptionOnRepeatedValueInsert: boolean read FRaiseExeptionOnRepeatedValueInsert write FRaiseExeptionOnRepeatedValueInsert;
 end;
 
-{$WARN HIDDEN_VIRTUAL ON}
+{$ifndef fpc}
+  {$WARN HIDDEN_VIRTUAL ON}
+{$endif}
 
 TBinTree<V> = class(TAvlTree<AnsiString, V>)
 public
@@ -766,7 +774,7 @@ function GetValueComparatorEqual(TI: PTypeInfo): Pointer;
 begin
   case TI.Kind of
     tkAnsiString: Result := @StrCmpABool;
-    tkString: Result := @StrCmpBool;
+    tkString, tkUString: Result := @StrCmpBool;
     tkFloat: Result := @DoubleCmpBool;
     tkInteger: Result := @Int32CmpBool;
     tkInt64: Result := @Int64cmpEqual;
@@ -780,7 +788,7 @@ function GetHashFunction(TI: PTypeInfo): Pointer;
 begin
   case TI.Kind of
     tkAnsiString: Result := @GetHashBlackSharkSA;
-    tkString: Result := @GetHashBlackSharkS;
+    tkString, tkUString: Result := @GetHashBlackSharkS;
     tkFloat: Result := @GetHashBlackSharkDouble;
     tkInteger: Result := @GetHashBlackSharkInt32;
     tkInt64: Result := @GetHashBlackSharkInt64;
@@ -1047,19 +1055,6 @@ begin
   FData[index] := AValue;
 end;
 
-{
-procedure TListVec.Insert(Item: T; Index: int32);
-begin
-  SetCapacity(FCount+1);
-  if Index < FCount - 1 then
-    begin
-    move(FData[Index], FData[Index+1], (FCount - Index - 1)*SizeOf(T));
-    end;
-  FData[FCount] := Item;
-  inc(FCount);
-end;
-}
-
 constructor TListVec<T>.Create;
 begin
   Create(nil);
@@ -1069,8 +1064,6 @@ constructor TListVec<T>.Create(AComparator: TListComparatorItems);
 begin
   FComparator := AComparator;
   FPtrOfData := @FData;
-  //if Assigned(FComparator) then
-  //  FSort := true;
 end;
 
 destructor TListVec<T>.Destroy;
@@ -1501,7 +1494,7 @@ begin
   if FCapacity = Value then
     exit;
   if (Value > 0) and (Value < 3) then
-    raise Exception.Create('A value the capacity cannot be smaler 3!');
+    raise Exception.Create('A value the capacity cannot be smaller 3!');
   if Value > FCapacity then
   begin
     if FCapacity = 0 then
@@ -1878,7 +1871,7 @@ begin
     SetLength(sig, l);
     Stream.Read(sig[1], l);
     if sig <> FSignature then
-      raise Exception.Create('Uncknown file type!');
+      raise Exception.Create('Unknown file type!');
   end;
   { read Version }
   Stream.Read(FVersion, SizeOf(FVersion));
@@ -2453,16 +2446,16 @@ begin
   parent := FRootVertex;
   for i := 0 to LenBuffer - 1 do
   begin
-    { bellow are two main parts:
-      1 - vertex found on a current level, try move deepper if the vertex
-        contains subtree, otherwise find next level in suffexes simultaneously
-        sending containded user data;
-      2 - vertex did not find - move by suffexes, along the way check
+    { below are two main parts:
+      1 - vertex found on a current level, try move deeper if the vertex
+        contains subtree, otherwise find next level in suffixes simultaneously
+        sending contained user data;
+      2 - vertex did not find - move by suffixes, along the way check
         if exist the subtree for move forward it and user data for sending
 
-      Despite many incapsulated cycles, algorithm work enough quickly, because
+      Despite many encapsulated cycles, algorithm works fast enough, because
       every cycle contains one-two iterations, besides, every time compares only
-      one byte, in contrast TBinTreeTemplate where compares whoule keys
+      one byte, in contrast TBinTreeTemplate where compares whole keys
     }
     res := FindVert(Buffer[i], vrt);
     { found in subtree vrt? }
@@ -2525,7 +2518,7 @@ begin
               res := vrt;
               vrt := nil;
 
-              { ok, found new subtree in one of suffexes for current Buffer[i], now
+              { ok, found new subtree in one of suffixes for current Buffer[i], now
                 send a user data from all upper suffixes }
 
               repeat
@@ -2646,7 +2639,7 @@ end;
 function TAhoCorasickFSA<T>.InsertKey(Key: byte; var Vert: PVertex; var Added, H: boolean): PVertex;
 begin
   if not Assigned(Vert) then
-  begin        // the vertex do not contained in tree, insert it
+  begin        // the vertex is not contained in the tree, insert it
    	Vert := CreateNode(Key);
    	Added := true;
     H := true;
@@ -3049,6 +3042,20 @@ begin
   Result := false;
 end;
 
+function THashTable<K, V>.GetKeys: TArray<K>;
+var
+  i: int32;
+  bucket: TBucket;
+begin
+  SetLength(Result{%H-}, Count);
+  i := 0;
+  if GetFirst(bucket) then
+  repeat
+    Result[i] := bucket.Key;
+    inc(i);
+  until not GetNext(bucket);
+end;
+
 function THashTable<K, V>.GetNext(out Bucket: TBucket): boolean;
 begin
   inc(IteratedBucket);
@@ -3068,6 +3075,20 @@ function THashTable<K, V>.GetValue(const Key: K): V;
 begin
   if not Find(Key, Result) then
     raise Exception.Create('The Key doesn''t exist!');
+end;
+
+function THashTable<K, V>.GetValues: TArray<V>;
+var
+  i: int32;
+  bucket: TBucket;
+begin
+  SetLength(Result{%H-}, Count);
+  i := 0;
+  if GetFirst(bucket) then
+  repeat
+    Result[i] := bucket.Value;
+    inc(i);
+  until not GetNext(bucket);
 end;
 
 procedure THashTable<K, V>.Grow(var AItems: TBuckets; ANewCapacity: int32);
@@ -3436,11 +3457,16 @@ var
   node: PAvlTreeNode;
 begin
   if not Assigned(FRoot) then
+  begin
+    Value := FDefaultValue;
     exit(false);
+  end;
   node := DoFind(Key);
   Result := Assigned(node);
   if Result then
-    Value := FetchValue(node);
+    Value := FetchValue(node)
+  else
+    Value := FDefaultValue;
 end;
 
 function TAvlTree<K, V, S>.GetKeys: TArray<K>;
@@ -3448,7 +3474,7 @@ var
   node: PAvlTreeNode;
   index: int32;
 begin
-  SetLength(Result, FCount);
+  SetLength(Result{%H-}, FCount);
   if not Assigned(FRoot) then
     exit;
   if not Assigned(FIterator) then
@@ -3467,7 +3493,7 @@ var
   node: PAvlTreeNode;
   index: int32;
 begin
-  SetLength(Result, FCount);
+  SetLength(Result{%H-}, FCount);
   if not Assigned(FRoot) then
     exit;
   if not Assigned(FIterator) then
@@ -3510,7 +3536,7 @@ var
   node: PAvlTreeNode;
   index: int32;
 begin
-  SetLength(Result, FCount);
+  SetLength(Result{%H-}, FCount);
   if not Assigned(FRoot) then
     exit;
   if not Assigned(FIterator) then
@@ -3531,7 +3557,7 @@ var
   cmpResult: int8;
 begin
   if not Assigned(Node) then
-  begin // the value does not contained in the tree, insert it
+  begin // the value is not contained in the tree, insert it
    	Node := CreateNode(Key);
     NotBalanced := true;
     NewNode := true;
@@ -3992,11 +4018,16 @@ var
   node: PAvlTreeNode;
 begin
   if not Assigned(FRoot) then
+  begin
+    Value := nil;
     exit(false);
+  end;
   node := DoFind(Key);
   Result := Assigned(node);
   if Result then
-    Value := node.Value;
+    Value := node.Value
+  else
+    Value := nil;
 end;
 
 procedure TAvlMultiTree<K, V>.FetchValue(Node: TAvlTree<K, V, TArray<V>>.PAvlTreeNode; const Consumer: TValueAndKeyConsumer<K, V>);

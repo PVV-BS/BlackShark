@@ -45,7 +45,7 @@ type
 
   { TStyleItem
 
-    It is a keeper a value of a some property
+    It is a keeper of a property value
 
   }
 

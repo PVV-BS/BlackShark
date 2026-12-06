@@ -24,7 +24,7 @@ type
   TBSTestInstancing = class(TBSTest)
   private
     Proto: TColoredVertexes;
-    Instansing: TBlackSharkInstancing;
+    Instansing: TBlackSharkInstancing3d;
     //Animation: TAnimation;
     //AniLaw: TAniValueLawsFloat;
     //procedure OnUpdateValue(Data: PEventBaseRec);
@@ -39,8 +39,8 @@ type
   TBSTestInstancing2d = class(TBSTest)
   private
     const
-      COUNT_INSTANCES = 10;
-      COUNT_MOVED = 2;
+      COUNT_INSTANCES = 30;
+      COUNT_MOVED = 10;
     type
       TInstanceAttr = record
         Instance: TCPUInstanceAttributes2d;
@@ -128,7 +128,8 @@ begin
   Proto.DragResolve := true;
   TBlackSharkFactoryShapesP.GenerateCylinder(Proto.Mesh, 0.04, 20, 0.08);
   Proto.ChangedMesh;
-  Instansing := TBlackSharkInstancing.Create(ARenderer, Proto);
+  Instansing := TBlackSharkInstancing3d.Create(ARenderer, Proto);
+  Instansing.DefaultVisibility := true;
 end;
 
 destructor TBSTestInstancing.Destroy;
@@ -145,13 +146,14 @@ begin
   Allow3dManipulationByMouse := true;
   AllowMoveCameraByKeyboard := true;
   //Proto.Position := vec3(0.0, 0.0, -3.0);
-  Instansing.CountInstance := 5000;
+  Instansing.CountInstance := 500;
   Instansing.BeginUpdate;
   Instansing.Position[0] := vec3(0.0, 0.0, -3.0);
   for i := 1 to Instansing.CountInstance - 1 do
   begin
     Instansing.Position[i] := vec3(Random(2000)/1000-1.0, Random(2000)/1000-1.0, -Random(round(Renderer.Frustum.DistanceFarPlane)-1)); //
     Instansing.Angle[i] := vec3(Random(360)/1.0, Random(360)/1.0, Random(360)/1.0);
+    Instansing.Color[i] := vec4(Random(1000)/1000, Random(1000)/1000, Random(1000)/1000, 1);
     Instansing.Opacity[i] := Random(1000)/1000;
   end;
   Instansing.EndUpdate;

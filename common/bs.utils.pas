@@ -61,6 +61,9 @@ function GetFullFromRelativePath(RootPath, RelatePath: string): string;
 function GetApplicationPath: string;
 procedure SetApplicationPath(const APath: string);
 
+procedure CreateVBO(var VBO: GlUInt; Taget { GL_ARRAY_BUFFER ...}: GLInt; Data: Pointer; SizeData: int32; ModeDraw: GLEnum = GL_STATIC_DRAW); inline;
+
+
 var
   AppPath: string;
   AppName: string = 'BlackShark';
@@ -72,6 +75,22 @@ uses
     bs.log
   , bs.strings
   ;
+
+procedure CreateVBO(var VBO: GlUInt; Taget: GLInt; Data: Pointer; SizeData: int32; ModeDraw: GLEnum = GL_STATIC_DRAW);
+begin
+  if VBO = 0 then
+    glGenBuffers(1, @VBO);
+  if (VBO = 0) then
+  begin
+    BSWriteMsg('BlackSharkSubGraphicItem.CreateVBO', 'Cannot create VBO!');
+    exit;
+  end;
+  if (SizeData > 0) then
+  begin
+    glBindBuffer(Taget, VBO);
+    glBufferData(Taget, SizeData, Data, ModeDraw);
+  end;
+end;
 
 function GetRelativeFromFullPath(RootPath, FullPath: string): string;
 var
@@ -170,7 +189,7 @@ begin
         GL_INVALID_FRAMEBUFFER_OPERATION: BSWriteMsg(Caption, 'Invalid Framebuffer Operation');
         GL_FRAMEBUFFER_COMPLETE: ;
         else
-          BSWriteMsg('Uncknown error with code: ', IntToHex(err, 8));
+          BSWriteMsg('Unknown error with code: ', IntToHex(err, 8));
       end;
     end else
       BSWriteMsg(Caption, msE);

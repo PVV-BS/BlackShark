@@ -231,7 +231,7 @@ begin
   FDragPoint.Layer2d := 4;
   FDragPoint.Data.Interactive := false;
   Arc := TArc.Create(FCanvas, DragBody);
-  { every time when a user rotate, changes a mesh this object, therefor a property
+  { every time when a user rotates, changes a mesh this object, therefore a property
     below set to off }
   Arc.Data.StaticObject := false;
   Arc.Color := BS_CL_GREEN;

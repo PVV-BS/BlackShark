@@ -120,7 +120,7 @@ type
     procedure SetDefaultSizeLeftTopAnchors; inline;
     function GetParent: TCanvasObject; inline;
 
-    { setter PGraphicInstance a position to 2d dimention; !!! CanvasObjectInstance
+    { setter PGraphicInstance a position to 2D dimension; !!! CanvasObjectInstance
       MUST belong to self (TCanvasObject) !!! }
     procedure SetCanvasObjectPosition(X, Y: BSFloat; CanvasObjectInstance: PGraphicInstance); overload;
     procedure CalcModelBB;
@@ -203,7 +203,7 @@ type
     procedure Show;
     function Intersects(CanvasObject: TCanvasObject): boolean;
 
-    { a some object of Scene }
+    { an object of Scene }
     property Data: TGraphicObject read FData;
     property Canvas: TBCanvas read FCanvas;
     property IsBuilding: boolean read FIsBuilding;
@@ -230,7 +230,7 @@ type
     property Parent: TCanvasObject read GetParent write SetParent;
     { wraper above TCanvasObject.Data.Angle }
     property Angle: TVec3f read GetAngle write SetAngle;
-    { if Independent2dSizeFromMVP equal true then sizes takes
+    { if Independent2dSizeFromMVP is true then sizes takes
       directly from TCanvasObject.Data.Mesh.FBoundingBox }
     property Independent2dSizeFromMVP: boolean read FIndependent2dSizeFromMVP write SetIndependent2dSizeFromMVP;
     { Anchors allow align the object relative parent layout; if parent absent,
@@ -1084,7 +1084,7 @@ type
 
   { TBCanvas }
 
-  { The class is a simple group 2d objects. An every contained 2d object is
+  { The class is a simple group of 2D objects. Each contained 2d object is
     TCanvasObject, but, it can contain any other child objects, including 3d }
 
   TBCanvas = class
@@ -1175,7 +1175,7 @@ type
     property OnBeforeCanvasClear: TCanvasEvent read GetOnBeforeCanvasClear;
   end;
 
-function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericRecieveProc<BEmpty>): TCanvasEventObserver;
+function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericReceiveProc<BEmpty>): TCanvasEventObserver;
 
 implementation
 
@@ -1194,7 +1194,7 @@ uses
   , bs.geometry
   ;
 
-function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericRecieveProc<BEmpty>): TCanvasEventObserver;
+function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericReceiveProc<BEmpty>): TCanvasEventObserver;
 begin
   Result := CreateEmptyObserver(ACanvasEvent, ObserverProc);
 end;
@@ -3751,7 +3751,7 @@ begin
   inherited;
   if FFill then
   begin
-    { for correct ray test BB MUST aligned to center Scene, therefor subtract middle current shape }
+    { for correct ray test BB MUST be aligned to center Scene, therefore subtract middle of current shape }
     Data.Mesh.AddVertex(vec3(round(FA.x), round(FCanvas.Renderer.WindowHeight-FA.y), 0.0));
     Data.Mesh.AddVertex(vec3(round(FB.x), round(FCanvas.Renderer.WindowHeight-FB.y), 0.0));
     Data.Mesh.AddVertex(vec3(round(FC.x), round(FCanvas.Renderer.WindowHeight-FC.y), 0.0));

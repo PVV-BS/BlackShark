@@ -41,7 +41,7 @@ uses
   {$else}
   , bs.gl.es
   {$endif}
-  , bs.shader
+  , bs.shader.intf
   , bs.texture
   , bs.font
   , bs.textprocessor
@@ -73,7 +73,7 @@ type
     MVPUniform: PShaderParametr;
 
   protected
-    procedure SetShader(const AShader: TBlackSharkShader); override;
+    procedure SetShader(const AShader: IBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     procedure ChangedMesh; override;
@@ -112,7 +112,7 @@ type
     procedure SetTexture(const Value: PTextureArea); virtual;
     procedure SetColor(const Value: TColor4f); override;
     function GetColor: TColor4f; override;
-    procedure SetShader(const AShader: TBlackSharkShader); override;
+    procedure SetShader(const AShader: IBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     destructor Destroy; override;
@@ -138,7 +138,7 @@ type
   protected
     procedure SetColor(const Value: TColor4f); override;
     function GetColor: TColor4f; override;
-    procedure SetShader(const AShader: TBlackSharkShader); override;
+    procedure SetShader(const AShader: IBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     procedure BeforeDraw({%H-}Item: TGraphicObject); override;
@@ -182,7 +182,7 @@ type
   protected
     procedure SetColor(const Value: TColor4f); override;
     function GetColor: TColor4f; override;
-    procedure SetShader(const AShader: TBlackSharkShader); override;
+    procedure SetShader(const AShader: IBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     class function CreateMesh: TMesh; override;
@@ -285,6 +285,7 @@ type
     FLineWidthHalf: BSFloat;
     FCountLines: int32;
     FLineColor2: TColor4f;
+    FColor2Attr: PShaderParametr;
     procedure SetLineWidth(AValue: BSFloat);
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
@@ -319,7 +320,6 @@ type
     FOffsetY: BSFloat;
     CounterChange: int32;
     FFont: IBlackSharkFont;
-    FontText: TBlackSharkTexture;
     FontTextI: IBlackSharkTexture;
     FDefaultGlyph: string;
     FLineThickness: int32;
@@ -364,7 +364,7 @@ type
     FColor: TColor4f;
     procedure SetColor(const Value: TColor4f); override;
     function GetColor: TColor4f; override;
-    procedure SetShader(const AShader: TBlackSharkShader); override;
+    procedure SetShader(const AShader: IBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     destructor Destroy; override;
@@ -409,6 +409,8 @@ type
   private
     FColor: TColor4f;
     FTexture: PTextureArea;
+    FAreaUVAttr: PShaderParametr;
+    FColorAttr: PShaderParametr;
     FShaderNameSingleColor: string;
     FShaderNameTextured: string;
     procedure SetTexture(const Value: PTextureArea);
@@ -461,6 +463,8 @@ type
   private
     FStartTime: uint32;
     FSize: TVec2f;
+    FTimeAttr: PShaderParametr;
+    FResolutionAttr: PShaderParametr;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     procedure BeforeDraw({%H-}Item: TGraphicObject); override;
@@ -493,6 +497,7 @@ uses
   , bs.thread
   , bs.obj
   , bs.graphics
+  , bs.shader.manager
   ;
 
 function AddKeyToShape(AKey: PKeyInfo; AMesh: TMesh; const APosition: TVec2f; AVectorText: boolean): TVec2f;
@@ -565,6 +570,7 @@ begin
   begin
     if Assigned(FMesh) and (FMesh.CountVertex > 0) then
     begin
+      {$ifndef ultibo}
       if SupportsVAO then
       begin
         if FVAO = 0 then
@@ -579,6 +585,7 @@ begin
           Shader.UseProgram(true);
         end;
       end;
+      {$endif}
 
       // create VBO for all vertex components
       CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FMesh.VertexesData, FMesh.CountVertex * FMesh.SizeOfVertex);
@@ -587,11 +594,13 @@ begin
       if (FMesh.Indexes.Count > 0) then
         CreateVBO(FVBO_Indexes, GL_ELEMENT_ARRAY_BUFFER, FMesh.Indexes.ShiftData[0], FMesh.Indexes.Count * FMesh.Indexes.IndexSizeOf);
 
+      {$ifndef ultibo}
       if SupportsVAO and (FVAO > 0) then
       begin
         BindVBO;
         glBindVertexArray(0);
       end;
+      {$endif}
 
       // Automticaly set visibility by depend on position of Frustum
       if UpdateCount <= 0 then
@@ -612,11 +621,13 @@ begin
       FVBO_Indexes := 0;
     end;
 
+    {$ifndef ultibo}
     if FVAO > 0 then
     begin
       glDeleteVertexArrays(1, @FVAO);
       FVAO := 0;
     end;
+    {$endif}
  end;
 end;
 
@@ -679,13 +690,14 @@ begin
   end;
 end;
 
-procedure TObjectVertexes.SetShader(const AShader: TBlackSharkShader);
+procedure TObjectVertexes.SetShader(const AShader: IBlackSharkShader);
 begin
   inherited;
   if Assigned(Shader) then
   begin
     OpacityUniform := Shader.Uniform['Opacity'];
     MVPUniform := Shader.Uniform['MVP'];
+    {$ifndef ultibo}
     if FVAO > 0 then
     begin
       glBindVertexArray(FVAO);
@@ -693,6 +705,7 @@ begin
       BindVBO;
       glBindVertexArray(0);
     end;
+    {$endif}
   end else
   begin
     OpacityUniform := nil;
@@ -743,16 +756,20 @@ end;
 procedure TObjectVertexes.AfterDraw(Item: TGraphicObject);
 begin
   inherited;
+  {$ifndef ultibo}
   if FVAO > 0 then
     glBindVertexArray(0);
+  {$endif}
 end;
 
 procedure TObjectVertexes.BeforeDraw(Item: TGraphicObject);
 begin
+  {$ifndef ultibo}
   if FVAO > 0 then
   begin
     glBindVertexArray(FVAO);
   end else
+  {$endif}
   begin
     if VBO_Indexes > 0 then
       glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, VBO_Indexes);
@@ -785,7 +802,7 @@ end;
 constructor TTexturedVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  Shader := BSShaderManager.Load(TBlackSharkTextureOutShader);
+  Shader := BSShaderManager.Load(SHADER_SimpleTexture);
 end;
 
 class function TTexturedVertexes.CreateMesh: TMesh;
@@ -812,12 +829,12 @@ begin
     exit;
   FReplaceColor := Value;
   if FReplaceColor then
-    Shader := BSShaderManager.Load('TextureReplaceColor', TBlackSharkTexToColorHLSShader)
+    Shader := BSShaderManager.Load(SHADER_TextureReplaceColor)
   else
-    Shader := BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader);
+    Shader := BSShaderManager.Load(SHADER_SimpleTexture);
 end;
 
-procedure TTexturedVertexes.SetShader(const AShader: TBlackSharkShader);
+procedure TTexturedVertexes.SetShader(const AShader: IBlackSharkShader);
 begin
   inherited;
   if Assigned(Shader) then
@@ -871,7 +888,7 @@ begin
     glUniform4fv(ColorUniform^.Location, 1, @FColor);
 end;
 
-procedure TColoredVertexes.SetShader(const AShader: TBlackSharkShader);
+procedure TColoredVertexes.SetShader(const AShader: IBlackSharkShader);
 begin
   inherited SetShader(AShader);
   if Assigned(Shader) then
@@ -886,7 +903,7 @@ end;
 constructor TColoredVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  Shader := BSShaderManager.Load(TBlackSharkVectorToSingleColorShader);
+  Shader := BSShaderManager.Load(SHADER_SingleColor);
   FColor := BS_CL_RED;
 end;
 
@@ -908,16 +925,16 @@ begin
   if FTexture <> nil then
   begin
     BSTextureManager.UseTexture(FTexture.Texture);
-    glUniform4fv( TBlackSharkTextureOutShader(Shader).AreaUV^.Location, 1, @FTexture^.UV );
+    glUniform4fv(FAreaUVAttr.Location, 1, @FTexture^.UV);
   end else
-    glUniform4fv( TBlackSharkTexToColorShader(Shader).Color^.Location, 1, @FColor );
+    glUniform4fv(FColorAttr.Location, 1, @FColor);
 end;
 
 constructor TColoredVertexesOrTextured.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  FShaderNameSingleColor := 'SingleColor';
-  FShaderNameTextured := 'SimpleTexture';
+  FShaderNameTextured := SHADER_SimpleTexture;
+  FShaderNameSingleColor := SHADER_SingleColor;
   FColor := BS_CL_RED;
 end;
 
@@ -927,9 +944,16 @@ begin
     exit;
   FTexture := Value;
   if Assigned(FTexture) then
-    Shader := BSShaderManager.Load(FShaderNameTextured, TBlackSharkVectorToSingleColorShader)
-  else
-    Shader := BSShaderManager.Load(FShaderNameSingleColor, TBlackSharkVectorToSingleColorShader);
+  begin
+    Shader := BSShaderManager.Load(FShaderNameTextured);
+    FAreaUVAttr := Shader.Uniform['AreaUV'];
+    FColorAttr := nil;
+  end else
+  begin
+    Shader := BSShaderManager.Load(FShaderNameSingleColor);
+    FAreaUVAttr := nil;
+    FColorAttr := Shader.Uniform['Color'];
+  end;
 end;
 
 { TGraphicObjectLines }
@@ -1033,9 +1057,9 @@ procedure TGraphicObjectText.BeforeDraw(Item: TGraphicObject);
 begin
   inherited;
   if not FFont.IsVectoral then
-    BSTextureManager.UseTexture(FontText);
+    BSTextureManager.UseTexture(FontTextI);
   if Assigned(ColorUniform) then
-    glUniform4fv( ColorUniform^.Location, 1, @FColor );
+    glUniform4fv(ColorUniform^.Location, 1, @FColor);
 end;
 
 constructor TGraphicObjectText.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
@@ -1046,7 +1070,7 @@ begin
   SettedSize := false;
   FDiscardBlanks := true;
   { default shader }
-  Shader := BSShaderManager.Load(TTextFromTextureShader);
+  Shader := BSShaderManager.Load(SHADER_TextFromTexture);
 end;
 
 procedure TGraphicObjectText.CreateLines;
@@ -1065,7 +1089,6 @@ end;
 
 destructor TGraphicObjectText.Destroy;
 begin
-  FontText := nil;
   FFont := nil;
   OnChangeFontSbscr := nil;
   FLines.Free;
@@ -1190,7 +1213,6 @@ end;
 
 procedure TGraphicObjectText.SelectFontData;
 begin
-  FontText := nil;
 
   if FFont = nil then
     exit;
@@ -1206,7 +1228,6 @@ begin
   end else
   begin
     FontTextI := FFont.Texture.Texture;
-    FontText := FFont.Texture.Texture as TBlackSharkTexture;
   end;
 end;
 
@@ -1277,22 +1298,22 @@ procedure TGraphicObjectText.CheckShaders;
 begin
   if FFont.IsVectoral then
   begin
-    if Shader.Name <> TBlackSharkVectorToSingleColorShader.DefaultName then
+    if Shader.Name <> SHADER_SingleColor then
     begin
       if Assigned(Mesh) then
         Mesh.Free;
       Mesh := TMeshP.Create;
       Mesh.TypePrimitive := tpTriangles;
-      Shader := BSShaderManager.Load(TBlackSharkVectorToSingleColorShader);
+      Shader := BSShaderManager.Load(SHADER_SingleColor);
     end;
   end else
-  if Shader.Name <> TTextFromTextureShader.DefaultName then
+  if Shader.Name <> SHADER_TextFromTexture then
   begin
     if Assigned(Mesh) then
       Mesh.Free;
     Mesh := TMeshPT.Create;
     Mesh.TypePrimitive := tpTriangles;
-    Shader := BSShaderManager.Load(TTextFromTextureShader);
+    Shader := BSShaderManager.Load(SHADER_TextFromTexture);
   end;
 end;
 
@@ -1317,7 +1338,6 @@ procedure TGraphicObjectText.SetFont(const Value: IBlackSharkFont);
 begin
   OnChangeFontSbscr := nil;
   FFont := Value;
-  FontText := nil;
   if Assigned(FFont) then
     OnChangeFontSbscr := CreateEmptyObserver(FFont.OnChangeEvent, OnChangeFontEvent);
   SelectFontData;
@@ -1352,7 +1372,7 @@ begin
   Build;
 end;
 
-procedure TGraphicObjectText.SetShader(const AShader: TBlackSharkShader);
+procedure TGraphicObjectText.SetShader(const AShader: IBlackSharkShader);
 begin
   inherited;
   if Assigned(Shader) then
@@ -1740,7 +1760,7 @@ end;
 
 destructor TGraphicObjectAxises.Destroy;
 begin
-  { so as it does in a parental destructor, therefor skip release the axises }
+  { so as in a parental destructor, therefore skip releasing the axises }
   // FAxelX.Free;
   // FAxelY.Free;
   // FAxelZ.Free;
@@ -1918,8 +1938,8 @@ end;
 procedure TGraphicObjectFog.BeforeDraw(Item: TGraphicObject);
 begin
   inherited;
-  glUniform1f( TBlackSharkFogOutShader(Shader).Time^.Location, (TBTimer.CurrentTime.Low - FStartTime)/1000 );
-  glUniform2f ( TBlackSharkFogOutShader(FShader).Resolution^.Location, FSize.x, FSize.y);
+  glUniform1f(FTimeAttr.Location, (TBTimer.CurrentTime.Low - FStartTime)/1000);
+  glUniform2f (FResolutionAttr.Location, FSize.x, FSize.y);
 
   { enforce to update the timer in order to off idle of an application }
   TBTimer.UpdateTimer(TTimeProcessEvent.TimeProcessEvent);
@@ -1930,7 +1950,9 @@ constructor TGraphicObjectFog.Create(AOwner: TObject; AParent: TGraphicObject;
 begin
   inherited;
   FStartTime := TBTimer.CurrentTime.Low;
-  Shader := BSShaderManager.Load(TBlackSharkFogOutShader);
+  Shader := BSShaderManager.Load(SHADER_Fog);
+  FTimeAttr := Shader.Uniform['Time'];
+  FResolutionAttr := Shader.Uniform['Resolution'];
 end;
 
 { TColorPatettePlane }
@@ -2036,7 +2058,7 @@ end;
 procedure TGraphicObjectBiColoredSolidLines.BeforeDraw(Item: TGraphicObject);
 begin
   inherited;
-  glUniform4fv( TBlackSharkVectorToDoubleColorShader(Shader).Color2^.Location, 1, @FLineColor2 );
+  glUniform4fv(FColor2Attr.Location, 1, @FLineColor2);
 end;
 
 procedure TGraphicObjectBiColoredSolidLines.Clear;
@@ -2052,7 +2074,8 @@ begin
   FLineWidthHalf := FLineWidth * 0.5;
   FLineColor2 := BS_CL_BLUE;
   FMesh.TypePrimitive := tpLines;
-  Shader := BSShaderManager.Load(TBlackSharkVectorToDoubleColorShader);
+  Shader := BSShaderManager.Load(SHADER_DoubleColor);
+  FColor2Attr := Shader.Uniform['Color2'];
 end;
 
 class function TGraphicObjectBiColoredSolidLines.CreateMesh: TMesh;
@@ -2159,7 +2182,7 @@ end;
 constructor TMultiColorVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  Shader := BSShaderManager.Load(TBlackSharkColorSelectorShader);
+  Shader := BSShaderManager.Load(SHADER_ColoredVertexes);
 end;
 
 class function TMultiColorVertexes.CreateMesh: TMesh;
@@ -2291,7 +2314,7 @@ begin
   FDrawOn := true;
   Color := BS_CL_GRAY;
   //DrawInstance := DrawLayout;
-  Shader := BSShaderManager.Load(TBlackSharkLayoutShader);
+  Shader := BSShaderManager.Load(SHADER_Layout);
   //FDrawedData.TypePrimitive := tpLines;
 end;
 
@@ -2390,7 +2413,7 @@ end;
 constructor TComplexCurveObject.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  Shader := BSShaderManager.Load(TBlackSharkVectorToSingleColorShader);
+  Shader := BSShaderManager.Load(SHADER_SingleColor);
   FColor := BS_CL_RED;
 end;
 
@@ -2424,11 +2447,11 @@ begin
   if FMultiColor then
   begin
     m := TMeshLineMultiColored.Create;
-    Shader := BSShaderManager.Load(TBlackSharkStrokeCurveMulticoloredShader);
+    Shader := BSShaderManager.Load(SHADER_StrokeCurveMulticolored);
   end else
   begin
     m := TMeshLine.Create;
-    Shader := BSShaderManager.Load(TBlackSharkStrokeCurveSingleColorShader);
+    Shader := BSShaderManager.Load(SHADER_StrokeCurve);
   end;
 
   m.CopyMesh(Mesh);
@@ -2438,7 +2461,7 @@ begin
   old.Free;
 end;
 
-procedure TComplexCurveObject.SetShader(const AShader: TBlackSharkShader);
+procedure TComplexCurveObject.SetShader(const AShader: IBlackSharkShader);
 begin
   inherited;
   if Assigned(Shader) then

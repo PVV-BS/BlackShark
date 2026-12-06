@@ -527,7 +527,8 @@ implementation
 uses
     bs.config
   , bs.align
-  , bs.shader
+  , bs.shader.intf
+  , bs.shader.manager
   , bs.math
   , bs.utils
   , bs.strings
@@ -691,7 +692,7 @@ constructor TBSTestGrid.Create(ARenderer: TBlackSharkRenderer);
 const
   SHOWED_DATA: AnsiString = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   SHOWED_DATA2: AnsiString = '0102030405060708090A0B0C0D0F';
-  SHOWED_DATA3: AnsiString = 'Ansi Text: an every letter in a separate cell';
+  SHOWED_DATA3: AnsiString = 'Ansi Text: every letter in a separate cell';
 var
   i: int32;
 begin
@@ -721,7 +722,7 @@ end;
 
 destructor TBSTestGrid.Destroy;
 begin
-  { in process testing the some of grids can not create, therefor check  }
+  { in process testing some of grids cannot be created, therefore check  }
   if Grid <> nil then
     Grid.CurrentPresent.Free;
   if Grid2 <> nil then
@@ -1231,7 +1232,7 @@ begin
   MeshLoadObj('Models/Obj/aquafish01.obj', Obj3d.Mesh, 0.004);
   Obj3d.Mesh.TypePrimitive := tpTriangles;
   Obj3d.Texture := BSTextureManager.LoadTexture('Models/Obj/aquafish01.png');
-  Obj3d.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  Obj3d.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   Obj3d.Position := vec3(0.0, 0.0, -1.0);
   Obj3d.Angle := vec3(0.0, 10.0, 270.0);
   Obj3d.DragResolve := true;
@@ -1530,7 +1531,7 @@ begin
   Hint := TBlackSharkHint.Create(ARenderer);
   Hint.AlignHintText := taCenter;
   Hint.AllowBreakWords := false;
-  Hint.Text := 'A some clue!';
+  Hint.Text := 'A clue!';
 end;
 
 destructor TBSTestHint.Destroy;

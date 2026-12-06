@@ -216,12 +216,12 @@ begin
   end;
   err := glCheckFramebufferStatus(GL_FRAMEBUFFER);
   case err of
-    GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT');
-    GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS');
-    GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT');
-    GL_FRAMEBUFFER_UNSUPPORTED: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_UNSUPPORTED');
+    GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT');
+    GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS');
+    GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT');
+    GL_FRAMEBUFFER_UNSUPPORTED: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_UNSUPPORTED');
     GL_FRAMEBUFFER_COMPLETE:  else
-      raise Exception.Create('Can not create FBO, an unknown error occurred: $' + IntToHex(err, 4));
+      raise Exception.Create('Cannot create FBO, an unknown error occurred: $' + IntToHex(err, 4));
   end;
   {$ifdef DEBUG_BS}
   CheckErrorGL('TBlackSharkFBO.ReCreate', TTypeCheckError.tcFrameBuffer,  ID);

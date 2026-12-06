@@ -126,7 +126,7 @@ var
   i: int32;
   { chars in current a word }
   chars: int32;
-  { blanks befor current the word }
+  { blanks before the current word }
   blanks_befor_word: int32;
   prop: TLineProp;
   word_width: BSFloat;

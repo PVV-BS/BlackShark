@@ -371,7 +371,7 @@ end;
 procedure TCollectionsTest.Test3;
 begin
   //exit;
-  { A dictionary is another but test's algorithm the same, therefor invoke Test2 }
+  { A dictionary is another but the test's algorithm is the same, therefore invoke Test2 }
   Test2;
 end;
 

@@ -467,7 +467,7 @@ type
   function GetColorMap(AIndex: int32): TColorMapRec;
 
 var
-  { This variables is setted from platform-dependency units }
+  { These variables are set by platform-dependency units }
   PixelsPerInch: single = 96;
   ToHiDpiScale: single = 1.0;
 
@@ -1364,8 +1364,7 @@ begin
     Stream.Read({%H-}buf[0], SizeOf(buf));
     for j := 0 to SizeOf(buf) - 1 do
     begin
-      Signatures.Find(@buf[j], SizeOf(buf) - j, decoder);
-      if Assigned(decoder) and (decoder^.SignatureBoundaryBegin >= j) and
+      if Signatures.Find(@buf[j], SizeOf(buf) - j, decoder) and Assigned(decoder) and (decoder^.SignatureBoundaryBegin >= j) and
         (decoder^.SignatureBoundaryEnd <= j) then
       begin
         Result := decoder^.Codec.Create;
@@ -1451,7 +1450,7 @@ begin
     pf32bit: FCanvas := TBlackSharkRasterizatorRGBA.Create(Width, Height);
   end;
   if FCanvas = nil then
-    raise Exception.Create('Do not create raster canvas - uncknown pixel format');
+    raise Exception.Create('Do not create raster canvas - unknown pixel format');
 end;
 
 destructor TBlackSharkPicture.Destroy;
@@ -1655,7 +1654,7 @@ begin
       end;
     end else
     begin
-      raise Exception.Create('For current pixel format the method (TBlackSharkBitMap.Save) don''t implemented!');
+      raise Exception.Create('For current pixel format the method (TBlackSharkBitMap.Save) is not implemented!');
     end;
   end;
   Result := true;
@@ -1994,7 +1993,7 @@ begin
   FOURCC_DXT5:
 		format := GL_COMPRESSED_RGBA_S3TC_DXT5_EXT else
     begin
-    BSWriteMsg('TBlackSharkTextureDDS.LoadToGPU', 'Fail to load DDS file (uncknown type or error format): ' + string(FName));
+    BSWriteMsg('TBlackSharkTextureDDS.LoadToGPU', 'Fail to load DDS file (unknown type or error format): ' + string(FName));
     exit;
     end;
 
@@ -2039,7 +2038,7 @@ end;
 
 function TBlackSharkTextureTGA.LoadToRAM(SourceFileName: string): boolean;
 type
-  // формат заголовка TGA-файла
+  // TGA file header format
   PTGAHeader = ^TTGAHeader;
   TTGAHeader = packed record
 	  idlength: uint8;
@@ -2213,14 +2212,14 @@ begin
   {$ifdef FPC}
   Result := false;
   {$endif}
-  raise Exception.Create('TBlackSharkDDS.Save is not implemeted!');
+  raise Exception.Create('TBlackSharkDDS.Save is not implemented!');
 end;
 
 { TBlackSharkTGA }
 
 function TBlackSharkTGA.Open(Stream: TStream): boolean;
 type
-  // формат заголовка TGA-файла
+  // TGA file header format
   TTGAHeader = packed record
 	  idlength: uint8;
 	  colormap: uint8;
@@ -2270,7 +2269,7 @@ begin
   {$ifdef FPC}
   Result := false;
   {$endif}
-  raise Exception.Create('TBlackSharkTGA.Save is not implemeted!');
+  raise Exception.Create('TBlackSharkTGA.Save is not implemented!');
 end;
 
 { TBlackSharkRasterizatorAlpha }

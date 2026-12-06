@@ -203,7 +203,7 @@ begin
 
   SelectedColorRect.Position2d := vec2(BtnAccept.Position2d.x, FEditSaturation.Position2d.y + 4*ToHiDpiScale);
 
-  // parent is ColorRect, that is why left offset is setted to 0
+  // parent is ColorRect, that is why left offset is set to 0
   FTrackBarLightness.Position2d := vec2(0.0, (ColorRect.Height - FTrackBarLightness.Height) * 0.5);
 
 end;

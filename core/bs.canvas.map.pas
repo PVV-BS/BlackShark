@@ -407,8 +407,8 @@ end;
 procedure TCanvasMap.AfterConstruction;
 begin
   inherited;
-  { so, we do not use Data for draw (a method for draw replases on a method for
-    draw the particles), therefor do not use VBO }
+  { so, we do not use Data for draw (a method for draw replaces with a method for
+    drawing the particles), therefore do not use VBO }
   Data.StaticObject := false;
   Size := vec2(Canvas.Renderer.WindowWidth, Canvas.Renderer.WindowHeight);
   Build;
@@ -484,7 +484,7 @@ end;
 function TCanvasMapChars.AddChar(X, Y: BSFloat; Char: WideChar): PKeyInfo;
 begin
   if Canvas.Font.IsVectoral then
-    raise Exception.Create('Can not use a vectoral font!');
+    raise Exception.Create('Cannot use a vector font!');
   Result := Canvas.Font.KeyByWideChar[Char];
   if Result = nil then
     exit;
@@ -504,7 +504,7 @@ begin
   Result.x := 0.0;
   Result.y := 0.0;
   if Canvas.Font.IsVectoral then
-    raise Exception.Create('Can not use a vectoral font!');
+    raise Exception.Create('Cannot use a vector font!');
   for i := 1 to Words.Len do
   begin
     k := Canvas.Font.KeyByWideChar[Words.CharsUnsafeW(i)];
@@ -531,7 +531,7 @@ end;
 procedure TCanvasMapChars.AssignFontTexture;
 begin
   if Canvas.Font.IsVectoral then
-    raise Exception.Create('Can not use a vectoral font!');
+    raise Exception.Create('Cannot use a vector font!');
   // enforce generate texture
   //if FCanvas.Font.Texture = nil then
   //  FCanvas.Font.CreateTexture;

@@ -161,7 +161,7 @@ var
   lastCounter: boolean;
 begin
   dec(Value.Counters^.Dimensions);
-   if Value.Counters^.Dimensions = 0 then
+  if Value.Counters^.Dimensions = 0 then
   begin
     if Assigned(Value.Counters.Opposite) then
     begin
@@ -293,11 +293,11 @@ begin
       end;
     end
     else
-    // check that the opposite side has not reported a hit
-    if Assigned(Value.Counters.Opposite) and (Value.Counters.Opposite.SelectIteration = FSelectIteration) then
-      hit := (Value.Counters.Opposite.DimHits <> SELECTED);
+      // check that the opposite side has not reported a hit
+      if Assigned(Value.Counters.Opposite) and (Value.Counters.Opposite.SelectIteration = FSelectIteration) then
+        hit := (Value.Counters.Opposite.DimHits <> SELECTED);
 
-    if hit then
+      if hit then
       begin
         Value.Counters^.DimHits := SELECTED;
         if Assigned(FCustomValueConsumer) then
@@ -335,7 +335,7 @@ begin
   holderMin.Counters^.SelectIteration := FSelectIteration-1;
   holderMin.Counters.MaskStoredDim := FMaskDimensions;
   holderMax := TValueHolder.ValueHolder(AData, FDimensions);
-  holderMax.Counters^.SelectIteration := FSelectIteration-1;
+  holderMax.Counters^.SelectIteration := holderMin.Counters^.SelectIteration;
 
   holderMin.Counters.Opposite := holderMax.Counters;
   holderMax.Counters.Opposite := holderMin.Counters;

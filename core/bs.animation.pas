@@ -57,8 +57,8 @@ type
     function GetCurrentSender: Pointer;
     procedure SetCurrentSender(Value: Pointer);
     { create a simple observer and connect its to the event }
-    function  CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>; overload;
-    function  CreateObserver(OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>; overload;
+    function  CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>; overload;
+    function  CreateObserver(OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>; overload;
     function GetCurrentNormalizedTime: BSFloat;
 
     property Duration: int32 read GetDuration write SetDuration;
@@ -94,13 +94,13 @@ type
     LastTime: uint64;
     CurrentDeltaTime: int32;
     FCurrentNormalizedTime: BSFloat;
-    { if TAniValueLawBase<T>.Loop even false this method call automaticaly from
+    { if TAniValueLawBase<T>.Loop is even false this method calls automatically from
       thread context TBlackSharkAnimator }
     FDelta: T;
     FStartValue: T;
     FStopValue: T;
     FCurrentValue: T;
-    { Turn back current value from StopValue to StartValue; call automaticaly
+    { Turn back current value from StopValue to StartValue; call automatically
       from thread context TBlackSharkAnimator if TAniValueLawBase<T>.Loop even true }
     procedure Reverse; virtual;
     procedure Reset;
@@ -161,7 +161,7 @@ type
   function CreateAniFloatLinear(ThreadContext: TBThread): IBAnimationLinearFloat; overload;
   function CreateAniFloatLinear: IBAnimationLinearFloat; overload;
   function CreateAniFloatLivearObsrv(const Animation: IBAnimationLinearFloat;
-    OnRsvProc: TGenericRecieveProc<BSFloat>;
+    OnRsvProc: TGenericReceiveProc<BSFloat>;
     ThreadContext: TBThread = nil): IBAnimationLinearFloatObsrv;
 
   function CreateAniElipse(ThreadContext: TBThread): IBAnimationElipse;
@@ -671,11 +671,11 @@ begin
   Result := CreateAniFloatLinear(GUIThread);
 end;
 
-function CreateAniFloatLivearObsrv(const Animation: IBAnimationLinearFloat; OnRsvProc: TGenericRecieveProc<BSFloat>;
+function CreateAniFloatLivearObsrv(const Animation: IBAnimationLinearFloat; OnRsvProc: TGenericReceiveProc<BSFloat>;
   ThreadContext: TBThread = nil): IBAnimationLinearFloatObsrv;
 begin
   Result := BObserver<BSFloat>.Create(Animation as IBEvent<BSFloat>, ThreadContext);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 function CreateAniElipse(ThreadContext: TBThread): IBAnimationElipse;
@@ -793,7 +793,7 @@ end;
 
 procedure TAniPath3d.SplineInterpolateCubic;
 begin
-  { GenerateCubicSpline is wrong for 3d, therefor uses GenerateCubicHermiteSpline instead }
+  { GenerateCubicSpline is wrong for 3d, therefore uses GenerateCubicHermiteSpline instead }
   //GenerateCubicSpline(PArrayVec3f(FOrigins.ShiftData[0]), FOrigins.Count, FPointsInterpolated, FInterpolateFactor);
   GenerateCubicHermiteSpline(PArrayVec3f(FOrigins.ShiftData[0]), FOrigins.Count, FPointsInterpolated, FInterpolateFactor, false);
 end;

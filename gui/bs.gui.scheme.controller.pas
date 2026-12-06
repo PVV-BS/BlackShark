@@ -259,7 +259,7 @@ type
     FGridStepScaled: int32;
     FDragOver: ISchemeItemVisual;
 
-    { storage of published properties for an every view of a shape }
+    { storage of published properties for every view of a shape }
     FTheme: TBTheme;
 
     procedure SetViewedBlock(const Value: TSchemeBlock); virtual;
@@ -322,7 +322,7 @@ type
     procedure DragItem(Item: ISchemeItemVisual); virtual;
     procedure DragDropItem(Item: ISchemeItemVisual); virtual;
     procedure EndDragItems; virtual;
-    { in cases when a some shape change parent need to hide item but not delete
+    { in cases when a shape changes parent, need to hide the item but not delete
       from a model }
     procedure RemoveFromSpaceTree(Item: ISchemeItemVisual);
     { remove from view all children of Ancestor }
@@ -349,8 +349,8 @@ type
     function GetVisItem(ID: int32): ISchemeItemVisual;
     function GetSchemeShape(ID: int32): TSchemeShape;
     function FindClassItem(ClassSchemItem: TSchemeShapeClass): TSchemeShape;
-    { after create need to set a position for located it to space tree,
-      here it do not do, therefor you need to do it yourself }
+    { after create need to set a position for locating it in space tree,
+      here it does not do, therefore you need to do it yourself }
     function CreateSchemeItem(const Parent: TSchemeShape; const SchemeClass: TSchemeShapeClass; const Caption: string): ISchemeItemVisual; overload; virtual;
     function CreateSchemeItem(const Parent: ISchemeItemVisual; const SchemeClass: TSchemeShapeClass; const Caption: string): ISchemeItemVisual; overload;
     function CreateLink(NumberOut: int32; FromItem: TSchemeLinkedShape; ToItem: TSchemeLinkedShape): ISchemeItemVisual; overload;
@@ -372,7 +372,7 @@ type
   public
     property SpaceTree: TBlackSharkSpaceTree read FSpaceTree;
     property FileScheme: string read GetFileScheme write SetFileScheme;
-    { storage of published properties for an every view of a shape }
+    { storage of published properties for every view of a shape }
     property Theme: TBTheme read FTheme;
     property ViewedBlock: TSchemeBlock read FViewedBlock write SetViewedBlock;
     property Modified: boolean read GetModified write SetModified;
@@ -1082,7 +1082,7 @@ var
 begin
   cl := GetClassVisualItem(Shape.ClassName);
   if not Assigned(cl) then
-    raise Exception.Create('A view for the shape ' + Shape.ClassName + ' did not find!');
+    raise Exception.Create('View for the shape ' + Shape.ClassName + ' not found!');
   Result := cl.Create(Self, Shape);
   Result.LoadSchemeProperties;
   UpdateInSpaceTree(Result);
@@ -2391,7 +2391,7 @@ begin
   if FIsDragItems then
   begin
     // EndDragItems;
-    { check if all selected items hided then we will not accept an event about
+    { check if all selected items are hidden, then we will not accept an event about
       drop from view because of do not have any visual part for generate the
       appropriate event; }
     it := FListSelected.ItemListFirst;

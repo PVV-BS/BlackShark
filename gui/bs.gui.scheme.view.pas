@@ -2934,7 +2934,7 @@ begin
   begin
     // if (Selector = nil) and (FBody <> nil) then // and not (Self is TLinkVisual)
     begin
-      { The Selector do not exists, therefor selected of outside (for example,
+      { The Selector does not exist, therefore select outside (for example,
         when an user drops a new item to scenario) }
       TSchemeView(FRenderer).DoSelect(Self);
     end;

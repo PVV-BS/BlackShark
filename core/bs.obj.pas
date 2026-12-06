@@ -46,20 +46,20 @@ type
 
   IBObserver<T> = interface
     ['{2796F25B-26F6-4212-89F0-C7F2DA47BDD2}']
-    { its context in which it recieves data }
+    { its context in which it Receives data }
     function ThreadContext: TBThread;
-    { it setter reciever into descendant }
-    procedure SetOnRecieveData(GenericReciever: TGenericRecieveProc<T>);
-    function GetOnRecieveData: TGenericRecieveProc<T>;
-    property OnRecieveData: TGenericRecieveProc<T> read GetOnRecieveData write SetOnRecieveData;
+    { it setter receiver into descendant }
+    procedure SetOnReceiveData(GenericReceiver: TGenericReceiveProc<T>);
+    function GetOnReceiveData: TGenericReceiveProc<T>;
+    property OnReceiveData: TGenericReceiveProc<T> read GetOnReceiveData write SetOnReceiveData;
   end;
 
   IBConnection<T> = interface
     ['{498860E3-35C6-4D93-AD37-3537FE85B71F}']
     { send event from side IBEvent to all IBObserver }
     procedure SendEvent(const Value: T);
-    { untyped reciever on side IBObserver }
-    procedure Recieve(var Value);
+    { untyped Receiver on side IBObserver }
+    procedure Receive(var Value);
     { is observer alive? }
     function  RefExists: boolean;
     function  RefObserver: IBObserver<T>;
@@ -74,8 +74,8 @@ type
     { subscribe for accepting events the object into Observer.AcceptEvent }
     function  Connect(const Observer: IBObserver<T>): IBConnection<T>;
     { create a simple observer and connect its to the event }
-    function  CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>; overload;
-    function  CreateObserver(OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>; overload;
+    function  CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>; overload;
+    function  CreateObserver(OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>; overload;
     function  ThreadContext: TBThread;
     function  References: int32;
   end;
@@ -92,21 +92,21 @@ type
   end;
 
   { BObserver<T>
-    is a thread-safe reciever events from IBEvent<T> belonging any thread }
+    is a thread-safe Receiver events from IBEvent<T> belonging any thread }
 
   BObserver<T> = class (TInterfacedObject, IBObserver<T>)
   private
     Connection: IBConnection<T>;
     FThreadContext: TBThread;
   protected
-    FReciever: TGenericRecieveProc<T>;
-    //procedure Recieve(const Value: T);
+    FReceiver: TGenericReceiveProc<T>;
+    //procedure Receive(const Value: T);
  public
     constructor Create(AEvent: IBEvent<T>; AThreadContext: TBThread = nil);
     destructor Destroy; override;
     function ThreadContext: TBThread;
-    function GetOnRecieveData: TGenericRecieveProc<T>;
-    procedure SetOnRecieveData(GenericReciever: TGenericRecieveProc<T>);
+    function GetOnReceiveData: TGenericReceiveProc<T>;
+    procedure SetOnReceiveData(GenericReceiver: TGenericReceiveProc<T>);
   end;
 
   { TTemplateBEvent<T>
@@ -153,7 +153,7 @@ type
         Queue: TQueue;
         FThreadSafe: boolean;
       protected
-        procedure Recieve(var Value);
+        procedure Receive(var Value);
       public
         constructor Create(const AObserver: BObserver<T>;
           AOwner: TListConnections; ThreadSource: TBThread;
@@ -179,16 +179,16 @@ type
     { subscribe for accepting events the object into Observer.AcceptEvent }
     function Connect(const Observer: IBObserver<T>): IBConnection<T>;
     { create a simple observer and connect its to the event }
-    function CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>; overload;
-    function CreateObserver(OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>; overload;
+    function CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>; overload;
+    function CreateObserver(OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>; overload;
     function ThreadContext: TBThread;
     function References: int32;
   end;
 
   { BObserversGroup
 
-    The group allows to have one reciever for set of events; of course, type of
-    reciever and events must be the same; the time of observing determined by the
+    The group allows to have one Receiver for set of events; of course, type of
+    Receiver and events must be the same; the time of observing determined by the
     life time of the group or life time of Handle is accepting by CreateObserver
   }
 
@@ -211,14 +211,14 @@ type
 
   private
     Observers: TListGoupedObsrv;
-    Reciever: TGenericRecieveProc<T>;
+    Receiver: TGenericReceiveProc<T>;
     Thread: TBThread;
     function Add(const Observer: IBObserver<T>): TListGoupedObsrv.PListItem;
     procedure Remove(Position: TListGoupedObsrv.PListItem);
     function GetCountObservers: int32;
   public
-    constructor Create(AThreadContext: TBThread; AReciever: TGenericRecieveProc<T>); overload;
-    constructor Create(AReciever: TGenericRecieveProc<T>); overload;
+    constructor Create(AThreadContext: TBThread; AReceiver: TGenericReceiveProc<T>); overload;
+    constructor Create(AReceiver: TGenericReceiveProc<T>); overload;
     destructor Destroy; override;
     { unnecessarily remember result; if you want dynamically to create and to
       remove observers then you need to remember result; for deleting observer
@@ -238,7 +238,7 @@ type
     class var TimeProcessEvent: TTimeCounter;
   end;
 
-function GetReciever(Thread: TBThread): TUntypedRecieveProc;
+function GetReceiver(Thread: TBThread): TUntypedReceiveProc;
 
 implementation
 
@@ -248,39 +248,39 @@ uses
   ;
 
 type
-  TThreadReciever = class
+  TThreadReceiver = class
   private
     FThread: TBThread;
-    procedure OnRecieve(var Value);
+    procedure OnReceive(var Value);
   public
     constructor Create(AThread: TBThread);
     destructor Destroy; override;
   end;
 
 var
-  g_Recievers: TListVec<TThreadReciever>;
+  g_Receivers: TListVec<TThreadReceiver>;
 
-function GetReciever(Thread: TBThread): TUntypedRecieveProc;
+function GetReceiver(Thread: TBThread): TUntypedReceiveProc;
 var
-  res: TThreadReciever;
+  res: TThreadReceiver;
 begin
-  res := g_Recievers.Items[Thread.Index];
+  res := g_Receivers.Items[Thread.Index];
   if res = nil then
   begin
-    res := TThreadReciever.Create(Thread);
-    g_Recievers.Items[Thread.Index] := res;
+    res := TThreadReceiver.Create(Thread);
+    g_Receivers.Items[Thread.Index] := res;
   end;
 
-  Result := res.OnRecieve;
+  Result := res.OnReceive;
 end;
 
-procedure FreeRecievers;
+procedure FreeReceivers;
 var
   i: int32;
 begin
-  for i := 0 to g_Recievers.Count - 1 do
-    g_Recievers.Items[i].Free;
-  g_Recievers.Count := 0;
+  for i := 0 to g_Receivers.Count - 1 do
+    g_Receivers.Items[i].Free;
+  g_Receivers.Count := 0;
 end;
 
 { TTemplateBEvent<T>.TConnection }
@@ -296,7 +296,7 @@ begin
   begin
     FThreadSafe := true;
     Queue := TQueue(AObserver.ThreadContext.QueueDispatcher.GetQueueForWrite(
-      ThreadSource, QueueClass, GetReciever(AObserver.ThreadContext)));
+      ThreadSource, QueueClass, GetReceiver(AObserver.ThreadContext)));
   end;
 end;
 
@@ -309,10 +309,10 @@ begin
   inherited;
 end;
 
-procedure TTemplateBEvent<T>.TConnection.Recieve(var Value);
+procedure TTemplateBEvent<T>.TConnection.Receive(var Value);
 begin
   if Assigned(Observer) then
-    Observer.FReciever(TItemQueue<T>(Value).Value);
+    Observer.FReceiver(TItemQueue<T>(Value).Value);
   TItemQueue<T>(Value).Connection.Connection := nil;
 end;
 
@@ -342,7 +342,7 @@ begin
     Queue.Queue.Push(val);
   end else
   if Assigned(Observer) then
-    Observer.FReciever(Value);
+    Observer.FReceiver(Value);
 end;
 
 { TTemplateBEvent<T> }
@@ -364,15 +364,15 @@ begin
   Observers := TListConnections.Create(ThreadSafe);
 end;
 
-function TTemplateBEvent<T>.CreateObserver(OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>;
+function TTemplateBEvent<T>.CreateObserver(OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>;
 begin
   Result := CreateObserver(GUIThread, OnRsvProc);
 end;
 
-function TTemplateBEvent<T>.CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericRecieveProc<T>): IBObserver<T>;
+function TTemplateBEvent<T>.CreateObserver(ThreadCntx: TBThread; OnRsvProc: TGenericReceiveProc<T>): IBObserver<T>;
 begin
   Result := BObserver<T>.Create(Self, ThreadCntx);
-  Result.OnRecieveData := OnRsvProc;
+  Result.OnReceiveData := OnRsvProc;
 end;
 
 destructor TTemplateBEvent<T>.Destroy;
@@ -539,14 +539,14 @@ begin
   inherited;
 end;
 
-function BObserver<T>.GetOnRecieveData: TGenericRecieveProc<T>;
+function BObserver<T>.GetOnReceiveData: TGenericReceiveProc<T>;
 begin
-  Result := FReciever;
+  Result := FReceiver;
 end;
 
-procedure BObserver<T>.SetOnRecieveData(GenericReciever: TGenericRecieveProc<T>);
+procedure BObserver<T>.SetOnReceiveData(GenericReceiver: TGenericReceiveProc<T>);
 begin
-  FReciever := GenericReciever;
+  FReceiver := GenericReceiver;
 end;
 
 function BObserver<T>.ThreadContext: TBThread;
@@ -554,25 +554,25 @@ begin
   Result := FThreadContext;
 end;
 
-{ TThreadReciever }
+{ TThreadReceiver }
 
-constructor TThreadReciever.Create(AThread: TBThread);
+constructor TThreadReceiver.Create(AThread: TBThread);
 begin
   FThread := AThread;
 end;
 
-destructor TThreadReciever.Destroy;
+destructor TThreadReceiver.Destroy;
 begin
 
   inherited;
 end;
 
-procedure TThreadReciever.OnRecieve(var Value);
+procedure TThreadReceiver.OnReceive(var Value);
 type
   TEmtyData = record end;
   TItem = TItemConnection<TEmtyData>;
 begin
-  TItem(Value).Connection.Recieve(Value);
+  TItem(Value).Connection.Receive(Value);
 end;
 
 { BObserversGroup<T> }
@@ -589,16 +589,16 @@ begin
     Observers.ItemListLast.Item := nil;
 end;
 
-constructor BObserversGroup<T>.Create(AThreadContext: TBThread; AReciever: TGenericRecieveProc<T>);
+constructor BObserversGroup<T>.Create(AThreadContext: TBThread; AReceiver: TGenericReceiveProc<T>);
 begin
   Observers := TListGoupedObsrv.Create;
-  Reciever := AReciever;
+  Receiver := AReceiver;
   Thread := AThreadContext;
 end;
 
-constructor BObserversGroup<T>.Create(AReciever: TGenericRecieveProc<T>);
+constructor BObserversGroup<T>.Create(AReceiver: TGenericReceiveProc<T>);
 begin
-  Create(GuiThread, AReciever);
+  Create(GuiThread, AReceiver);
 end;
 
 function BObserversGroup<T>.CreateObserver(Event: IBEvent<T>): Pointer;
@@ -606,7 +606,7 @@ var
   res: BObserverGrouped;
 begin
   res := BObserverGrouped.Create(Event, Self);
-  res.FReciever := Reciever;
+  res.FReceiver := Receiver;
   Result := res.Postn;
 end;
 
@@ -659,10 +659,10 @@ begin
 end;
 
 initialization
-  g_Recievers := TListVec<TThreadReciever>.Create;
+  g_Receivers := TListVec<TThreadReceiver>.Create;
 
 finalization
-  FreeRecievers;
-  g_Recievers.Free;
+  FreeReceivers;
+  g_Receivers.Free;
 
 end.

@@ -192,7 +192,7 @@ type
     property CountOutputs: int32 read GetCountOutputs;
   end;
 
-  { A some processor, a work horse }
+  { A processor, the main workhorse }
 
   TSchemeProcessor = class(TSchemeLinkedShape)
   private
@@ -1025,7 +1025,7 @@ begin
     Stream.Write(cl_id, 4);
     Node.Data.Save(Stream);
     end else
-    raise Exception.Create('Have not found class of the shape!');
+    raise Exception.Create('Shape class not found!');
 end;
 
 function TSchemeModel.OpenScheme(const FileName: string): boolean;

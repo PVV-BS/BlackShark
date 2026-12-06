@@ -714,7 +714,7 @@ begin
   RegistredClass.hbrBackGround := GetStockObject( BLACK_BRUSH );
   RegistredClass.lpszClassName := @CLASS_NAME[1];
   if RegisterClassExW(RegistredClass) = 0 then
-    raise EBlackShark.Create('The class already registred!');
+    raise EBlackShark.Create('The class already registered!');
 end;
 
 initialization

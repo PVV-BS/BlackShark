@@ -652,7 +652,7 @@ begin
 
   SetLength(ComposeBuffer, len);
 
-  // if overflow occured, then previous SetLength() would have fixed the buffer
+  // if overflow occurred, then previous SetLength() would have fixed the buffer
   // size, so run Xutf8LookupString again to read correct value.
   if ComposeStatus = XBufferOverflow then
     Xutf8LookupString(InputContext, @Event, @ComposeBuffer[1],

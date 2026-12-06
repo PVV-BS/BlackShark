@@ -832,7 +832,7 @@ begin
 
   if inside then
     begin
-    { check overlap with other neighboring childs ToItem.Node.Parent }
+    { check overlap with other neighboring children of ToItem.Node.Parent }
     l := nil;
     FSpaceTree.SelectData(r.X, r.Y, r.Width, r.Height, l);
     for i := 0 to l.Count - 1 do
@@ -915,7 +915,7 @@ begin
         r.Position := vec2(Rect.X + Delta.X, Rect.Y);
         r.Position := vec2(Rect.X + Rect.Width, Rect.Y);
       end;
-    { checks an overlap with other neighboring childs ToItem.Node.Parent }
+    { checks an overlap with other neighboring children of ToItem.Node.Parent }
     l := nil;
     FSpaceTree.SelectData(r.X, r.Y, r.Width, r.Height, l);
     for i := 0 to l.Count - 1 do
