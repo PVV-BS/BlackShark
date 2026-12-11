@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -2510,7 +2510,7 @@ begin
     group^.GraphIntegral.Build;
     // half shape - his center
     O := vec2(Rect.Data.Mesh.FBoundingBox.x_max, Rect.Data.Mesh.FBoundingBox.y_max);
-    // first point - center (bec�use gl_triangle_fan)
+    // first point - center (becаuse gl_triangle_fan)
     v := group.GraphIntegral.Data.Mesh.ReadPoint(0);
     // calc position arc relative left-up corner Rect
     // point center circle describing arc

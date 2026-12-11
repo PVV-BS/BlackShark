@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -312,7 +312,7 @@ begin
   for i := 1 to g_CountAnimators - 1 do
   begin
     g_Animators[i] := TBThread.Create;
-    g_Animators[i].Caption := string('Animator №') + IntToStr(i);
+    g_Animators[i].Caption := string('Animator в„–') + IntToStr(i);
   end;
 end;
 

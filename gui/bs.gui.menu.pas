@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -134,7 +134,7 @@ begin
   FDragPoint.Build;
   //FDragPoint.Position2d := vec2(0.0, 0.0);
 
-  FDegreeText.Text := Format('%f°', [FDegree]);
+  FDegreeText.Text := Format('%fВ°', [FDegree]);
   FDegreeText.Position2d := vec2((DragBody.Width - FDegreeText.Width)*0.5, (DragBody.Height - FDegreeText.Height)*0.5);
   BS_SinCos(90 + FDegree, s, c);
   v := vec3(RadiusF5*c, RadiusF5*s, FDragPoint.Layer2d * FCanvas.Renderer.Frustum.DISTANCE_2D_BW_LAYERS);
@@ -195,7 +195,7 @@ begin
 
   FCaption.Layer2d := 3;
   FDegreeText := TCanvasText.Create(FCanvas, FBorder);
-  FDegreeText.Text := '0.0°';
+  FDegreeText.Text := '0.0В°';
   FDegreeText.Position2d := vec2(s_def.Width - FDegreeText.Width*0.5, s_def.Width - FDegreeText.Height*0.5);
   FDegreeText.Data.Interactive := false;
   FDegreeText.Layer2d := 3;

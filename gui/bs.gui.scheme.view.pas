@@ -1,4 +1,4 @@
-{
+п»ї{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -854,7 +854,7 @@ begin
       end;
 
       if (l.Parent = FSchemeData) or (l.FAreaFrom = FSchemeData) then // or (Self = ISchemeItemVisual(l.View))
-      begin // своя связь From
+      begin // СЃРІРѕСЏ СЃРІСЏР·СЊ From
         ar_link := l.FAreaFrom;
         ar_inv := l.FAreaTo;
         // la_inv := l.AlignTo;

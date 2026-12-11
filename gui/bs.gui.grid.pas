@@ -1,4 +1,4 @@
-{
+п»ї{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -415,7 +415,7 @@ type
 
   { The grid for out of some data; It can scroll Double size 2d area; property
     Position defines Viewport (property ClipObject) a place over data mesured
-    in (№ Column, № Row) }
+    in (в„– Column, в„– Row) }
 
   TBGrid = class(TBScrolledWindow)
   public
@@ -556,7 +556,7 @@ type
     procedure SetSizeGrid(const Size: TVec2i64); overload;
     { auto defines a scrolled area is fiting occupated by data }
     procedure SetSizeGrid; overload;
-    { Viewport position over grid, (№ column, № row); aligned on interval }
+    { Viewport position over grid, (в„– column, в„– row); aligned on interval }
     property PositionFirstCell: TVec2d read GetPositionFirstCell write SetPositionFirstCell;
     { Viewport X-position over grid aligned on interval }
     property PositionX: int64 read GetPositionX write SetPositionX;
@@ -573,7 +573,7 @@ type
     property AreaMarker: TAreaMarker read FAreaMarker write SetAreaMarker;
     { data showed mode of select: rows, columns, cells }
     property SelectMode: TSelectMode read FSelectMode write SetSelectMode;
-    { cursor position over data (!not GUI) (№ coulumn, № row), an fraction part
+    { cursor position over data (!not GUI) (в„– coulumn, в„– row), an fraction part
       in x (column) specify number of bit }
     property CursorPosition: TPosition2d read FCursorPosition write SetCursorPosition;
     { viewed page size, (columns, rows) }
@@ -2518,7 +2518,7 @@ begin
       (pByte(prev) + 3)^ := ((pByte(prev) + 3)^ and mask_left) + ((pByte(pInt32) + 4)^ and mask_right) shl mod_bits_8;
       inc(prev); inc(pInt32);
     end;
-    { последний int }
+    { РїРѕСЃР»РµРґРЅРёР№ int }
     if count_i > 0 then
     begin
       prev^ := pInt32^ shr mod_bits;
@@ -2526,7 +2526,7 @@ begin
         (pByte(prev) + 3)^ := ((pByte(prev) + 3)^ and mask_left) + ((pByte(pInt32) + 4)^ and mask_right) shl mod_bits_8;
       inc(prev); inc(pInt32);
     end;
-    { остаток от int }
+    { РѕСЃС‚Р°С‚РѕРє РѕС‚ int }
     for i := 0 to count_mod - 2 do
     begin
       (pByte(prev))^ := (pByte(pInt32)^ shr mod_bits) + ((pByte(pInt32) + 1)^ and mask_right) shl mod_bits_8;

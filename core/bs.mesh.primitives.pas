@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -772,7 +772,7 @@ begin
   for i := real_count - 2 downto 1 do
     splines[i].c := alpha[i] * splines[i + 1].c + beta[i];
 
-  // by help c[i] found b[i] � d[i]
+  // by help c[i] found b[i] и d[i]
   for i := real_count - 1 downto 1 do
   begin
     hi := InBaseVertexes^[i].x - InBaseVertexes^[i - 1].x;

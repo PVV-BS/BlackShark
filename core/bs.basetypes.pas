@@ -1,4 +1,4 @@
-{
+п»ї{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -1080,7 +1080,7 @@ const
   function Vertex(const Point: TVec3f; const UV: TVec2f): TVertexPT; overload; inline;
 
   { Translate color RGB to HLS: hue, lightness (intensity), saturation;
-    тон, яркость, насыщенность (контраст) }
+    С‚РѕРЅ, СЏСЂРєРѕСЃС‚СЊ, РЅР°СЃС‹С‰РµРЅРЅРѕСЃС‚СЊ (РєРѕРЅС‚СЂР°СЃС‚) }
   function RGBtoHLS(const RGB: TVec3f): TVec3f;
   { Translate color HLS to RGB }
   function HLStoRGB(const HLS: TVec3f): TVec3f;
@@ -2217,7 +2217,7 @@ begin
   Result.w := Round(v.w * Precition) / Precition;
 end;
 
-// Cross product/векторное произведение
+// Cross product/РІРµРєС‚РѕСЂРЅРѕРµ РїСЂРѕРёР·РІРµРґРµРЅРёРµ
 function VecCross(const u, v: TVec3f): TVec3f;
 begin
   Result.x := u.y*v.z - u.z*v.y;
@@ -2246,7 +2246,7 @@ begin
   Result := u.x * v.x + u.y * v.y;
 end;
 
-// dot product/скалярное произведение
+// dot product/СЃРєР°Р»СЏСЂРЅРѕРµ РїСЂРѕРёР·РІРµРґРµРЅРёРµ
 function VecDot(const u, v: TVec3f): BSFloat;
 begin
   Result := u.x * v.x + u.y * v.y + u.z * v.z;
