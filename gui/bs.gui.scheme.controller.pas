@@ -1051,7 +1051,7 @@ begin
   FViewedBlock := FModel;
   FListSelected := TListItemDual.Create;
   FListSelectedNoVisual := TListItemDual.Create;
-  AcceptingSchemeRegions := TAvlTree<ISchemeItemVisual, ISchemeItemVisual>.Create(@PtrCmp);
+  AcceptingSchemeRegions := TAvlTree<ISchemeItemVisual, ISchemeItemVisual>.Create;
   FScale := 1.0;
   FDrawGrid := true;
   FGridStep := 10;
@@ -1059,7 +1059,7 @@ begin
   FGridColor := BS_CL_GRAY;
   FGridColor2 := BS_CL_GREEN;
   FGridOpacity := 10;
-  FViewportPositions := TAvlTree<TSchemeBlock, TVec2f>.Create(@PtrCmp);
+  FViewportPositions := TAvlTree<TSchemeBlock, TVec2f>.Create;
   FEventAfterLoadLevel := CreateEmptyEvent;
 end;
 
@@ -1213,7 +1213,7 @@ begin
   try
     if Shape is TSchemeBlock then
       FViewportPositions.Delete(TSchemeBlock(Shape));
-    if Assigned(FOnDeleteItem) and (Shape.View <> nil) then
+    if Assigned(FOnDeleteItem) and Assigned(Shape.View) then
       FOnDeleteItem(ISchemeItemVisual(Shape.View));
   finally
     if Shape.View <> nil then

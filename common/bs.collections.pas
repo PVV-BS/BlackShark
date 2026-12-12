@@ -3852,7 +3852,7 @@ begin
   if IsNewNode or NeedUpdate then
   begin
     Node.Value := Value;
-    if not NeedUpdate then
+    if IsNewNode then
       inc(FCount);
   end else
     raise Exception.Create('The Key already exists');

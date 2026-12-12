@@ -169,12 +169,11 @@ type
       FillBorder: boolean = true): PTextureArea; overload;
     { it allows to copy Rect from FBO; that is before you must create FBO, setup
     	glBindFramebuffer, and draw scene in texture FBO; for drawing in FBO you
-      can use existing pass which contain FBO through TBlackSharkScene.Renderer(
-      TBlackSharkScene.Renderers.Items[0]); if TBlackSharkScene.Renderers.Count > 0 then
+      can use existing pass which contain FBO through TBlackSharkRenderer.Renderer(
+      TBlackSharkRenderer.Renderers.Items[0]); if TBlackSharkRenderer.Renderers.Count > 0 then
       first pass always contain FBO for translate result draw geometry to next
-      passes as texture; if TBlackSharkScene.Renderers.Count = 1 then first
-      pass don't contains FBO and need create new pass by TBlackSharkScene.AddRenderer;
-      for easy copy screenshort use TBlackSharkScene.Screenshort(...) }
+      passes as texture; if TBlackSharkRenderer.Renderers.Count = 1 then first
+      pass don't contains FBO and need create new pass by TBlackSharkRenderer.AddRenderer }
     procedure CopyFromGPU(const Rect: TRectBSi);
     { Load texture to GPU memory with current set properties: filtering and wrapping }
     procedure LoadToGPU(FreeRawData: boolean = false); virtual;
@@ -216,8 +215,6 @@ type
     procedure SetColor0(const Value: TVec4f);
     procedure SetColor1(const Value: TVec4f);
     procedure SetTransparent(const Value: GLfloat);
-    //FSmooth: boolean;
-    //FBlendResolution: int8;
   public
     constructor Create(AWidth, AHeight: int32; const AName: string;
       ATrilinearFilter: boolean = true; AInternalFormat: GLint = GL_RGBA); override;
@@ -226,7 +223,6 @@ type
     property Color0: TVec4f read FColor0 write SetColor0;
     property Color1: TVec4f read FColor1 write SetColor1;
     property Transparent: GLfloat read FTransparent write SetTransparent;
-    //property BlendResolution: int8 read FBlendResolution write FBlendResolution;
   end;
 
   { TBlackSharkTextureMap }
@@ -250,13 +246,10 @@ type
     destructor Destroy; override;
     procedure Change; override;
     procedure ClearAreas; override;
-    // in: SizePos - contain size area
-    // out: SizePos - contain founded free position
+    // in: SizePos - contains size area
+    // out: SizePos - contains founded free position
     function FindArea(var SizePos: TVec2i): boolean;
-    // addition texture; return UV coordinates
-    //function CreateArea(const SizeArea: TVec2i): PTextureArea;
     function InsertToMap(Source: TBlackSharkRasterCanvas; const SourceRect: TRectBSi): PTextureArea;
-    //function InsertToMap(const Rect: TRectBSi): PTextureArea; overload;
     property BorderWidth: int8 read FBorderWidth write SetBorderWidth;
     property EasyModeInsert: boolean read FEasyModeInsert write FEasyModeInsert;
    end;
@@ -494,8 +487,6 @@ end;
 destructor TBlackSharkTexture.Destroy;
 begin
   Pointer(TextureArea.Texture) := nil;
-
-  ClearAreas;
 
   if FProgramID > 0 then
     glDeleteTextures(1, @FProgramID);
@@ -1245,7 +1236,6 @@ begin
   Result := TBlackSharkTextureGradientMap(DoCreateTexture('TextureMap' + IntToStr(TBlackSharkTextureGradientMap.IDTextureMap),
     TBlackSharkTextureGradientMap, WidthTextuteMap, HeightTextuteMap));
   Result.TrilinearFilter := ATrilinearFilter;
-  FGradientMaps.Add(Pointer(Result));
 end;
 
 class function BSTextureManager.CreatePictureMap(ATrilinearFilter: boolean): TBlackSharkTextureMap;
@@ -1253,7 +1243,6 @@ begin
   Result := TBlackSharkTexturePictureMap(DoCreateTexture('TextureMap' + IntToStr(TBlackSharkTextureGradientMap.IDTextureMap),
     TBlackSharkTexturePictureMap, WidthTextuteMap, HeightTextuteMap));
   Result.TrilinearFilter := ATrilinearFilter;
-  FPictureMaps.Add(Pointer(Result));
 end;
 
 class function BSTextureManager.CreateTexture(const PrefixName: string;
@@ -1267,6 +1256,11 @@ end;
 class destructor BSTextureManager.Destroy;
 begin
   LastTexture := nil;
+  while FGradientMaps.Count > 0 do
+  begin
+    Assert(FGradientMaps.Items[FGradientMaps.Count - 1].RefCount = FGradientMaps.Items[FGradientMaps.Count - 1].ListFrames.Count);
+    FGradientMaps.Items[FGradientMaps.Count - 1].ClearAreas;
+  end;
 
   Assert(AllTextures.Count = 0, 'Not all textures have been deleted!');
 
