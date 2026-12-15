@@ -1254,12 +1254,22 @@ begin
 end;
 
 class destructor BSTextureManager.Destroy;
+var
+  i: int32;
+  textures: TArray<TBlackSharkTexture>;
 begin
   LastTexture := nil;
   while FGradientMaps.Count > 0 do
   begin
     Assert(FGradientMaps.Items[FGradientMaps.Count - 1].RefCount = FGradientMaps.Items[FGradientMaps.Count - 1].ListFrames.Count);
     FGradientMaps.Items[FGradientMaps.Count - 1].ClearAreas;
+  end;
+
+  textures := AllTextures.Values;
+  for i := 0 to length(textures) - 1 do
+  begin
+    Assert(textures[i].RefCount = textures[i].ListFrames.Count);
+    textures[i].ClearAreas;
   end;
 
   Assert(AllTextures.Count = 0, 'Not all textures have been deleted!');

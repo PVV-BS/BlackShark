@@ -674,8 +674,8 @@ protected
   function Delete(Node: TAvlTree<K, V, V>.PAvlTreeNode): boolean; overload;
 public
   function Delete(const Key: K): boolean; overload;
-  procedure UpdateOrInsert(const Key: K; const Value: V); overload;
-  procedure UpdateOrInsert(const NewKey: K; var NodePosition: Pointer; const Value: V); overload;
+  function UpdateOrInsert(const Key: K; const Value: V): boolean; overload;
+  function UpdateOrInsert(const NewKey: K; var NodePosition: Pointer; const Value: V): boolean; overload;
 end;
 
 TAvlMultiTree<K, V> = class(TAvlTree<K, V, TArray<V>>)
@@ -3863,20 +3863,19 @@ begin
   Result := Node.Value;
 end;
 
-procedure TAvlTree<K, V>.UpdateOrInsert(const Key: K; const Value: V);
+function TAvlTree<K, V>.UpdateOrInsert(const Key: K; const Value: V): boolean;
 var
   node: TAvlTree<K, V, V>.PAvlTreeNode;
-  isNewNode: boolean;
   {$ifdef RECURSION_INSERT}
   notBalanced: boolean;
   {$endif}
 begin
-  isNewNode := false;
+  Result := false;
   {$ifdef RECURSION_INSERT}
   notBalanced := false;
   {$endif}
-  node := InsertKey(Key, {$ifdef RECURSION_INSERT} FRoot, notBalanced, {$endif} isNewNode);
-  DoInsertValue(node, IsNewNode, true, Value);
+  node := InsertKey(Key, {$ifdef RECURSION_INSERT} FRoot, notBalanced, {$endif} Result);
+  DoInsertValue(node, Result, true, Value);
 end;
 
 procedure TAvlTree<K, V>.FetchValue(Node: TAvlTree<K, V, V>.PAvlTreeNode; const Consumer: TValueConsumer<V>);
@@ -3889,22 +3888,21 @@ begin
   Consumer(Node.Key, Node.Value);
 end;
 
-procedure TAvlTree<K, V>.UpdateOrInsert(const NewKey: K; var NodePosition: Pointer; const Value: V);
-var
-  isNewNode: boolean;
+function TAvlTree<K, V>.UpdateOrInsert(const NewKey: K; var NodePosition: Pointer; const Value: V): boolean;
   {$ifdef RECURSION_INSERT}
+var
   notBalanced: boolean;
   {$endif}
 begin
   {$ifdef RECURSION_INSERT}
   notBalanced := false;
   {$endif}
-  isNewNode := not Assigned(NodePosition);
-  if not isNewNode then
+  Result := not Assigned(NodePosition);
+  if not Result then
     Delete(TAvlTree<K, V, V>.PAvlTreeNode(NodePosition));
 
-  NodePosition := InsertKey(NewKey, {$ifdef RECURSION_INSERT} FRoot, notBalanced, {$endif} isNewNode);
-  DoInsertValue(NodePosition, IsNewNode, true, Value);
+  NodePosition := InsertKey(NewKey, {$ifdef RECURSION_INSERT} FRoot, notBalanced, {$endif} Result);
+  DoInsertValue(NodePosition, Result, true, Value);
 end;
 
 { TAvlMultiTree<K, V> }

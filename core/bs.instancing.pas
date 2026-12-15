@@ -88,6 +88,7 @@ type
   private
     FRenderer: TBlackSharkRenderer;
     FPrototype: TObjectVertexes;
+    FInstancesInVBOCount: Int32;
     FGPUInstanceAttributes: TInstanceAttributes;
     FCPUInstanceAttributes: TListVec<T>;
     VBO: GLuint;
@@ -428,6 +429,7 @@ begin
     FCPUInstanceAttributes.Items[i].Destroy;
   end;
   FCountVisible := 0;
+  FInstancesInVBOCount := 0;
   FGPUInstanceAttributes.Clear;
   FCPUInstanceAttributes.Clear;
   if VBO > 0 then
@@ -465,7 +467,7 @@ var
 begin
 
   {$ifndef ultibo}
-  if VBO > 0 then
+  if FPrototype.VAO > 0 then
   begin
     { hardware Instansing }
     if FCountVisible > 0 then
@@ -482,7 +484,7 @@ begin
 
       GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndexInGpuBuf, FLinkLocations[MvpAttr.Location], Inst.LastMVP);
       if Assigned(OpacityUniform) then
-        glUniform1f(OpacityUniform^.Location, instCPUData.Opacity*FPrototype.Opacity);
+        glUniform1f(OpacityUniform^.Location, instCPUData.Opacity);
 
       if Assigned(ColorAttr) then
       begin
@@ -791,44 +793,50 @@ begin
     exit;
   end;
 
-  {$ifndef ultibo}
-  glBindVertexArray(FPrototype.VAO);
-  {$endif}
-  FPrototype.Shader.UseProgram(true);
+  //FPrototype.Shader.UseProgram(true);
 
   {$ifndef ultibo}
-  fullReload := (VBO = 0) or not Assigned(AInstance);
+  fullReload := (VBO = 0) or not Assigned(AInstance) or (FInstancesInVBOCount < FGPUInstanceAttributes.InstanceCount);
   if fullReload then
   begin
     if VBO = 0 then
     begin
-      CreateVBO(VBO, GL_ARRAY_BUFFER, FGPUInstanceAttributes.Data, FGPUInstanceAttributes.DataSize);
-
-      for i := 0 to Prototype.Shader.CountInstanceAttributes - 1 do
+      if FPrototype.VAO > 0 then
       begin
-        shaderAttr := Prototype.Shader.InstanceAttribute[i];
-        if shaderAttr.Location < 0 then
-          continue;
-        instAttr := FGPUInstanceAttributes.InstanceAttributes[FLinkLocations[shaderAttr.Location]];
-        for j := 0 to SHADER_TYPE_CONTENT[shaderAttr.ParametrType].VectorsCount - 1 do
+        glBindVertexArray(FPrototype.VAO);
+        CreateVBO(VBO, GL_ARRAY_BUFFER, FGPUInstanceAttributes.Data, FGPUInstanceAttributes.DataSize);
+        for i := 0 to Prototype.Shader.CountInstanceAttributes - 1 do
         begin
-          glEnableVertexAttribArray(shaderAttr.Location + j);
-          glVertexAttribPointer(shaderAttr.Location + j,
-            SHADER_TYPE_CONTENT[shaderAttr.ParametrType].VectorSize,
-            SHADER_TYPE_CONTENT[shaderAttr.ParametrType].GLPrimitieType,
-            GL_FALSE,
-            FGPUInstanceAttributes.InstanceAttributesSize,
-            Pointer(instAttr.Offset + j*SHADER_TYPE_CONTENT[shaderAttr.ParametrType].PrimitiveSize*SHADER_TYPE_CONTENT[shaderAttr.ParametrType].VectorSize)
-          );
-          // Enable instancing - one MVP per instance
-          glVertexAttribDivisor(shaderAttr.Location + j, 1);
+          shaderAttr := Prototype.Shader.InstanceAttribute[i];
+          if shaderAttr.Location < 0 then
+            continue;
+          instAttr := FGPUInstanceAttributes.InstanceAttributes[FLinkLocations[shaderAttr.Location]];
+          for j := 0 to SHADER_TYPE_CONTENT[shaderAttr.ParametrType].VectorsCount - 1 do
+          begin
+            glEnableVertexAttribArray(shaderAttr.Location + j);
+            glVertexAttribPointer(shaderAttr.Location + j,
+              SHADER_TYPE_CONTENT[shaderAttr.ParametrType].VectorSize,
+              SHADER_TYPE_CONTENT[shaderAttr.ParametrType].GLPrimitieType,
+              GL_FALSE,
+              FGPUInstanceAttributes.InstanceAttributesSize,
+              Pointer(instAttr.Offset + j*SHADER_TYPE_CONTENT[shaderAttr.ParametrType].PrimitiveSize*SHADER_TYPE_CONTENT[shaderAttr.ParametrType].VectorSize)
+            );
+            // Enable instancing - one MVP per instance
+            glVertexAttribDivisor(shaderAttr.Location + j, 1);
+          end;
         end;
-      end;
+        glBindVertexArray(GL_NONE);
+      end
+      else
+        CreateVBO(VBO, GL_ARRAY_BUFFER, FGPUInstanceAttributes.Data, FGPUInstanceAttributes.DataSize);
+
     end else
     begin
       glBindBuffer(GL_ARRAY_BUFFER, VBO);
       glBufferData(GL_ARRAY_BUFFER, FGPUInstanceAttributes.DataSize, FGPUInstanceAttributes.Data, GL_STATIC_DRAW);
     end;
+
+    FInstancesInVBOCount := FGPUInstanceAttributes.InstanceCount;
 
   end else
   {$endif}
@@ -837,12 +845,9 @@ begin
     i := AInstance.FIndexInGpuBuf * FGPUInstanceAttributes.InstanceAttributesSize;
     glBufferSubData(GL_ARRAY_BUFFER, i, FGPUInstanceAttributes.InstanceAttributesSize, PByte(FGPUInstanceAttributes.Data) + i);
   end;
-
-  {$ifndef ultibo}
-  glBindVertexArray(GL_NONE);
-  {$endif}
-
+  {$ifdef DEBUG}
   CheckErrorGL('TBlackSharkInstancing<T>.TryCreateMvpVbo', tcProgramm, FPrototype.Shader.ProgramID);
+  {$endif}
 end;
 
 procedure TBlackSharkInstancing<T>.UpadateAllMatrix;
@@ -1537,7 +1542,7 @@ begin
       //glDrawArrays(GL_POINTS, 0, FParticles.Count);
     end else
     begin
-      glDrawElements (GL_TRIANGLES, step*6, GL_UNSIGNED_SHORT, Indexes.ShiftData[pos_ind]);
+      glDrawElements(GL_TRIANGLES, step*6, GL_UNSIGNED_SHORT, Indexes.ShiftData[pos_ind]);
     end;
     inc(pos_ind, step*6);
     inc(pos_ar, step shl 2);

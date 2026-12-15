@@ -84,7 +84,7 @@ uses
 
 class procedure BSShaderManager.Add(const BSShader: IBlackSharkShader);
 begin
-  if not FShadersByName.TryAdd(BSShader.DefaultName + BoolToStr(BSShader.MVPasUniform), BSShader) then
+  if not FShadersByName.TryAdd(BSShader.Name + BoolToStr(BSShader.MVPasUniform), BSShader) then
   begin
     BSWriteMsg(String('BSShaderManager.Add'), String('The shader with name "') + String(BSShader.DefaultName) + String('" already exists!'));
     exit;

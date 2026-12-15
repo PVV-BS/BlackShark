@@ -11,6 +11,7 @@ implementation
 uses
     bs.test.canvas
   , bs.test.canvas.map
+  , bs.test.canvas.map.wide
   , bs.test.canvas.primitives
   , bs.test.font
   , bs.test.tesselator
@@ -77,6 +78,7 @@ initialization
     //RegisterTest(TBSTestTrueTypeSmiles);
     RegisterTest(TBSTestCanvasMap);
     RegisterTest(TBSTest2dMap);
+    RegisterTest(TBSTest2dMapWide);
     RegisterTest(TBSTestCanvasLines);
 
   { Animation }

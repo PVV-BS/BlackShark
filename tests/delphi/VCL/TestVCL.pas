@@ -305,6 +305,7 @@ begin
     cbKernels.Items.Add(TRttiEnumerationType.GetName(sk));
   if Assigned(ViewPort.Renderer) then
     cbKernels.ItemIndex := int32(ViewPort.Renderer.KernelSSAA);
+  ViewPort.SetFocus;
 end;
 
 procedure TfrmMain.OnMouseDownRequest(const AData: BMouseData);

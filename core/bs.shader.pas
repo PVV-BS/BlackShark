@@ -249,19 +249,6 @@ type
     property Colors: PShaderParametr read FColors;
   end;
 
-  TBlackSharkColoredRGBAVertexesShader = class(TBlackSharkVertexOutShader)
-  private
-    { input variable }
-    FColors: PShaderParametr;
-  protected
-    function DoLinkLocations: boolean; override;
-  public
-    constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
-    class function DefaultName: string; override;
-    { input variable }
-    property Colors: PShaderParametr read FColors;
-  end;
-
   TBlackSharkStrokeCurveShader = class(TBlackSharkVertexOutShader)
   private
     { input uniform }
@@ -1729,26 +1716,6 @@ begin
   inherited;
   // Set the sampler texture unit to 0
   glUniform1i ( FTexSampler^.Location, 0 );
-end;
-
-{ TBlackSharkColoredRGBAVertexesShader }
-
-constructor TBlackSharkColoredRGBAVertexesShader.Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean);
-begin
-  inherited;
-  FColors := AddAttribute('a_color', stVec4, tsVertex);
-end;
-
-class function TBlackSharkColoredRGBAVertexesShader.DefaultName: string;
-begin
-  Result := 'ColoredRGBAVertexes';
-end;
-
-function TBlackSharkColoredRGBAVertexesShader.DoLinkLocations: boolean;
-begin
-  Result := inherited;
-  VertexComponentLocations[vcColor] := FColors^.Location;
-  VertexComponentTypes[vcColor] := FColors^.DataTypeGL;
 end;
 
 { TBlackSharkStrokeCurveShader }
