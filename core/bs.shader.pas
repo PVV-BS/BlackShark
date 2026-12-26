@@ -137,7 +137,7 @@ type
     constructor Create(const AName: string; const ADataVertex, ADataFragment: PAnsiChar; AMVPasUniform: Boolean); virtual;
     destructor Destroy; override;
     class function DefaultName: string; virtual;
-    class function InstancedObjectShaderClass: TBlackSharkShaderClass; virtual;
+    function InstancedObjectShaderClass: TBlackSharkShaderClass; virtual;
     function LoadShader: boolean;
     procedure Unload;
     procedure Reset;
@@ -336,6 +336,41 @@ type
     property TexCoord: PShaderParametr read FTexCoord;
   end;
 
+  TBlackSharkTexturedQuadsShader = class(TBlackSharkShader)
+  private
+    FTexSampler: PShaderParametr;
+  protected
+    function DoLinkLocations: boolean; override;
+  public
+    procedure UseProgram(AEnableAttrib: boolean); override;
+  end;
+
+  {
+    TBlackSharkTexturedSimpleQuadsShader - use for out quad from texture when VAO is not supported
+  }
+
+  TBlackSharkTexturedSimpleQuadsShader = class(TBlackSharkTexturedQuadsShader)
+  protected
+    function DoLinkLocations: boolean; override;
+  public
+    class function DefaultName: string; override;
+    function InstancedObjectShaderClass: TBlackSharkShaderClass; override;
+  end;
+
+  {
+    TBlackSharkInstancingTexturedQuadsShader
+
+    The shader is needed in order to output multiple textured instances
+    with a single glDrawElementsInstanced call using VAO
+  }
+
+  TBlackSharkInstancingTexturedQuadsShader = class(TBlackSharkTexturedQuadsShader)
+  protected
+    function DoLinkLocations: boolean; override;
+  public
+    class function DefaultName: string; override;
+  end;
+
   { Shader replaces a color texture through HLS (hue, lightness/intensity, saturation) parameters }
 
   TBlackSharkTexToColorHLSShader = class(TBlackSharkTextureOutShader)
@@ -376,7 +411,7 @@ type
   public
     constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
     class function DefaultName: string; override;
-    class function InstancedObjectShaderClass: TBlackSharkShaderClass; override;
+    function InstancedObjectShaderClass: TBlackSharkShaderClass; override;
   end;
 
   TBlackSharkVectorToSingleColorInstancedShader = class(TBlackSharkVectorToSingleColorShaderBase)
@@ -1007,9 +1042,9 @@ begin
   Params.Find(NameUniform, Result);
 end;
 
-class function TBlackSharkShader.InstancedObjectShaderClass: TBlackSharkShaderClass;
+function TBlackSharkShader.InstancedObjectShaderClass: TBlackSharkShaderClass;
 begin
-  Result := Self;
+  Result := TBlackSharkShader;
 end;
 
 function TBlackSharkShader.LinkUniformLocation(const UniformName: AnsiString): Glint;
@@ -1149,6 +1184,7 @@ begin
   Result^.Name := NameAttribute;
   Result^.TypeLocation := TShaderTypeLocations.slVertexAttribute;
   Result^.ParametrType := TypeAttribute;
+  Result^.TypeShader := TypeShader;
   Result^.DataTypeGL := SHADER_TYPE_TO_GL[TypeAttribute];
   FAttributes[TypeShader].Add(Result);
   Params.Items[NameAttribute] := Result;
@@ -1507,7 +1543,7 @@ begin
   Result := SHADER_SingleColor;
 end;
 
-class function TBlackSharkVectorToSingleColorShader.InstancedObjectShaderClass: TBlackSharkShaderClass;
+function TBlackSharkVectorToSingleColorShader.InstancedObjectShaderClass: TBlackSharkShaderClass;
 begin
   Result := TBlackSharkVectorToSingleColorInstancedShader;
 end;
@@ -1770,6 +1806,64 @@ begin
   Result := inherited;
   VertexComponentLocations[vcColor] := FColors^.Location;
   VertexComponentTypes[vcColor] := FColors^.DataTypeGL;
+end;
+
+{ TBlackSharkInstancingTexturedQuadsShader }
+
+class function TBlackSharkInstancingTexturedQuadsShader.DefaultName: string;
+begin
+  Result := SHADER_InstancingTexturedQuads;
+end;
+
+function TBlackSharkInstancingTexturedQuadsShader.DoLinkLocations: boolean;
+begin
+  AddInstanceAttribute('MVP', stMat4, tsVertex);
+  AddInstanceAttribute('a_halfSize', stVec2, tsVertex);
+  AddInstanceAttribute('a_texCoordPoint', stVec2, tsVertex);
+  AddInstanceAttribute('a_texCoordHalfSize', stVec2, tsVertex);
+  Result := inherited;
+end;
+
+{ TBlackSharkTexturedSimpleQuadsShader }
+
+class function TBlackSharkTexturedSimpleQuadsShader.DefaultName: string;
+begin
+  Result := 'InstancingTexturedQuads';
+end;
+
+function TBlackSharkTexturedSimpleQuadsShader.DoLinkLocations: boolean;
+var
+  vi: PShaderParametr;
+begin
+  AddUniform('MVP', stMat4, tsVertex);
+  AddUniform('halfSize', stVec2, tsVertex);
+  AddUniform('texCoordPoint', stVec2, tsVertex);
+  AddUniform('texCoordHalfSize', stVec2, tsVertex);
+  AddUniform('OFFSET_DIR', stVec2, tsVertex);
+  AddUniform('Opacity', stFloat, tsVertex);
+  vi := AddAttribute('a_vertexIndex', stFloat, tsVertex);
+  Result := inherited;
+  VertexComponentLocations[vcIndex] := vi^.Location;
+  VertexComponentTypes[vcIndex] := vi^.DataTypeGL;
+end;
+
+function TBlackSharkTexturedSimpleQuadsShader.InstancedObjectShaderClass: TBlackSharkShaderClass;
+begin
+  Result := TBlackSharkInstancingTexturedQuadsShader;
+end;
+
+{ TBlackSharkTexturedQuadsShader }
+
+function TBlackSharkTexturedQuadsShader.DoLinkLocations: boolean;
+begin
+  FTexSampler := AddUniform('s_texture', stSampler2D, tsFragment);
+  Result := inherited;
+end;
+
+procedure TBlackSharkTexturedQuadsShader.UseProgram(AEnableAttrib: boolean);
+begin
+  inherited;
+  glUniform1i ( FTexSampler^.Location, 0 );
 end;
 
 end.

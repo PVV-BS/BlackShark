@@ -41,9 +41,19 @@ uses
 
 type
 
-  { Sprite info from XML }
+  TTileKind = (
+    stBaseTerrain,
+    stBaseTerrainTransition
+  );
 
-  TSpriteInfo = record
+  TSideTransition = (
+    stRight,
+    stBottom
+  );
+
+  { Tile info from XML }
+
+  TTileInfo = record
     ID: string;
     Name: string;
     Row, Column: int32;
@@ -51,10 +61,16 @@ type
     Pivot: TVec2i;
     AlphaThreshold: int32;
     NonTransparentPixels: int32;
+    TileKind: TTileKind;
     TextureArea: PTextureArea;
+    FromId: string;
+    ToId: string;
+    Side: TSideTransition;
   end;
 
-  PSpriteInfo = ^TSpriteInfo;
+  PTileInfo = ^TTileInfo;
+
+  TTilesByKind = array[TTileKind] of TListVec<PTileInfo>;
 
   { Tileset collection from XML }
 
@@ -68,12 +84,12 @@ type
     FCoordinateOrigin: string;
     FLayout: string;
     FAlphaThreshold: int32;
-    FSprites: TListVec<PSpriteInfo>;
-    FSpritesByID: THashTable<string, PSpriteInfo>;
-    FSpritesByName: THashTable<string, PSpriteInfo>;
+    FTilesByKind: TTilesByKind;
+    FTiles: TListVec<PTileInfo>;
+    FTilesByID: THashTable<string, PTileInfo>;
+    FTilesByName: THashTable<string, PTileInfo>;
     FTexture: IBlackSharkTexture;
-    procedure LoadSpritesFromXML(ASprites: TheXmlNode);
-    procedure CalcSpriteRect(AInfo: PSpriteInfo; AGridWidth, AGridHeight: int32);
+    procedure CalcTileRect(AInfo: PTileInfo; AGridWidth, AGridHeight: int32);
   public
     constructor Create;
     destructor Destroy; override;
@@ -81,16 +97,17 @@ type
     function LoadFromStream(AStream: TStream): boolean;
     function LoadFromXML(AXML: TheXmlWriter): boolean;
 
-    function FindSpriteByID(const AID: string): PSpriteInfo;
-    function FindSpriteByName(const AName: string): PSpriteInfo;
-    function GetSpriteByIndex(AIndex: int32): PSpriteInfo;
-    function GetSpritesCount: int32;
+    function FindTileByID(const AID: string): PTileInfo;
+    function FindTileByName(const AName: string): PTileInfo;
+    function GetTileByIndex(AIndex: int32): PTileInfo;
+    function GetTilesCount: int32;
 
     property Name: string read FName;
     property Image: string read FImage;
     property Width: int32 read FWidth;
     property Height: int32 read FHeight;
-    property Sprites: TListVec<PSpriteInfo> read FSprites;
+    property Tiles: TListVec<PTileInfo> read FTiles;
+    property TilesByKind: TTilesByKind read FTilesByKind;
     property Texture: IBlackSharkTexture read FTexture;
   end;
 
@@ -128,7 +145,7 @@ var
 
 { TTilesetCollection }
 
-procedure TTilesetCollection.CalcSpriteRect(AInfo: PSpriteInfo; AGridWidth, AGridHeight: int32);
+procedure TTilesetCollection.CalcTileRect(AInfo: PTileInfo; AGridWidth, AGridHeight: int32);
 var
   GridX, GridY: int32;
 begin
@@ -136,144 +153,143 @@ begin
   GridX := (AInfo.Column - 1) * AGridWidth;
   GridY := (AInfo.Row - 1) * AGridHeight;
 
-  // Set sprite rect relative to grid cell
+  // Set Tile rect relative to grid cell
   AInfo.Bounds.X := GridX + AInfo.Bounds.X;
   AInfo.Bounds.Y := GridY + AInfo.Bounds.Y;
 end;
 
 constructor TTilesetCollection.Create;
+var
+  kind: TTileKind;
 begin
-  FSprites := TListVec<PSpriteInfo>.Create(nil);
-  FSpritesByID := THashTable<string, PSpriteInfo>.Create(GetHashBlackSharkS, StrCmpBool);
-  FSpritesByName := THashTable<string, PSpriteInfo>.Create(GetHashBlackSharkS, StrCmpBool);
+  FTiles := TListVec<PTileInfo>.Create(nil);
+  FTilesByID := THashTable<string, PTileInfo>.Create(GetHashBlackSharkS, StrCmpBool);
+  FTilesByName := THashTable<string, PTileInfo>.Create(GetHashBlackSharkS, StrCmpBool);
+  for kind := low(TTileKind) to high(TTileKind) do
+  begin
+    FTilesByKind[kind] := TListVec<PTileInfo>.Create;
+  end;
 end;
 
 destructor TTilesetCollection.Destroy;
 var
   i: int32;
-  PInfo: PSpriteInfo;
+  info: PTileInfo;
+  kind: TTileKind;
 begin
-  for i := 0 to FSprites.Count - 1 do
+  for i := 0 to FTiles.Count - 1 do
   begin
-    PInfo := FSprites.Items[i];
-    if Assigned(PInfo) then
-      Dispose(PInfo);
+    Dispose(FTiles.Items[i]);
   end;
-  FSprites.Free;
-  FSpritesByID.Free;
-  FSpritesByName.Free;
+  for kind := low(TTileKind) to high(TTileKind) do
+  begin
+    FTilesByKind[kind].Free;
+  end;
+  FTiles.Free;
+  FTilesByID.Free;
+  FTilesByName.Free;
   inherited;
 end;
 
-function TTilesetCollection.GetSpriteByIndex(AIndex: int32): PSpriteInfo;
+function TTilesetCollection.GetTileByIndex(AIndex: int32): PTileInfo;
 begin
-  if (AIndex < 0) or (AIndex >= FSprites.Count) then
+  if (AIndex < 0) or (AIndex >= FTiles.Count) then
     exit(nil);
-  Result := FSprites.Items[AIndex];
+  Result := FTiles.Items[AIndex];
 end;
 
-function TTilesetCollection.GetSpritesCount: int32;
+function TTilesetCollection.GetTilesCount: int32;
 begin
-  Result := FSprites.Count;
+  Result := FTiles.Count;
 end;
 
 function TTilesetCollection.LoadFromXML(AXML: TheXmlWriter): boolean;
 var
-  spriteSheet, spritesNode, spriteNode, boundsNode, pivotNode, alphaNode: TheXmlNode;
+  TileSheet, TilesNode, TileNode, boundsNode, pivotNode, alphaNode: TheXmlNode;
   i: int32;
-  PInfo: PSpriteInfo;
-  GridWidth, GridHeight: int32;
+  PInfo: PTileInfo;
   LayoutParts: TArray<string>;
-  Columns, Rows: int32;
   textArea: PTextureArea;
+  category: string;
 begin
   Result := false;
 
-  // Find spriteSheet node
-  spriteSheet := AXML.Root;
-  if not Assigned(spriteSheet) or (spriteSheet.Name <> 'spriteSheet') then
+  // Find TileSheet node
+  TileSheet := AXML.Root;
+  if not Assigned(TileSheet) then
     exit;
 
-  // Read spriteSheet attributes
-  FName := spriteSheet.GetAttribute('name', '');
-  FImage := spriteSheet.GetAttribute('image', '');
-  FWidth := spriteSheet.GetAttribute('width', 0);
-  FHeight := spriteSheet.GetAttribute('height', 0);
-  FFormat := spriteSheet.GetAttribute('format', '');
-  FColorMode := spriteSheet.GetAttribute('colorMode', '');
-  FCoordinateOrigin := spriteSheet.GetAttribute('coordinateOrigin', '');
-  FLayout := spriteSheet.GetAttribute('layout', '');
-  FAlphaThreshold := spriteSheet.GetAttribute('alphaThreshold', 10);
+  // Read TileSheet attributes
+  FName := TileSheet.GetAttribute('name', '');
+  FImage := TileSheet.GetAttribute('image', '');
+  FWidth := TileSheet.GetAttribute('width', 0);
+  FHeight := TileSheet.GetAttribute('height', 0);
+  FFormat := TileSheet.GetAttribute('format', '');
+  FColorMode := TileSheet.GetAttribute('colorMode', '');
+  FCoordinateOrigin := TileSheet.GetAttribute('coordinateOrigin', '');
+  FLayout := TileSheet.GetAttribute('layout', '');
+  FAlphaThreshold := TileSheet.GetAttribute('alphaThreshold', 10);
 
   // Pre-load texture
-  textArea := BSTextureManager.LoadTexture(ExtractFilePath(AXML.URL) + FImage, false, true);
+  textArea := BSTextureManager.LoadTexture(ExtractFilePath(AXML.URL) + FImage, false, false);
   if Assigned(textArea) then
     FTexture := textArea.Texture
   else
     raise Exception.Create('File texture not loaded');
 
-  // Parse layout to get columns and rows
-  Columns := 0;
-  Rows := 0;
-  if FLayout <> '' then
+  // Find Tiles node
+  TilesNode := TileSheet.FindChildNode('Tiles', false);
+  if not Assigned(TilesNode) then
   begin
-    // Layout format: "N columns by M rows"
-    // Split by space manually
-    LayoutParts := FLayout.Split([' ']);
-    for i := Low(LayoutParts) to High(LayoutParts) do
-    begin
-      if SameText(LayoutParts[i], 'columns') then
-      begin
-        if i > 0 then
-          Columns := StrToIntDef(LayoutParts[i - 1], 0);
-      end
-      else if SameText(LayoutParts[i], 'rows') then
-      begin
-        if i > 0 then
-          Rows := StrToIntDef(LayoutParts[i - 1], 0);
-      end;
-    end;
+    TilesNode := TileSheet.FindChildNode('tiles', false);
+    if not Assigned(TilesNode) then
+      exit;
   end;
 
-  if (Columns <= 0) or (Rows <= 0) then
+  // Load all Tiles
+  for i := 0 to TilesNode.CountChilds - 1 do
   begin
-    BSWriteMsg('TTilesetCollection.LoadFromXML', 'Invalid layout: ' + FLayout);
-    exit;
-  end;
-
-  GridWidth := FWidth div Columns;
-  GridHeight := FHeight div Rows;
-
-  // Find sprites node
-  spritesNode := spriteSheet.FindChildNode('sprites', false);
-  if not Assigned(spritesNode) then
-    exit;
-
-  // Load all sprites
-  for i := 0 to spritesNode.CountChilds - 1 do
-  begin
-    spriteNode := spritesNode.Childs[i];
-    if UpperCase(spriteNode.Name) <> 'SPRITE' then
-      continue;
+    TileNode := TilesNode.Childs[i];
 
     New(PInfo);
-    FillChar(PInfo^, SizeOf(TSpriteInfo), 0);
+    FillChar(PInfo^, SizeOf(TTileInfo), 0);
 
-    PInfo.ID := spriteNode.GetAttribute('id', '');
-    PInfo.Name := spriteNode.GetAttribute('name', '');
-    PInfo.Row := spriteNode.GetAttribute('row', 1) - 1;
-    PInfo.Column := spriteNode.GetAttribute('column', 1) - 1;
+    PInfo.ID := TileNode.GetAttribute('id', '');
+    PInfo.Name := TileNode.GetAttribute('name', '');
+    PInfo.Row := TileNode.GetAttribute('row', 1) - 1;
+    PInfo.Column := TileNode.GetAttribute('column', 1) - 1;
 
     // Parse bounds
-    boundsNode := spriteNode.FindChildNode('bounds', false);
-    PInfo.Bounds.X := boundsNode.GetAttribute('x', 0);
-    PInfo.Bounds.Y := boundsNode.GetAttribute('y', 0);
-    PInfo.Bounds.Width := boundsNode.GetAttribute('width', 0);
-    PInfo.Bounds.Height := boundsNode.GetAttribute('height', 0);
+    boundsNode := TileNode.FindChildNode('bounds', false);
+    if Assigned(boundsNode) then
+    begin
+      PInfo.Bounds.X := boundsNode.GetAttribute('x', 0);
+      PInfo.Bounds.Y := boundsNode.GetAttribute('y', 0);
+      PInfo.Bounds.Width := boundsNode.GetAttribute('width', 0);
+      PInfo.Bounds.Height := boundsNode.GetAttribute('height', 0);
+    end else
+    begin
+      PInfo.Bounds.X := TileNode.GetAttribute('x', 0)+1;
+      PInfo.Bounds.Y := TileNode.GetAttribute('y', 0)+1;
+      PInfo.Bounds.Width := TileNode.GetAttribute('width', 0)-2;
+      PInfo.Bounds.Height := TileNode.GetAttribute('height', 0)-2;
+    end;
     PInfo.TextureArea := FTexture.GenFrameUV(PInfo.Bounds.X, FTexture.Picture.Height - PInfo.Bounds.Y - PInfo.Bounds.Height, PInfo.Bounds.Width, PInfo.Bounds.Height);
 
+    category := TileNode.GetAttribute('category', 'base');
+    if category = 'base' then
+    begin
+      PInfo.TileKind := TTileKind.stBaseTerrain;
+    end else
+    if category = 'transition' then
+    begin
+      PInfo.TileKind := TTileKind.stBaseTerrainTransition;
+      PInfo.FromId := TileNode.GetAttribute('fromId', '');
+      PInfo.ToId := TileNode.GetAttribute('toId', '');
+    end;
+
     // Parse pivot
-    pivotNode := spriteNode.FindChildNode('pivot', false);
+    pivotNode := TileNode.FindChildNode('pivot', false);
     if Assigned(pivotNode) then
     begin
       PInfo.Pivot.X := pivotNode.GetAttribute('x', 0);
@@ -281,7 +297,7 @@ begin
     end;
 
     // Parse alpha info
-    alphaNode := spriteNode.FindChildNode('alphaInfo', false);
+    alphaNode := TileNode.FindChildNode('alphaInfo', false);
     if Assigned(alphaNode) then
     begin
       PInfo.AlphaThreshold := alphaNode.GetAttribute('threshold', 10);
@@ -289,12 +305,13 @@ begin
     end;
 
     // Calculate absolute bounds in texture
-    //CalcSpriteRect(PInfo, GridWidth, GridHeight);
+    //CalcTileRect(PInfo, GridWidth, GridHeight);
 
     // Add to collections
-    FSprites.Add(PInfo);
-    FSpritesByID.Items[PInfo.ID] := PInfo;
-    FSpritesByName.Items[PInfo.Name] := PInfo;
+    FTilesByKind[PInfo.TileKind].Add(PInfo);
+    FTiles.Add(PInfo);
+    FTilesByID.Items[PInfo.ID] := PInfo;
+    FTilesByName.Items[PInfo.Name] := PInfo;
   end;
 
   Result := true;
@@ -325,19 +342,14 @@ begin
   end;
 end;
 
-procedure TTilesetCollection.LoadSpritesFromXML(ASprites: TheXmlNode);
+function TTilesetCollection.FindTileByID(const AID: string): PTileInfo;
 begin
-  // Legacy method - kept for compatibility
+  FTilesByID.Find(AID, Result);
 end;
 
-function TTilesetCollection.FindSpriteByID(const AID: string): PSpriteInfo;
+function TTilesetCollection.FindTileByName(const AName: string): PTileInfo;
 begin
-  FSpritesByID.Find(AID, Result);
-end;
-
-function TTilesetCollection.FindSpriteByName(const AName: string): PSpriteInfo;
-begin
-  FSpritesByName.Find(AName, Result);
+  FTilesByName.Find(AName, Result);
 end;
 
 { TTilesetManager }
@@ -351,15 +363,12 @@ end;
 destructor TTilesetManager.Destroy;
 var
   bucket: THashTable<string, TTilesetCollection>.TBucket;
-  Tileset: TTilesetCollection;
 begin
   if FTilesets.GetFirst(bucket) then
     repeat
-      Tileset := bucket.Value;
       bucket.Value.Free;
     until not FTilesets.GetNext(bucket);
   FTilesets.Free;
-
   FTextures.Free;
   inherited;
 end;
@@ -427,11 +436,9 @@ end;
 procedure TTilesetManager.Clear;
 var
   bucket: THashTable<string, TTilesetCollection>.TBucket;
-  Tileset: TTilesetCollection;
 begin
   if FTilesets.GetFirst(bucket) then
     repeat
-      Tileset := bucket.Value;
       bucket.Value.Free;
     until not FTilesets.GetNext(bucket);
   FTilesets.Clear();

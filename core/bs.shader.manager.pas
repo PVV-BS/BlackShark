@@ -114,13 +114,18 @@ end;
 class function BSShaderManager.Load(const AName: string; AShaderClass: TBlackSharkShaderClass; AMVPasUniform: boolean = true): IBlackSharkShader;
 var
   name: string;
+  basePath: string;
 begin
   if AName = '' then
     name := AShaderClass.DefaultName
   else
     name := AName;
 
-  Result := Load(AppPath + 'Shaders' + PathDelim + name + '.vsh', AppPath + 'Shaders' + PathDelim + name + '.fsh', AShaderClass, AMVPasUniform);
+  basePath := AppPath + 'Shaders' + PathDelim + name;
+  if not FileExists(basePath + '.vsh') then
+    basePath := basePath + '.ins';
+
+  Result := Load(basePath + '.vsh', basePath + '.fsh', AShaderClass, AMVPasUniform);
 end;
 
 class procedure BSShaderManager.RegisterShader(AShaderClass: TBlackSharkShaderClass);
@@ -268,6 +273,7 @@ initialization
   BSShaderManager.RegisterShader(TBlackSharkTextureOutShader);
   BSShaderManager.RegisterShader(TBlackSharkVectorToDoubleColorShader);
   BSShaderManager.RegisterShader(TBlackSharkVectorToSingleColorShader);
+  BSShaderManager.RegisterShader(TBlackSharkTexturedSimpleQuadsShader);
   BSShaderManager.RegisterShader(TTextFromTextureShader);
   BSShaderManager.RegisterShader(TBlackSharkColoredVertexesShader);
   BSShaderManager.RegisterShader(TBlackSharkLayoutShader);

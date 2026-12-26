@@ -249,7 +249,6 @@ type
     procedure UnlinkSceneEvents;
     {$endregion scene events}
     procedure UpdateAllLastMVP;
-    procedure UpdateLastMVP(AInstance: PRendererGraphicInstance); //inline;
     procedure CalcFPS; inline;
     procedure CheckUnderMouseInstance(ANewInstance: PRendererGraphicInstance; X, Y: int32; Shift: TBSShiftState; Buttons: TBSMouseButtons);
     procedure StrictHitTest(const AData: PGraphicInstance);
@@ -340,6 +339,8 @@ type
     procedure Restore; virtual;
     function Intersects(Instance: PGraphicInstance; const ScreenRect: TRectBSf; Exact: boolean): boolean;
 
+    procedure UpdateInstanceLastMVP(AInstance: PRendererGraphicInstance); inline;
+
     procedure BeginDragInstance(X, Y: int32; Instance: PRendererGraphicInstance; CheckDragParent: boolean);
     procedure DragSelected(const NewMousePos: TVec2i);
     procedure DropDragInstance(Instance: PRendererGraphicInstance);
@@ -362,9 +363,10 @@ type
     function ScreenPositionToScene(const Pos: TVec2i; Layer: int32 = 0): TVec3f; overload;
     function ScreenPositionToScene(const Pos: TVec2f; Layer: int32 = 0): TVec3f; overload;
     function ScreenPositionToScene(X, Y: BSFloat; Layer: int32 = 0): TVec3f; overload;
-    { return a point projection on screen }
+    { return a point projection on screen relative left-top corn }
     function ScenePositionToScreenf(const V: TVec3f): TVec2f; overload;
     function ScenePositionToScreenf(const AInstance: PGraphicInstance): TVec2f; overload;
+    function ScenePositionToAbsolute2d(const Position: TVec3f): TVec2f; overload;
     { return a point projection on screen in 3d }
     function ScenePositionToScreen3D(const v: TVec3f): TVec3f;
     { screen position (Near Plane Frustum) to dependency frustum position }
@@ -484,6 +486,9 @@ uses
   , bs.geometry
   , bs.mesh
   , bs.shader.manager
+  {$ifdef PRF_ON}
+  , bs.profiler
+  {$endif}
   ;
 
 function InstanceKey(Instance: PRendererGraphicInstance): TKeySortInstance; inline;
@@ -786,17 +791,6 @@ begin
       glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     end;
   end;
-  //glEnable(GL_BLEND);
-  //glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-  //!!!glBlendFunc(GL_ONE, GL_ZERO);
-
-  //glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendFuncSeparate(GL_ONE, GL_DST_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  // !!!glBlendFuncSeparate(GL_SRC_COLOR, GL_DST_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendEquation(GL_FUNC_ADD);
 end;
 
 procedure TBlackSharkRenderer.DoEventInstanceAfterKeyChange(Instance: PRendererGraphicInstance);
@@ -855,11 +849,7 @@ end;
 
 procedure TBlackSharkRenderer.DoEventInstanceTransform(AData: PRendererGraphicInstance);
 begin
-
-  AData.ChangeLastMVP := AData.Instance.ChangeModelMatrix;
-
-  UpdateLastMVP(AData);
-
+  UpdateInstanceLastMVP(AData);
   CheckInstanceHitIntoFrustum(AData);
 end;
 
@@ -1036,8 +1026,6 @@ begin
 
   if Assigned(FScene) then
   begin
-    // TODO:
-    // FScene.StrictHitTest := StrictHitTest;
     OnAdjustFrustum;
     LinkSceneEvents;
   end;
@@ -1291,7 +1279,6 @@ begin
   {$ifdef DEBUG_BS}
   BSWriteMsg('TBlackSharkRenderer.ResizeViewPort.' + Caption, 'NewWidth: ' + IntToStr(NewWidth) + '; NewHeight: ' + IntToStr(NewHeight));
   {$endif}
-  //EventsManager.SendMessage('TBlackSharkRenderer.ResizeWindow', 'Width: '+IntToStr(NewWidth)+'; Height: ' + IntToStr(NewHeight));
   s.x := NewWidth / FirstSize.x;
   s.y := NewHeight / FirstSize.y;
   FScaleScreenLastDelta := s - FScaleScreen;
@@ -1380,13 +1367,26 @@ end;
 
 function TBlackSharkRenderer.CheckInstanceHitIntoFrustum(Instance: PRendererGraphicInstance): boolean;
 begin
+  if Instance.Instance.Owner.PersistenceVisibility = pvAlwaysVisible then
+  begin
+    if not Instance.Visible then
+      SetVisibleInstance(Instance, true);
+    exit(true);
+  end else
+  if Instance.Instance.Owner.PersistenceVisibility = pvAlwaysInvisible then
+  begin
+    if Instance.Visible then
+      SetVisibleInstance(Instance, false);
+    exit(false);
+  end;
+
   if Assigned(Instance.Instance.Owner.Mesh) then
   begin
     if Instance.Visible then
       DoEventInstanceBeforeKeyChange(Instance);
     // check intersect with frustum
-    if (Instance.Instance.Hidden) or (FFrustum.BoxCollision(Instance.Instance.BoundingBox, Instance.Instance.Owner.Mesh,
-      Instance.Instance.ProdStackModelMatrix, Instance.DistanceToScreen) = coOutside) then
+    if (FFrustum.BoxCollision(Instance.Instance.BoundingBox, Instance.Instance.Owner.Mesh,
+        Instance.Instance.ProdStackModelMatrix, Instance.DistanceToScreen) = coOutside) then
     begin
       Result := false;
       if Instance.Visible then
@@ -1908,10 +1908,6 @@ begin
   if Assigned(Instance^.Selected) = AValue then
     exit;
 
-  {$ifdef DEBUG_BS}
-  BSWriteMsg('TBlackSharkRenderer.SetSelectedInstance: ' + BoolToStr(AValue, true), 'Max.x: ' + FloatToStr(Instance.Instance.Owner.Mesh.FBoundingBox.Max.x) + '; Max.y: ' + FloatToStr(Instance.Instance.Owner.Mesh.FBoundingBox.Max.x));
-  {$endif}
-
   if AValue then
     Instance.Selected := FSelectedInstances.PushToEnd(Instance)
   else
@@ -2000,7 +1996,7 @@ end;
 
 procedure TBlackSharkRenderer.SetVisibleInstance(Instance: PRendererGraphicInstance; AValue: boolean);
 begin
-  if (Instance.Visible = AValue) then // or (Instance.Instance.Owner.Mesh = nil)
+  if (Instance.Visible = AValue) then
     exit;
   Instance.Visible := AValue;
   if AValue then
@@ -2021,7 +2017,13 @@ procedure TBlackSharkRenderer.StrictHitTest(const AData: PGraphicInstance);
 var
   d: BSFloat;
   inst: PRendererGraphicInstance;
+{$ifdef PRF_ON}
+  tcounter: uint64;
+{$endif}
 begin
+  {$ifdef PRF_ON}
+  tcounter := TBTimer.CurrentTime.Counter;
+  {$endif}
   inc(FLastCountSelectedByTree);
   if FExactMesureDistanceToBB then
     { more exact }
@@ -2031,8 +2033,7 @@ begin
 
   inst := FInstances.Items[AData.Index];
   // update ProdStackModelMatrix and LastMVP
-  UpdateLastMVP(inst);
-  inc(inst^.ChangeLastMVP);
+  UpdateInstanceLastMVP(inst);
   if inst^.Visible then
   begin
     DoEventInstanceBeforeKeyChange(inst);
@@ -2044,10 +2045,13 @@ begin
   begin
     inst.DistanceToScreen := d;
     // new visible unit
-    if not inst.Instance.Hidden then
+    if not inst.Instance.Owner.Hidden then
       SetVisibleInstance(inst, true);
   end;
 
+  {$ifdef PRF_ON}
+  SendMetric('TBlackSharkRenderer.StrictHitTest', TBTimer.CurrentTime.Counter - tcounter);
+  {$endif}
 end;
 
 procedure TBlackSharkRenderer.UnlinkSceneEvents;
@@ -2074,36 +2078,12 @@ begin
   begin
     inst := FInstances.Items[i];
     if Assigned(inst) then
-    begin
-      inc(inst.ChangeLastMVP);
-      UpdateLastMVP(inst);
-    end;
+      UpdateInstanceLastMVP(inst);
   end;
 end;
 
-procedure TBlackSharkRenderer.UpdateLastMVP(AInstance: PRendererGraphicInstance);
-{var
-  mvp: TMatrix4f;     }
+procedure TBlackSharkRenderer.UpdateInstanceLastMVP(AInstance: PRendererGraphicInstance);
 begin
-  {if (FScalePerimeterScreen <> 1.0) and (AInstance.Instance.Owner.ServiceScale <> 1.0) then
-  begin
-    mvp.V[0] := AInstance.Instance.ProdStackModelMatrix.V[0]*FScalePerimeterScreen;
-    mvp.V[1] := AInstance.Instance.ProdStackModelMatrix.V[1]*FScalePerimeterScreen;
-    mvp.V[2] := AInstance.Instance.ProdStackModelMatrix.V[2]*FScalePerimeterScreen;
-    mvp.V[3] := AInstance.Instance.ProdStackModelMatrix.V[3];
-
-    mvp.V[4] := AInstance.Instance.ProdStackModelMatrix.V[4]*FScalePerimeterScreen;
-    mvp.V[5] := AInstance.Instance.ProdStackModelMatrix.V[5]*FScalePerimeterScreen;
-    mvp.V[6] := AInstance.Instance.ProdStackModelMatrix.V[6]*FScalePerimeterScreen;
-    mvp.V[7] := AInstance.Instance.ProdStackModelMatrix.V[7];
-
-    mvp.V[8] := AInstance.Instance.ProdStackModelMatrix.V[8]*FScalePerimeterScreen;
-    mvp.V[9] := AInstance.Instance.ProdStackModelMatrix.V[9]*FScalePerimeterScreen;
-    mvp.V[10] := AInstance.Instance.ProdStackModelMatrix.V[10]*FScalePerimeterScreen;
-    mvp.V[11] := AInstance.Instance.ProdStackModelMatrix.V[11];
-    mvp.M3 := AInstance.Instance.ProdStackModelMatrix.M3;
-    AInstance.LastMVP := mvp * FFrustum.LastViewProjMat;
-  end else  }
   if AInstance.Instance.Owner.OrthogonalProjection then
     AInstance.LastMVP := AInstance.Instance.ProdStackModelMatrix * FFrustum.LastOrthoViewProjMat
   else
@@ -2349,9 +2329,6 @@ begin
   if not Assigned(Instance^._VisibleNode) then
     Instance^._VisibleNode := FVisibleGI.PushToEnd(Instance);
 
-  if Instance.Instance.Owner.BanDraw then
-    exit;
-
   { doesn't draw a transparent object }
   //if (Instance.Instance.Owner.Opacity = 0) then
   //  exit;
@@ -2436,9 +2413,9 @@ begin
       glDisable(GL_DEPTH_TEST);
     end;
 
-    LastDrawGI.BeforeDraw(LastDrawGI);
   end;
 
+  LastDrawGI.BeforeDraw(LastDrawGI);
   LastDrawGI.DrawInstance(Instance);
   LastDrawGI.AfterDraw(LastDrawGI);
 
@@ -2675,7 +2652,14 @@ begin
 end;
 
 procedure TBlackSharkRenderer.OnChangeFrustum;
+{$ifdef PRF_ON}
+var
+  tcounter: uint64;
+{$endif}
 begin
+  {$ifdef PRF_ON}
+  tcounter := TBTimer.CurrentTime.Counter;
+  {$endif}
   //if Drawing then
   //  raise Exception.Create('Call OnChangeFrustum and Draw simultaneously');
 
@@ -2694,14 +2678,26 @@ begin
       SetVisibleInstance(FVisibleGI.ItemListFirst.Item, false);
     end else
     begin
-      UpdateLastMVP(FVisibleGI.ItemListFirst.Item);
-      inc(FVisibleGI.ItemListFirst.Item.ChangeLastMVP);
+      UpdateInstanceLastMVP(FVisibleGI.ItemListFirst.Item);
       FVisibleGI.Remove(FVisibleGI.ItemListFirst.Item._VisibleNode);
     end;
   end;
 
   FEventMoveFrustum.Send(Self);
   FEventAfterEventMoveFrustum.Send(Self);
+  {$ifdef PRF_ON}
+  SendMetric('TBlackSharkRenderer.OnChangeFrustum', TBTimer.CurrentTime.Counter - tcounter);
+  {$endif}
+end;
+
+function TBlackSharkRenderer.ScenePositionToAbsolute2d(const Position: TVec3f): TVec2f;
+var
+  vp: TVec3f;
+  d: BSFloat;
+begin
+  vp := PlanePointProjection(FFrustum.Frustum.P[TBoxPlanes.bpNear], Position, d);
+  Result.x := vp.x*BSConfig.VoxelSizeInv;
+  Result.y := vp.y*BSConfig.VoxelSizeInv;
 end;
 
 function TBlackSharkRenderer.ScenePositionToScreen3D(const v: TVec3f): TVec3f;
@@ -2733,26 +2729,18 @@ var
   b: boolean;
   d: BSFloat;
 begin
-  //vp := PlaneCrossProduct(FFrustum.FFrustum.P[TFrustumPlane.fpNear], v, FFrustum.Direction, b, d);
   dir := VecNormalize(v - FFrustum.Position);
-  //vp := PlaneCrossProduct(FFrustum.FFrustum.P[TFrustumPlane.fpNear], v,  FFrustum.Direction, b, d);   // ,
-  vp := PlaneCrossProduct(FFrustum.Frustum.P[TBoxPlanes.bpNear], Frustum.Position, dir, b, d);   // ,
+  vp := PlaneCrossProduct(FFrustum.Frustum.P[TBoxPlanes.bpNear], Frustum.Position, dir, b, d);
   if b then
   begin
-    //GetProjectionPoint(FFrustum.FPoints[TPointsFrustum.pfLTN],
-    //pr := vp;
     GetProjectionPoint(FFrustum.EdgeNearTopNormalize, FFrustum.FPoints[TPointsFrustum.pfRTN], d, vp);
-    //d := VecLen(pr - vp);
     Result.x := (1.0 - d / FFrustum.NearPlaneWidth) * FWindowWidth;
-    //pr := vp;
-    //d := VecLen(pr - vp);
     GetProjectionPoint(FFrustum.EdgeNearLeftNormalize, FFrustum.FPoints[TPointsFrustum.pfLTN], d, vp);
     Result.y := (d / FFrustum.NearPlaneHeight) * FWindowHeight;
   end else
   begin
     Result := vec2(0.0, 0.0);
   end;
-  //PlaneCrossProduct(FFrustum.FFrustum.P[TFrustumPlane.fpNear], v, FFrustum.Direction, b, d);
 end;
 
 function TBlackSharkRenderer.ScreenPosition: TVec3f;

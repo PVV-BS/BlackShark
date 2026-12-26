@@ -357,7 +357,7 @@ begin
     until not usedInd.Exists(ind);
 
     usedInd.Items[ind] := ind;
-    InstanceAttrs.Add(TInstanceAttr.Create(Instancing.CPUInstanceAttributes.Items[ind], dir, vel));
+    InstanceAttrs.Add(TInstanceAttr.Create(Instancing.Instance[ind], dir, vel));
   end;
   usedInd.Free;
 end;
@@ -404,7 +404,7 @@ begin
   for i := 0 to InstanceAttrs.Count - 1 do
   begin
     attr := InstanceAttrs.Items[i];
-    pos := Instancing.Position2d[attr.Instance.IndexInGpuBuf];
+    pos := Instancing.Position2d[attr.Instance.Index];
     pos := vec2(pos.x + (attr.Velocity * attr.Dir.x), pos.y + (attr.Velocity * attr.Dir.y));
     if (pos.x >= Renderer.WindowWidth) or (pos.x <= 0) or (pos.y <= 0) or (pos.y >= Renderer.WindowHeight) then
     begin
@@ -425,7 +425,7 @@ begin
       end;
       InstanceAttrs.Items[i] := attr;
     end;
-    Instancing.Position2d[attr.Instance.IndexInGpuBuf] := pos;
+    Instancing.Position2d[attr.Instance.Index] := pos;
   end;
   Instancing.EndUpdate;
 

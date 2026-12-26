@@ -204,7 +204,7 @@ procedure TBScrollBar.OnSliderMouseUp(const Data: BMouseData);
 begin
   FIsMouseDownOnSlider := false;
   FCanvas.Renderer.BanResetSelected := false;
-  FCanvas.Renderer.Scene.InstanceSetSelected(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance, false);
+  PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.IsSelected := false;
 end;
 
 procedure TBScrollBar.OnWaitTime(const AValue: BSFloat);

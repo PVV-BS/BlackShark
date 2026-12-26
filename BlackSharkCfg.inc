@@ -1,5 +1,9 @@
 {$define DEBUG_BS}
 
+{$ifdef DEBUG_BS}
+  {.$define PRF_ON}
+{$endif}
+
 {$ifdef ANDROID}
   {$define DBG_IO}
   {$define SingleWinOnly}

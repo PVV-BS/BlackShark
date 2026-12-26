@@ -90,7 +90,8 @@ type
     FSelectIteration: int32;
     FCount: int32;
   public
-    constructor Create(Dimensions: uint8);
+    constructor Create(Dimensions: uint8); overload;
+    constructor Create(Dimensions: uint8; ListSelectionCmp: TListVec<T>.TListComparatorItems); overload;
     destructor Destroy; override;
     procedure Add(const AData: T; AVectorMinMax: PKDMinMax); overload;
     procedure Update(const AData: T; AOldMinMax, ANewMinMax: PKDMinMax); overload;
@@ -107,14 +108,16 @@ type
 
   T1DTree<T> = class (TKDTree<T>)
   public
-    constructor Create;
+    constructor Create; overload;
+    constructor Create(ListSelectionCmp: TListVec<T>.TListComparatorItems); overload;
     procedure Add(const AData: T; APoint: Double); overload;
     function Select(AViewportMin, AViewportMax: double): TListVec<T>; overload;
   end;
 
   T2DTree<T> = class (TKDTree<T>)
   public
-    constructor Create;
+    constructor Create; overload;
+    constructor Create(ListSelectionCmp: TListVec<T>.TListComparatorItems); overload;
     procedure Add(const AData: T; APoint: TVec2f); overload;
     procedure Add(const AData: T; const ABox: TBox2d); overload;
     procedure Delete(const AData: T; const ABox: TBox2d); overload;
@@ -179,7 +182,7 @@ begin
   end;
 end;
 
-constructor TKDTree<T>.Create(Dimensions: uint8);
+constructor TKDTree<T>.Create(Dimensions: uint8; ListSelectionCmp: TListVec<T>.TListComparatorItems);
 var
   i: Integer;
 begin
@@ -192,9 +195,14 @@ begin
     FAvlTree[i] := TAvlMultiTreeDouble.Create(KeyCmp, @ValueCmp);
     FAvlTree[i].OnDeleteValue := OnValueDelete;
   end;
-  FListSelection := TListVec<T>.Create;
+  FListSelection := TListVec<T>.Create(ListSelectionCmp);
   FSelectionConsumer := SelectionConsumer;
   FFreeSelectors := TListVec<PInteger>.Create;
+end;
+
+constructor TKDTree<T>.Create(Dimensions: uint8);
+begin
+  Create(Dimensions, TListVec<T>.TListComparatorItems(nil));
 end;
 
 function TKDTree<T>.GetCount: int32;
@@ -385,6 +393,11 @@ begin
   inherited Create(1);
 end;
 
+constructor T1DTree<T>.Create(ListSelectionCmp: TListVec<T>.TListComparatorItems);
+begin
+  inherited Create(1, ListSelectionCmp);
+end;
+
 function T1DTree<T>.Select(AViewportMin, AViewportMax: double): TListVec<T>;
 var
   vp: TVec2d;
@@ -409,6 +422,11 @@ end;
 procedure T2DTree<T>.Add(const AData: T; const ABox: TBox2d);
 begin
   Add(AData, @ABox.Min);
+end;
+
+constructor T2DTree<T>.Create(ListSelectionCmp: TListVec<T>.TListComparatorItems);
+begin
+  inherited Create(2, ListSelectionCmp);
 end;
 
 constructor T2DTree<T>.Create;

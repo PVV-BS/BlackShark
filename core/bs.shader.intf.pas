@@ -219,6 +219,7 @@ const
   SHADER_TextureReplaceColor = 'TextureReplaceColor';
   SHADER_DoubleColor = 'DoubleColor';
   SHADER_SimpleTexture = 'SimpleTexture';
+  SHADER_InstancingTexturedQuads = 'InstancingTexturedQuads';
   SHADER_SingleColor = 'SingleColor';
   SHADER_Fog = 'Fog';
   SHADER_ColoredVertexes = 'ColoredVertexes';

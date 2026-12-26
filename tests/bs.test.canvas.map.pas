@@ -24,9 +24,8 @@ type
 
   TBSTestCanvasMap = class(TBSTest)
   private
-
     const
-    COUNT_CHARS = 1000;
+      COUNT_CHARS = 1000;
   private
     Canvas: TBCanvas;
     Canvas2: TBCanvas;
@@ -51,13 +50,22 @@ type
     AniLaw: IBAnimationLinearFloat;
     AniLawObsr: IBAnimationLinearFloatObsrv;
     LastHolder: PModelHolder;
+
+    Canvas: TBCanvas;
+    infoSizeVP: TCanvasText;
+    infoPosVP: TCanvasText;
+    infoPosCam: TCanvasText;
+    infoPosMouse: TCanvasText;
     procedure LoadBackground;
     procedure LoadBook;
     procedure LoadModels;
     procedure OnUpdateValue(const Value: BSFloat);
+    procedure UpdateCameraPos(const Value: TVec3f);
+    function GetViewPort3dCenter: TVec3f;
+    procedure UpdateInfo;
   protected
+    procedure OnMouseMove(const AData: BMouseData); override;
     procedure OnMouseWeel(const AData: BMouseData); override;
-    procedure OnResizeViewport({%H-}const Data: BResizeEventData); override;
   public
     constructor Create(ARenderer: TBlackSharkRenderer); override;
     destructor Destroy; override;
@@ -242,6 +250,8 @@ end;
 { TBSTest2dMap }
 
 constructor TBSTest2dMap.Create(ARenderer: TBlackSharkRenderer);
+var
+  bb: TRoundRect;
 begin
   inherited;
   ARenderer.Frustum.OrthogonalProjection := true;
@@ -253,6 +263,29 @@ begin
   AniLaw.Duration := 10000;
   AniLaw.StartValue := 0.0;
   AniLaw.StopValue := 1.0;
+
+  Canvas := TBCanvas.Create(ARenderer, nil);
+  bb := TRoundRect.Create(Canvas, nil);
+  bb.Fill := false;
+  bb.Color := BS_CL_WHITE;
+  bb.Size := vec2(225, 100);
+  bb.Layer2d := 20;
+  bb.Build;
+  bb.Position2d := vec2(10, 10);
+
+  infoSizeVP := TCanvasText.Create(Canvas, bb);
+  infoSizeVP.Text := 'Size vp: ';
+  infoSizeVP.Position2d := vec2(10, 10);
+  infoPosVP := TCanvasText.Create(Canvas, bb);
+  infoPosVP.Text := 'Pos vp: ';
+  infoPosVP.Position2d := vec2(10, 30);
+  infoPosCam := TCanvasText.Create(Canvas, bb);
+  infoPosCam.Text := 'Pos cam: ';
+  infoPosCam.Position2d := vec2(10, 50);
+  infoPosMouse := TCanvasText.Create(Canvas, bb);
+  infoPosMouse.Text := 'Pos ms: x=0, y=0';
+  infoPosMouse.Position2d := vec2(10, 70);
+
 end;
 
 destructor TBSTest2dMap.Destroy;
@@ -261,7 +294,16 @@ begin
   AniLawObsr := nil;
   FMap.Free;
   FModels.Free;
+  Canvas.Free;
   inherited;
+end;
+
+function TBSTest2dMap.GetViewPort3dCenter: TVec3f;
+var
+  vp2dCenter: TVec2f;
+begin
+  vp2dCenter := (FMap.ViewPortPosition + FMap.ViewPortSize*0.5)*BSConfig.VoxelSize;
+  Result := vec3(vp2dCenter.x, -vp2dCenter.y, Renderer.Frustum.Position.z);
 end;
 
 procedure TBSTest2dMap.LoadBackground;
@@ -372,15 +414,21 @@ var
   padding: BSFloat;
 
   procedure AddPage;
+  const
+    CORNER_SCALE = 0.28;
   var
     cornerSize: TVec2f;
+    cornerSizeScaled: TVec2f;
+    cornerSizeDeltaScaled: TVec2f;
   begin
     LastHolder := FMap.DrawPicture('./TestData/StringsMap/background.png', vec2(0.0, pageEndPos + 10), FMap.ViewPortSize, 1.0);
-    cornerSize := vec2(350, 362)*0.28;
-    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(FMap.ViewPortSize.x - cornerSize.x - 2, pageEndPos + 12), cornerSize, vec3(0.0, 0.0, 180.0), 1.0, 1);
-    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(2, pageEndPos + 10 + FMap.ViewPortSize.y - cornerSize.y - 2), cornerSize, 1.0, 1);
-    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(2, pageEndPos + 12), cornerSize, vec3(0.0, 0.0, 90.0), 1.0, 1);
-    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(FMap.ViewPortSize.x - cornerSize.x - 2, pageEndPos + 10 + FMap.ViewPortSize.y - cornerSize.y - 2), cornerSize, vec3(0.0, 180, 0.0), 1.0, 1);
+    cornerSize := vec2(350, 362);
+    cornerSizeScaled := cornerSize*CORNER_SCALE;
+    cornerSizeDeltaScaled := cornerSize - cornerSizeScaled;
+    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(FMap.ViewPortSize.x - cornerSizeScaled.x - 2, pageEndPos + 12), cornerSize, vec3(0.0, 0.0, 180.0), CORNER_SCALE, 1, 10);
+    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(4, pageEndPos + 10 + FMap.ViewPortSize.y - cornerSizeScaled.y - 2), cornerSize, CORNER_SCALE, 1, 10);
+    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(4, pageEndPos + 12), cornerSize, vec3(0.0, 0.0, 90.0), CORNER_SCALE, 1, 10);
+    FMap.DrawInstancedPicture('./TestData/StringsMap/Corner.png', vec2(FMap.ViewPortSize.x - cornerSizeScaled.x - 2, pageEndPos + 10 + FMap.ViewPortSize.y - cornerSizeScaled.y - 2), cornerSize, vec3(0.0, 180, 0.0), CORNER_SCALE, 1, 10);
     pageEndPos := LastHolder.Rect.Y + FMap.ViewPortSize.Height;
     pos := vec2(padding, LastHolder.Rect.Y + padding);
     inc(pageCount);
@@ -396,7 +444,7 @@ begin
   FMap.TextMapper.TextStyle.Bold := false;
   FMap.TextMapper.TextStyle.Italic := false;
   FMap.TextMapper.TextStyle.Size := 12;
-  FMap.TextMapper.ApplyTextStyle(FMap.TextMapper.TextStyle, FMap.TextMapper.Prototype);
+  FMap.TextMapper.TextStyle.Wrap := true;
   padding := FMap.ViewPortSize.Width*0.08;
   pageEndPos := FMap.ViewPortSize.Height;
   pageCount := 0;
@@ -404,7 +452,7 @@ begin
   i := 0;
   while i < FModels.Count do
   begin
-    str := trim(FModels.Strings[i]);
+    str := FModels.Strings[i];
     if str <> '' then
     begin
       mdTag := GetMdTag(str);
@@ -483,18 +531,37 @@ procedure TBSTest2dMap.LoadModels;
 begin
   LoadBackground;
   LoadBook;
+  // set camera to center of viewport
+  UpdateCameraPos(GetViewPort3dCenter);
+  // now we need to update the visible objects to update their MVP matrixes and display visible
+  FMap.ViewPortPosition := FMap.ViewPortPosition;
+  UpdateInfo;
+end;
+
+procedure TBSTest2dMap.OnMouseMove(const AData: BMouseData);
+begin
+  inherited;
+  infoPosMouse.Text :=
+    'Pos ms: x=' + intToStr(trunc(AData.X +
+      Renderer.Frustum.Position.x*BSConfig.VoxelSizeInv - FMap.ViewPortSize.x*0.5)) +
+    ', y=' +intToStr(trunc(AData.Y
+      - Renderer.Frustum.Position.y*BSConfig.VoxelSizeInv - FMap.ViewPortSize.y*0.5));
 end;
 
 procedure TBSTest2dMap.OnMouseWeel(const AData: BMouseData);
+var
+  newVpPos2d: TVec2f;
+  inScene2dCenter: TVec2f;
+  newVpPos3d: TVec3f;
 begin
-  FMap.ViewPortPosition := vec2(FMap.ViewPortPosition.x, FMap.ViewPortPosition.y - AData.DeltaWeel div 2);
-  Renderer.Render; // it not need do for apps with max fps
-end;
-
-procedure TBSTest2dMap.OnResizeViewport(const Data: BResizeEventData);
-begin
-  inherited;
-  //FMap.ViewPortPosition := FMap.ViewPortPosition (Renderer.ScreenSize - FMap.ViewPortSize) * 0.5;
+  newVpPos2d := vec2(FMap.ViewPortPosition.x, FMap.ViewPortPosition.y - AData.DeltaWeel div 2);
+  inScene2dCenter := (newVpPos2d + FMap.ViewPortSize*0.5)*BSConfig.VoxelSize;
+  newVpPos3d := vec3(inScene2dCenter.x, -inScene2dCenter.y, Renderer.Frustum.Position.z);
+  // need to change camera position, because when will be changed FMap.ViewPortPosition,
+  // frustum/camera must has actual projection matrix for calculate correct MVP
+  UpdateCameraPos(newVpPos3d);
+  FMap.ViewPortPosition := newVpPos2d;
+  UpdateInfo;
 end;
 
 procedure TBSTest2dMap.OnUpdateValue(const Value: BSFloat);
@@ -503,21 +570,27 @@ begin
 end;
 
 function TBSTest2dMap.Run: boolean;
-//var
-//  pos: TVec2f;
 begin
-  //EventResizeRequest.Send(Self, 540, 700, 0.0, 0.0);
   FMap.ViewPortSize := vec2d(480, 580);
   LoadModels;
-  //pos := (Renderer.ScreenSize - vec2d(380, 480)) * 0.5;
-  //FMap.ViewPortPosition := pos;
-  //FMap.UpdateViewCameraPosition;
   Result := true;
 end;
 
 class function TBSTest2dMap.TestName: string;
 begin
-  Result := 'Strings Map';
+  Result := 'Canvas 2d map';
+end;
+
+procedure TBSTest2dMap.UpdateCameraPos(const Value: TVec3f);
+begin
+  Renderer.Frustum.Position := Value;
+end;
+
+procedure TBSTest2dMap.UpdateInfo;
+begin
+  infoPosVP.Text := 'Size vp: x=' + intToStr(trunc(FMap.ViewPortSize.x)) + ', y=' +intToStr(trunc(FMap.ViewPortSize.y));
+  infoSizeVP.Text := 'Pos vp: x=' + intToStr(trunc(FMap.ViewPortPosition.x)) + ', y=' +intToStr(trunc(FMap.ViewPortPosition.y));
+  infoPosCam.Text := 'Pos cam: x=' + intToStr(trunc(Renderer.Frustum.Position.x*BSConfig.VoxelSizeInv)) + ', y=' +intToStr(trunc(Renderer.Frustum.Position.y*BSConfig.VoxelSizeInv));
 end;
 
 end.

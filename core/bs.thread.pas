@@ -371,19 +371,8 @@ begin
 end;
 
 class procedure TBTimer.UpdateTimer(var Timer: TTimeCounter);
-{$ifndef FPC}
-var
-  t: uint32;
-{$endif}
 begin
-  {$ifdef FPC}
-    Timer.Counter := TThread.GetTickCount64;
-  {$else}
-    t := TThread.GetTickCount;
-    if Timer.Low > t then
-      inc(Timer.High);
-    Timer.Low := t;
-  {$endif}
+  Timer.Counter := TThread.GetTickCount64;
 end;
 
 { TBThread }

@@ -884,7 +884,6 @@ type
   function Plane(const Triangle: TTriangle3f): TVec4f; overload; inline;
   { for calculate discance to plane need normalize }
   function PlaneNormalize(const p1, p2, p3: TVec3f): TVec4f; overload; inline;
-  //function PlaneNormalize(const Triangle: PTriangle3f): TVec4f; overload; inline;
   function PlaneCrossProduct(const Plane1, Plane2, Plane3: TVec4f; out Intersect: boolean): TVec3f; overload; inline;
   function PlaneCrossProduct(const Plane: TVec4f; const OriginVector: TVec3f;
     const DirNormal: TVec3f; out Intersect: boolean; out Distance: BSFloat): TVec3f; overload; inline;

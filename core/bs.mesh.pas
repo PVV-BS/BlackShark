@@ -196,6 +196,14 @@ type
     constructor Create; override;
   end;
 
+  { TMeshI
+    The shape contains only some index }
+
+  TMeshI = class(TMesh)
+  public
+    constructor Create; override;
+  end;
+
   { TMeshPT
     The shape contains vertexes consists of cooridnates (points) and texture
     coordinates }
@@ -647,11 +655,24 @@ begin
   //move(Point, (pByte(FVertexes.ShiftData[Result*SizeOfVertex]) + OffsetComponent[vcCoordinate])^, SizeOf(TVec3f));
 end;
 
-procedure TMesh.Assign(SourceMesh: TMesh;
-  Transform: boolean; MatrixTransform: PMatrix4f);
+procedure TMesh.Assign(SourceMesh: TMesh; Transform: boolean; MatrixTransform: PMatrix4f);
+var
+  i: int32;
 begin
   Clear;
+  FIndexes.KindUnsignedInt := SourceMesh.Indexes.KindUnsignedInt;
   AddMesh(SourceMesh, Transform, MatrixTransform);
+  FDrawingPrimitive := SourceMesh.DrawingPrimitive;
+  FTypePrimitive := SourceMesh.TypePrimitive;
+  ComponentsCount := SourceMesh.ComponentsCount;
+  Components := SourceMesh.Components;
+  SizeOfVertex := SourceMesh.SizeOfVertex;
+  for i := 0 to ComponentsCount - 1 do
+  begin
+    OffsetComponent[Components[i]] := SourceMesh.OffsetComponent[Components[i]];
+    SizeOfComponent[Components[i]] := SourceMesh.SizeOfComponent[Components[i]];
+    CountVarComponent[Components[i]] := SourceMesh.CountVarComponent[Components[i]];
+  end;
 end;
 
 function TMesh.Transform(const Matrix: TMatrix4f; CalculateNewBoundingBox: boolean): TVec3f;
@@ -1139,6 +1160,20 @@ begin
   SizeOfComponent[vcIndex] := SizeOf(BSFloat);
   SizeOfVertex := SizeOfComponent[vcCoordinate] + SizeOfComponent[vcIndex];
   CountVarComponent[vcCoordinate] := 3;
+  CountVarComponent[vcIndex] := 1;
+end;
+
+{ TMeshI }
+
+constructor TMeshI.Create;
+begin
+  inherited;
+  ComponentsCount := 1;
+  SetLength(Components, 1);
+  Components[0] := vcIndex;
+  OffsetComponent[vcIndex] := 0;
+  SizeOfComponent[vcIndex] := SizeOf(BSFloat);
+  SizeOfVertex := SizeOfComponent[vcIndex];
   CountVarComponent[vcIndex] := 1;
 end;
 

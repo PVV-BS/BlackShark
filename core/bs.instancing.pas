@@ -56,26 +56,32 @@ uses
   ;
 
 type
-
   TCPUInstanceAttributes = class
+  private
     FPosition: TVec3f;
     FOpacity: BSFloat;
     FScale: BSFloat;
     FAngle: TVec3f;
+    FTexture: PTextureArea;
     FDistance: Double;
     FIsVisible: boolean;
     FData: Pointer;
-    FIndexInGpuBuf: int32;
+    FIndex: int32;
+    FLastProdStackMatrix: TMatrix4f;
+  protected
+    FUpdatedModelViewMatrix: boolean;
   public
     constructor Create(AData: Pointer); virtual;
+    destructor Destroy; override;
+    property Index: int32 read FIndex;
     property Position: TVec3f read FPosition;
     property Opacity: BSFloat read FOpacity;
     property Scale: BSFloat read FScale;
     property Angle: TVec3f read FAngle;
+    property Texture: PTextureArea read FTexture;
     property Distance: Double read FDistance;
     property IsVisible: boolean read FIsVisible;
     property Data: Pointer read FData;
-    property IndexInGpuBuf: int32 read FIndexInGpuBuf;
   end;
 
   { TBlackSharkInstancing
@@ -93,9 +99,14 @@ type
     FCPUInstanceAttributes: TListVec<T>;
     VBO: GLuint;
     MvpAttr: PShaderParametr;
+    HalfSizeAttr: PShaderParametr;
+    TexCoordPointAttr: PShaderParametr;
+    TexCoordHalfSizeAttr: PShaderParametr;
+    OffsetDirAttr: PShaderParametr;
     ColorAttr: PShaderParametr;
     GIMethodDefault: TDrawInstanceMethod;
     FUpdatedInstance: T;
+    ProtoSceneInstance: PGraphicInstance;
     ProtoRendererInstance: PRendererGraphicInstance;
     OpacityUniform: PShaderParametr;
     HandleCMVP: IBChangeMVPEventObserver;
@@ -103,8 +114,8 @@ type
     FCountVisible: int32;
     FDefaultVisibility: boolean;
 
-    procedure GenMatrix(AInstance: T); inline;
-    procedure UpadateAllMatrix;
+    procedure Update(AInstance: T); inline;
+    procedure UpadateAll;
     procedure DrawProto(Inst: PRendererGraphicInstance);
     function GetAngle(AIndex: int32): TVec3f;
     function GetOpacity(AIndex: int32): BSFloat;
@@ -122,19 +133,24 @@ type
     procedure SetVisible(AIndex: int32; const Value: boolean);
     function GetCountInstance: int32;
     procedure AddInstancingParam(AParam: PShaderParametr);
+    function GetTexture(AIndex: int32): PTextureArea;
+    procedure SetTexture(AIndex: int32; const Value: PTextureArea);
+    function GetInstance(Index: int32): T;
   protected
     procedure SetPrototype(const Value: TObjectVertexes); virtual;
     procedure SetCountInstance(const Value: int32); virtual;
     property GPUInstanceAttributes: TInstanceAttributes read FGPUInstanceAttributes;
+    property CPUInstanceAttributes: TListVec<T> read FCPUInstanceAttributes;
   public
     constructor Create(ARenderer: TBlackSharkRenderer; APrototype: TObjectVertexes);
     destructor Destroy; override;
+    function Add(AData: Pointer): T;
+    procedure Remove(AInstance: T);
     procedure BeginUpdate; overload;
     procedure BeginUpdate(AInstance: T); overload;
     procedure EndUpdate;
+    procedure UpdateInstance(AInstance: T);
     procedure Clear;
-    function Add(AData: Pointer): T;
-    procedure Remove(AInstance: T);
     property DefaultVisibility: boolean read FDefaultVisibility write FDefaultVisibility;
     property Prototype: TObjectVertexes read FPrototype write SetPrototype;
     property CountInstance: int32 read GetCountInstance write SetCountInstance;
@@ -142,9 +158,10 @@ type
     property Scale[Index: int32]: BSFloat read GetScale write SetScale;
     property Angle[Index: int32]: TVec3f read GetAngle write SetAngle;
     property Position[Index: int32]: TVec3f read GetPosition write SetPosition;
+    property Texture[Index: int32]: PTextureArea read GetTexture write SetTexture;
     property Color[Index: int32]: TColor4f read GetColor write SetColor;
     property Visible[Index: int32]: boolean read GetVisible write SetVisible;
-    property CPUInstanceAttributes: TListVec<T> read FCPUInstanceAttributes;
+    property Instance[Index: int32]: T read GetInstance;
   end;
 
   TBlackSharkInstancing3d = class(TBlackSharkInstancing<TCPUInstanceAttributes>);
@@ -375,6 +392,7 @@ uses
     SysUtils
   {$ifndef fpc}
   , bs.log
+  , bs.frustum
   {$endif}
   , bs.utils
   , bs.math
@@ -401,13 +419,13 @@ end;
 function TBlackSharkInstancing<T>.Add(AData: Pointer): T;
 begin
   Result := T.Create(AData);
-  Result.FIndexInGpuBuf := FCPUInstanceAttributes.Count;
+  Result.FIndex := FCPUInstanceAttributes.Count;
   FCPUInstanceAttributes.Add(Result);
 
   FGPUInstanceAttributes.InstanceCount := FCPUInstanceAttributes.Count;
   Result.FData := AData;
   if FDefaultVisibility then
-    Visible[Result.FIndexInGpuBuf] := true;
+    SetVisible(Result.FIndex, true);
 end;
 
 procedure TBlackSharkInstancing<T>.BeginUpdate(AInstance: T);
@@ -460,10 +478,19 @@ begin
 end;
 
 procedure TBlackSharkInstancing<T>.DrawProto(Inst: PRendererGraphicInstance);
+const OFFSET_DIR: array[0..3] of TVec2f = (
+    (x:-1.0; y:-1.0),
+    (x:1.0; y:-1.0),
+    (x:1.0; y:1.0),
+    (x:-1.0; y:1.0)
+);
 var
   i: int32;
   instCPUData: TCPUInstanceAttributes;
   color: TColor4f;
+  hSize: TVec2f;
+  texCoordPoint: TVec2f;
+  texCoordHalfSize: TVec2f;
 begin
 
   {$ifndef ultibo}
@@ -476,20 +503,33 @@ begin
   {$endif}
   begin
     { software Instansing }
-    for i := 0 to CountInstance - 1 do
+    if Assigned(OffsetDirAttr) then
+      glUniform2fv(OffsetDirAttr.Location, 4, @OFFSET_DIR);
+
+    for i := 0 to FCountVisible - 1 do
     begin
       instCPUData := CPUInstanceAttributes.Items[i];
       if not instCPUData.IsVisible then
-        continue;
+        break;
 
-      GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndexInGpuBuf, FLinkLocations[MvpAttr.Location], Inst.LastMVP);
+      GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndex, FLinkLocations[MvpAttr.Location], Inst.LastMVP);
       if Assigned(OpacityUniform) then
         glUniform1f(OpacityUniform^.Location, instCPUData.Opacity);
 
       if Assigned(ColorAttr) then
       begin
-        GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndexInGpuBuf, FLinkLocations[ColorAttr.Location], color);
+        GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndex, FLinkLocations[ColorAttr.Location], color);
         glUniform4fv(ColorAttr^.Location, 1, @color);
+      end;
+
+      if Assigned(HalfSizeAttr) then
+      begin
+        FGPUInstanceAttributes.ReadInstanceAttribute(instCPUData.Index, FLinkLocations[HalfSizeAttr.Location], hSize);
+        FGPUInstanceAttributes.ReadInstanceAttribute(instCPUData.Index, FLinkLocations[TexCoordPointAttr.Location], texCoordPoint);
+        FGPUInstanceAttributes.ReadInstanceAttribute(instCPUData.Index, FLinkLocations[TexCoordHalfSizeAttr.Location], texCoordHalfSize);
+        glUniform2fv(HalfSizeAttr.Location, 1, @hSize);
+        glUniform2fv(TexCoordPointAttr.Location, 1, @texCoordPoint);
+        glUniform2fv(TexCoordHalfSizeAttr.Location, 1, @texCoordHalfSize);
       end;
 
       GIMethodDefault(Inst);
@@ -501,29 +541,43 @@ end;
 procedure TBlackSharkInstancing<T>.EndUpdate;
 begin
   if Assigned(FUpdatedInstance) then
-    GenMatrix(FUpdatedInstance)
+    Update(FUpdatedInstance)
   else
-    UpadateAllMatrix;
+    UpadateAll;
   UpdateVBO(FUpdatedInstance);
 end;
 
-procedure TBlackSharkInstancing<T>.GenMatrix(AInstance: T);
+procedure TBlackSharkInstancing<T>.Update(AInstance: T);
 begin
-
-
   { forming matrix transformations }
+  if AInstance.FUpdatedModelViewMatrix {or ARecalcMVP} then
+  begin
+    AInstance.FUpdatedModelViewMatrix := false;
+    // set orientation
+    ProtoSceneInstance.SetAngleInstance(AInstance.Angle);
+    // set scale
+    ProtoSceneInstance.SetScaleInstance(vec3(AInstance.Scale, AInstance.Scale, AInstance.Scale));
+    // set position
+    ProtoSceneInstance.SetPositionInstance(AInstance.Position);
+    // generate new model matrix
+    ProtoSceneInstance.GenerateModelMatrixFromAllTransformations;
+    ProtoSceneInstance.GenerateProdStackMatrix;
+    AInstance.FLastProdStackMatrix := ProtoSceneInstance.ProdStackModelMatrix;
+    AInstance.FDistance := PlaneDotProduct(FRenderer.Frustum.Frustum.P[TBoxPlanes.bpNear], TVec3f(AInstance.FLastProdStackMatrix.M3));
+  end else
+  begin
+    ProtoSceneInstance.ProdStackModelMatrix := AInstance.FLastProdStackMatrix;
+  end;
 
-  FPrototype.BeginUpdateTransformations;
-  // set orientation
-  FPrototype.Angle := AInstance.Angle;
-  // set scale
-  FPrototype.ScaleSimple := AInstance.Scale;
-  // set position
-  FPrototype.Position := AInstance.Position;
-  FPrototype.EndUpdateTransformations(true);
-  AInstance.FDistance := ProtoRendererInstance.DistanceToScreen;
+  FRenderer.UpdateInstanceLastMVP(ProtoRendererInstance);
   // write final MVP matrix
-  GPUInstanceAttributes.WriteInstanceAttribute(AInstance.FIndexInGpuBuf, FLinkLocations[MvpAttr.Location], ProtoRendererInstance.LastMVP);
+  GPUInstanceAttributes.WriteInstanceAttribute(AInstance.FIndex, FLinkLocations[MvpAttr.Location], ProtoRendererInstance.LastMVP);
+end;
+
+procedure TBlackSharkInstancing<T>.UpdateInstance(AInstance: T);
+begin
+  Update(AInstance);
+  UpdateVBO(AInstance);
 end;
 
 function TBlackSharkInstancing<T>.GetAngle(AIndex: int32): TVec3f;
@@ -543,6 +597,11 @@ end;
 function TBlackSharkInstancing<T>.GetCountInstance: int32;
 begin
   Result := FCPUInstanceAttributes.Count;
+end;
+
+function TBlackSharkInstancing<T>.GetInstance(Index: int32): T;
+begin
+  Result := CPUInstanceAttributes.Items[Index];
 end;
 
 function TBlackSharkInstancing<T>.GetOpacity(AIndex: int32): BSFloat;
@@ -569,6 +628,13 @@ begin
   Result := CPUInstanceAttributes.Items[AIndex].Scale;
 end;
 
+function TBlackSharkInstancing<T>.GetTexture(AIndex: int32): PTextureArea;
+begin
+  if (AIndex < 0) or (AIndex >= FCPUInstanceAttributes.Count) then
+    exit(nil);
+  Result := CPUInstanceAttributes.Items[AIndex].Texture;
+end;
+
 function TBlackSharkInstancing<T>.GetVisible(AIndex: int32): boolean;
 begin
   if (AIndex < 0) or (AIndex >= FCPUInstanceAttributes.Count) then
@@ -578,7 +644,7 @@ end;
 
 procedure TBlackSharkInstancing<T>.OnChangeMVP(const Value: BTransformData);
 begin
-  UpadateAllMatrix;
+  UpadateAll;
 end;
 
 procedure TBlackSharkInstancing<T>.Remove(AInstance: T);
@@ -586,11 +652,11 @@ var
   off_end: int32;
 begin
   off_end := CountInstance - 1;
-  if (AInstance.IndexInGpuBuf < off_end) and (CountInstance > 1) then
+  if (AInstance.Index < off_end) and (CountInstance > 1) then
   begin
-    GPUInstanceAttributes.RemoveInstance(AInstance.IndexInGpuBuf);
-    CPUInstanceAttributes.Items[AInstance.IndexInGpuBuf] := CPUInstanceAttributes.Items[off_end];
-    CPUInstanceAttributes.Items[AInstance.IndexInGpuBuf].FIndexInGpuBuf := AInstance.IndexInGpuBuf;
+    GPUInstanceAttributes.RemoveInstance(AInstance.Index);
+    CPUInstanceAttributes.Items[AInstance.Index] := CPUInstanceAttributes.Items[off_end];
+    CPUInstanceAttributes.Items[AInstance.Index].FIndex := AInstance.Index;
   end;
   CPUInstanceAttributes.Count := off_end;
 
@@ -604,6 +670,7 @@ begin
   if (AIndex < 0) or (AIndex >= FCPUInstanceAttributes.Count) then
     exit;
   CPUInstanceAttributes.Items[AIndex].FAngle := AngleEulerClamp3d(Value);
+  CPUInstanceAttributes.Items[AIndex].FUpdatedModelViewMatrix := true;
 end;
 
 procedure TBlackSharkInstancing<T>.SetColor(AIndex: int32; const Value: TColor4f);
@@ -668,9 +735,14 @@ begin
 
     GIMethodDefault := FPrototype.DrawInstance;
     FPrototype.DrawInstance := DrawProto;
-    ProtoRendererInstance := FRenderer.SceneInstanceToRenderInstance(FPrototype.BaseInstance);
+    ProtoSceneInstance := FPrototype.BaseInstance;
+    ProtoRendererInstance := FRenderer.SceneInstanceToRenderInstance(ProtoSceneInstance);
+
     FGPUInstanceAttributes.Clear;
-    shader := FPrototype.Shader;
+    shader := nil;
+    if FPrototype.Shader.GetInstancedObjectShaderClass = FPrototype.Shader.ClassType then
+      shader := FPrototype.Shader
+    else
     if SupportsVAO then
     begin
       shaderNameInstanced := GetFilePath(FPrototype.Shader.Name + '.ins.vsh', 'Shaders');
@@ -678,14 +750,13 @@ begin
       if FileExists(shaderNameInstanced) then
       begin
         // set instanced shader, which accepts mvp as attribute of a vertex
-        try
-          FPrototype.Shader := BSShaderManager.Load(shaderNameInstanced, ExtractFilePath(shaderNameInstanced) + FPrototype.Shader.Name + '.ins.fsh', TBlackSharkShaderClass(FPrototype.Shader.GetInstancedObjectShaderClass), false);
-          if CheckErrorGL('TBlackSharkInstancing<T>.SetPrototype', tcProgramm, FPrototype.Shader.ProgramID) then
-            SupportsVAO := false;
-        finally
-          if not SupportsVAO then
-            FPrototype.Shader := shader;
-        end;
+        shader := BSShaderManager.Load(shaderNameInstanced, ExtractFilePath(shaderNameInstanced) + FPrototype.Shader.Name + '.ins.fsh', TBlackSharkShaderClass(FPrototype.Shader.GetInstancedObjectShaderClass), false);
+        if CheckErrorGL('TBlackSharkInstancing<T>.SetPrototype', tcProgramm, FPrototype.Shader.ProgramID) then
+        begin
+          SupportsVAO := false;
+          shader := nil;
+        end else
+          FPrototype.Shader := shader;
       end;
     end;
     MvpAttr := FPrototype.Shader.Attribute['MVP'];
@@ -693,21 +764,36 @@ begin
     if Assigned(ColorAttr) and (ColorAttr.TypeLocation <> TShaderTypeLocations.slInstanceAttribute) then
       ColorAttr := nil;
 
-    if FPrototype.Shader <> shader then
+    if Assigned(shader) then
     begin
+      // hardware instancing
       ColorAttr := FPrototype.Shader.Attribute['a_Color'];
+      HalfSizeAttr := FPrototype.Shader.Attribute['a_halfSize'];
+      TexCoordPointAttr := FPrototype.Shader.Attribute['a_texCoordPoint'];
+      TexCoordHalfSizeAttr := FPrototype.Shader.Attribute['a_texCoordHalfSize'];
       for i := 0 to Prototype.Shader.CountInstanceAttributes - 1 do
         AddInstancingParam(Prototype.Shader.InstanceAttribute[i]);
     end
     else
     begin
-      ColorAttr := FPrototype.Shader.Uniform['Color'];
       // software instancing
+      ColorAttr := FPrototype.Shader.Uniform['Color'];
+      HalfSizeAttr := FPrototype.Shader.Uniform['halfSize'];
+      TexCoordPointAttr := FPrototype.Shader.Uniform['texCoordPoint'];
+      TexCoordHalfSizeAttr := FPrototype.Shader.Uniform['texCoordHalfSize'];
+      OffsetDirAttr := FPrototype.Shader.Uniform['OFFSET_DIR'];
+
       if Assigned(MvpAttr) then
         AddInstancingParam(MvpAttr);
-
       if Assigned(ColorAttr) then
         AddInstancingParam(ColorAttr);
+
+      if Assigned(HalfSizeAttr) then
+        AddInstancingParam(HalfSizeAttr);
+      if Assigned(TexCoordPointAttr) then
+        AddInstancingParam(TexCoordPointAttr);
+      if Assigned(TexCoordHalfSizeAttr) then
+        AddInstancingParam(TexCoordHalfSizeAttr);
     end;
     UpdateVBO(nil);
   end;
@@ -726,6 +812,7 @@ begin
   if (AIndex < 0) or (AIndex >= FCPUInstanceAttributes.Count) then
     exit;
   CPUInstanceAttributes.Items[AIndex].FPosition := Value;
+  CPUInstanceAttributes.Items[AIndex].FUpdatedModelViewMatrix := true;
 end;
 
 procedure TBlackSharkInstancing<T>.SetScale(AIndex: int32; const Value: BSFloat);
@@ -733,8 +820,29 @@ begin
   if (AIndex < 0) or (AIndex >= FCPUInstanceAttributes.Count) then
     exit;
   CPUInstanceAttributes.Items[AIndex].FScale := Value;
+  CPUInstanceAttributes.Items[AIndex].FUpdatedModelViewMatrix := true;
 end;
 
+
+procedure TBlackSharkInstancing<T>.SetTexture(AIndex: int32; const Value: PTextureArea);
+var
+  pos, size: TVec2f;
+  attrs: T;
+begin
+  if (AIndex < 0) or (AIndex >= FCPUInstanceAttributes.Count) then
+    exit;
+  attrs := CPUInstanceAttributes.Items[AIndex];
+  attrs.FTexture := Value;
+  if Assigned(HalfSizeAttr) then
+  begin
+    size := Value.Rect.Size*0.5;
+    FGPUInstanceAttributes.WriteInstanceAttribute(attrs.Index, FLinkLocations[HalfSizeAttr.Location], size);
+    size := Value.UV.Size*0.5;
+    pos := Value.UV.Position + size;
+    FGPUInstanceAttributes.WriteInstanceAttribute(attrs.Index, FLinkLocations[TexCoordPointAttr.Location], pos);
+    FGPUInstanceAttributes.WriteInstanceAttribute(attrs.Index, FLinkLocations[TexCoordHalfSizeAttr.Location], size);
+  end;
+end;
 
 procedure TBlackSharkInstancing<T>.SetVisible(AIndex: int32; const Value: boolean);
 var
@@ -753,11 +861,16 @@ begin
     if FCountVisible <> AIndex then
     begin
       exchanged := FCPUInstanceAttributes.Items[FCountVisible];
-      exchanged.FIndexInGpuBuf := AIndex;
-      attrs.FIndexInGpuBuf := FCountVisible;
-      FCPUInstanceAttributes.Exchange(attrs.FIndexInGpuBuf, AIndex);
-      FGPUInstanceAttributes.ExchangeInstanceAttributes(attrs.FIndexInGpuBuf, AIndex);
+      exchanged.FIndex := AIndex;
+      attrs.FIndex := FCountVisible;
+      FCPUInstanceAttributes.Exchange(attrs.FIndex, AIndex);
+      FGPUInstanceAttributes.ExchangeInstanceAttributes(attrs.FIndex, AIndex);
     end;
+
+    if FCountVisible = 0 then
+      FPrototype.PersistenceVisibility := pvAlwaysVisible;
+
+    //UpdateInstance(attrs);
     inc(FCountVisible);
   end else
   begin
@@ -765,13 +878,17 @@ begin
     if AIndex < FCountVisible then
     begin
       exchanged := FCPUInstanceAttributes.Items[FCountVisible];
-      exchanged.FIndexInGpuBuf := AIndex;
-      attrs.FIndexInGpuBuf := FCountVisible;
-      FCPUInstanceAttributes.Exchange(AIndex, attrs.FIndexInGpuBuf);
-      FGPUInstanceAttributes.ExchangeInstanceAttributes(AIndex, attrs.FIndexInGpuBuf);
+      exchanged.FIndex := AIndex;
+      attrs.FIndex := FCountVisible;
+      FCPUInstanceAttributes.Exchange(AIndex, attrs.FIndex);
+      FGPUInstanceAttributes.ExchangeInstanceAttributes(AIndex, attrs.FIndex);
       if VBO > 0 then
         UpdateVBO(exchanged);
     end;
+
+    if FCountVisible = 0 then
+      FPrototype.PersistenceVisibility := pvAlwaysInvisible;
+
   end;
 end;
 
@@ -842,7 +959,7 @@ begin
   {$endif}
   begin
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    i := AInstance.FIndexInGpuBuf * FGPUInstanceAttributes.InstanceAttributesSize;
+    i := AInstance.FIndex * FGPUInstanceAttributes.InstanceAttributesSize;
     glBufferSubData(GL_ARRAY_BUFFER, i, FGPUInstanceAttributes.InstanceAttributesSize, PByte(FGPUInstanceAttributes.Data) + i);
   end;
   {$ifdef DEBUG}
@@ -850,14 +967,14 @@ begin
   {$endif}
 end;
 
-procedure TBlackSharkInstancing<T>.UpadateAllMatrix;
+procedure TBlackSharkInstancing<T>.UpadateAll;
 var
   i: int32;
 begin
   //Instances.Sort;
 
   for i := 0 to FCPUInstanceAttributes.Count - 1 do
-    GenMatrix(FCPUInstanceAttributes.Items[i]);
+    Update(FCPUInstanceAttributes.Items[i]);
 
 end;
 
@@ -1774,7 +1891,7 @@ procedure TBlackSharkInstancing2d.SetPosition2d(AIndex: int32; const AValue: TVe
 begin
   PrototypeCanvasObject.Angle := GetAngle(AIndex);
   PrototypeCanvasObject.Position2d := AValue;
-  Position[AIndex] := PrototypeCanvasObject.Data.Position;
+  SetPosition(AIndex, PrototypeCanvasObject.Data.Position);
   CPUInstanceAttributes.Items[AIndex].FPositions2d := AValue;
 end;
 
@@ -1782,9 +1899,16 @@ end;
 
 constructor TCPUInstanceAttributes.Create(AData: Pointer);
 begin
+  //Pointer(AFacade) := Pointer(AOwner);
   FData := AData;
   FOpacity := 1;
   FScale := 1.0;
+end;
+
+destructor TCPUInstanceAttributes.Destroy;
+begin
+  //Pointer(FOwner) := nil;
+  inherited;
 end;
 
 end.

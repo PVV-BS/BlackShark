@@ -912,7 +912,7 @@ begin
       PosCursorPixels := FindOffsetOfSymbol(FStartSelected);
     UpdateCursorPos;
     // for accept key events
-    Canvas.Renderer.Scene.InstanceSetSelected(TextRect.Data.BaseInstance, true);
+    TextRect.Data.IsSelected := true;
     {$ifdef ANDROID}
     if not ReadOnly then
        ControlEvents.Send(TextRect.Data.BaseInstance, GUI_SHOW_KEYBOARD);
@@ -923,7 +923,7 @@ begin
     ObsrvOnKeyPress := nil;
     ObsrvOnKeyDown := nil;
     FreeCursor;
-    Canvas.Renderer.Scene.InstanceSetSelected(TextRect.Data.BaseInstance, false);
+    TextRect.Data.IsSelected := false;
     {$ifdef ANDROID}
     ControlEvents.Send(TextRect.Data.BaseInstance, GUI_HIDE_KEYBOARD);
     {$endif}

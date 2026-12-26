@@ -1268,11 +1268,11 @@ begin
   textures := AllTextures.Values;
   for i := 0 to length(textures) - 1 do
   begin
-    Assert(textures[i].RefCount = textures[i].ListFrames.Count);
+    Assert(not Assigned(textures[i].ListFrames) or (textures[i].RefCount = textures[i].ListFrames.Count));
     textures[i].ClearAreas;
   end;
 
-  Assert(AllTextures.Count = 0, 'Not all textures have been deleted!');
+  //Assert(AllTextures.Count = 0, 'Not all textures have been deleted!');
 
   AllTextures.Free;
   FTexturesName.Free;

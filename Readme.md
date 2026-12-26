@@ -11,6 +11,25 @@ This is a young, freely available project currently focused on 2D development. H
 
 ---
 
+### 12.2026 — Version 4.1
+
+- Full support for VAO (except Ultibo OS).                                                                                                                                                                                                                                                                  
+- Hardware instancing (by a single call to glDrawElementsInstanced for all instances).                                                                                                                                                                                                                      
+- Replaced KD-tree implementation.                                                                                                                                                                                                                                                                          
+- Canvas objects map (TCanvasObjectsMap) (see TBSTest2dMap, TBSTest2dMapWide demo-tests).                                                                                                                                                                                                                                       
+- Accelerated loading of meshes.                                                                                                                                                                                                                                                                            
+- Font styles: Bold, Italic, Underline, Strikeout.                                                                                                                                                                                                                                                          
+- Improved text alignment.                                                                                                                                                                                                                                                                                  
+- Fixes:                                                                                                                                                                                                                                                                                                    
+  - "png" loader (a filter was applied to the first scanline);                                                                                                                                                                                                                                              
+  - copying of RGB/RGBA bitmaps;                                                                                                                                                                                                                                                                            
+  - TString - range error;                                                                                                                                                                                                                                                                                  
+  - font glyphs with composite contours (wrong implementation for the offset value — uint32 instead of int32);                                                                                                                                                                                              
+  - "obj" model loader — double slash was taken into account;                                                                                                                                                                                                                                               
+  - tessellator;   
+
+---
+
 ### 07.06.22 — Version 4.0
 - Added support for Android OS.  
   See test project: `./tests/lazarus/Android/HelloBlackShark/jni/blackshark.lpr`  

@@ -145,6 +145,7 @@ type
     procedure DoFullScreen(AWindow: BSWindow); virtual; abstract;
     procedure DoActive(AWindow: BSWindow); virtual;
     procedure DoShowCursor(AWindow: BSWindow); virtual;
+    procedure DoUpdateCaption(AWindow: BSWindow); virtual;
 
     function GetMousePointPos: TVec2i; virtual; abstract;
     { exchange an active window }
@@ -283,7 +284,6 @@ type
     procedure RemoveChild(AChild: BSWindow);
     function GetFullScreen: boolean;
     procedure OnCreateGlContextEvent(const {%H-}Value: BEmpty);
-    procedure SetCaption(const AValue: string);
     procedure SetClientRect(const AValue: TRect);
     function GetOnChangePosition: IWindowEvent;
     function GetOnClose: IWindowEvent;
@@ -314,6 +314,7 @@ type
     procedure OnCreateGlContext; virtual;
     procedure OnGLContextLost; virtual;
     function CheckContextIsCreated: boolean;
+    procedure SetCaption(const AValue: string); virtual;
     property RectBeforeFullScreen: TRect read FRectBeforeFullScreen write FRectBeforeFullScreen;
   public
     constructor Create(AWindowContext: TWindowContext; AOwner: TObject; AParent: BSWindow; APositionX, APositionY, AWidth, AHeight: int32); virtual;
@@ -735,6 +736,11 @@ begin
   end;
 end;
 
+procedure BSApplicationSystem.DoUpdateCaption(AWindow: BSWindow);
+begin
+
+end;
+
 procedure BSApplicationSystem.DoClose(AWindow: BSWindow);
 begin
 
@@ -1070,7 +1076,7 @@ begin
   begin
     inc(FLevel, FParent.Level + 1);
     FParent.AddChild(Self);
-end;
+  end;
 end;
 
 destructor BSWindow.Destroy;
@@ -1378,6 +1384,9 @@ begin
 
   if Assigned(FRenderer) then
     FRenderer.Caption := Caption;
+
+  Application.ApplicationSystem.DoUpdateCaption(Self);
+
 end;
 
 procedure BSWindow.RemoveChild(AChild: BSWindow);
@@ -1396,18 +1405,11 @@ var
   w, h: int32;
   dw, dh: int32;
 begin
-  {$ifdef DEBUG_BS}
-  BSWriteMsg('BSWindow.Resize ' + Caption, 'AWidth: ' + IntToStr(AWidth) + '; AHeight: ' + IntToStr(AHeight));
-  {$endif}
-  w := bs.math.clamp(Application.ApplicationSystem.DisplayWidth, 10, AWidth);
-  h := bs.math.clamp(Application.ApplicationSystem.DisplayHeight, 10, AHeight);
+  w := bs.math.clamp(Application.ApplicationSystem.DisplayWidth, 32, AWidth);
+  h := bs.math.clamp(Application.ApplicationSystem.DisplayHeight, 32, AHeight);
 
-  dw := AWidth - w;
-  dh := AHeight - h;
-
-  FClientRect.Inflate(0, 0, dw, dh);
-  dw := AWidth - FWidth;
-  dh := AHeight - FHeight;
+  dw := w - FWidth;
+  dh := h - FHeight;
   FWidth := w;
   FHeight := h;
   FClientRect.Inflate(0, 0, dw, dh);

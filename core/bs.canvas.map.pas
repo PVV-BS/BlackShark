@@ -121,6 +121,8 @@ type
     FListIndex: boolean;
     FUpdating: boolean;
     FContentPadding: int32;
+    FViewPortPadding: TVec2f;
+    FCountShowed: int32;
     procedure SetContentPadding(const Value: int32);
     function Vec4d(const ARect: TRectBSd): TBox2d; overload; inline;
     //function IntersectViewport(const ABox: TBox3d): boolean; inline;
@@ -130,6 +132,9 @@ type
     function GetViewPortSize: TVec2d;
     procedure CheckVisibility(AHolder: PModelHolder);
     procedure ReloadViewport;
+    class function DistanceComparator(const Item1, Item2: PModelHolder): int8; static;
+    procedure SetViewPortPadding(const Value: TVec2f);
+    procedure UpdateViewPortBoundingBox;
   protected
     class function GetComparator: TValueComparatorEqual<PModelHolder>; virtual;
     procedure DoUpdate(const ARect: TRectBSd; AHolder: PModelHolder); virtual;
@@ -158,7 +163,12 @@ type
 
     property ViewPortSize: TVec2d read GetViewPortSize write SetViewPortSize;
     property ViewPortPosition: TVec2d read GetViewPortPosition write SetViewPortPosition;
+    // now KD-tree selects objects only by their min and max value of bounding boxes;
+    // a some value of the property more 0 helps exclude some misses on boundary
+    // up-right and down-left corners of the viewport
+    property ViewPortPadding: TVec2f read FViewPortPadding write SetViewPortPadding;
     property ContentPadding: int32 read FContentPadding write SetContentPadding;
+    property CountShowed: int32 read FCountShowed;
 
     property OnShowModel: TModelEventNotify read FOnShowModel write FOnShowModel;
     property OnHideModel: TModelEventNotify read FOnHideModel write FOnHideModel;
@@ -301,14 +311,16 @@ type
     IsParticle: boolean;
     Size: TVec2f;
     Opacity: BSFloat;
+    Scale: BSFloat;
     Texture: PTextureArea;
+    TextureHolder: IBlackSharkTexture;
   end;
 
   TCanvasPictureMapper = class(TObjectModelMapper)
   private
     type
       TParticleMaps = THashTable<string, TCanvasMap>;
-      TPictureMaps = THashTable<PTextureArea, TBlackSharkInstancing2d>;
+      TPictureMaps = THashTable<IBlackSharkTexture, TBlackSharkInstancing2d>;
   private
     FParticleMaps: TParticleMaps;
     FPictureMaps: TPictureMaps;
@@ -320,8 +332,9 @@ type
     procedure Hide(AModelHolder: PModelHolder); override;
     procedure Update(AModelHolder: PModelHolder); override;
     procedure Delete(AModelHolder: PModelHolder); override;
-    function DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PPictureModel; overload;
-    function DrawInstancedPicture(ATexture: PTextureArea; const APosition, ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PPictureModel; overload;
+    function DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat; ALayer: int32): PPictureModel; overload;
+    function DrawInstancedPicture(ATexture: PTextureArea; const APosition, ASize: TVec2f; const AAngle: TVec3f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PPictureModel; overload;
+    function DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; const AAngle: TVec3f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PPictureModel; overload;
     function Draw(const AFileName: string; const ASize: TVec2f; AOpacity: BSFloat = 1.0): PPictureModel; overload;
     function DrawParticle(const AFileName: string; const ASrcRect: TTextureRect): PPictureModel; overload;
   end;
@@ -330,17 +343,12 @@ type
   private
     class function Compare(const Model1, Model2: PModelHolder): boolean; static;
   private
-    ObsrvResizeVP: IBResizeWindowEventObserver;
     FObjectsHolder: TRectangle;
     FTextMapper: TCanvasTextMapper;
     FPictureMapper: TCanvasPictureMapper;
     FCanvas: TBCanvas;
     FStencilBackground: TRectangle;
     FMethodStencilDraw: TDrawInstanceMethod;
-    FBackground: TPicture;
-    procedure OnChangeBackground(ASender: TObject);
-    procedure OnResizeViewport({%H-}const Data: BResizeEventData);
-    procedure UpdateViewCameraPosition;
   protected
     class function GetComparator: TValueComparatorEqual<PModelHolder>; override;
     procedure DoUpdate(const ARect: TRectBSd; AHolder: PModelHolder); override;
@@ -359,15 +367,18 @@ type
     function DrawText(const AText: string; const APosition: TVec2d; ALayer: int32 = 0): PModelHolder; overload;
     function DrawText(const AText: string; const APosition: TVec2d; AAlign: TTextAlign; ALayer: int32 = 0): PModelHolder; overload;
     function DrawPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PModelHolder; overload;
-    function DrawPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PModelHolder; overload;
-    function DrawInstancedPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PModelHolder; overload;
-    function DrawInstancedPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PModelHolder; overload;
-    function DrawInstancedPicture(ATexture: PTextureArea; const APosition: TVec2f; const ASize: TVec2f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PModelHolder; overload;
-    function DrawInstancedPicture(ATexture: PTextureArea; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat = 1.0; ALayer: int32 = 0): PModelHolder; overload;
+    function DrawPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(ATexture: PTextureArea; const APosition: TVec2f; const ASize: TVec2f; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(ATexture: PTextureArea; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(const AFileName: string; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(ATexture: PTextureArea; const APosition: TVec2f; const ASize: TVec2f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
+    function DrawInstancedPicture(ATexture: PTextureArea; const APosition: TVec2f; const ASize: TVec2f; const AAngle: TVec3f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PModelHolder; overload;
 
     property Canvas: TBCanvas read FCanvas;
     property TextMapper: TCanvasTextMapper read FTextMapper;
-    property Background: TPicture read FBackground;
     property StencilBackground: TRectangle read FStencilBackground;
     property ObjectsHolder: TRectangle read FObjectsHolder;
   end;
@@ -572,11 +583,10 @@ end;
 
 constructor TModelsMap.Create;
 begin
-  FMap := TCanvasObjects2DTree.Create;
+  FMap := TCanvasObjects2DTree.Create(DistanceComparator);
   FMap.OnDeleteValue := OnDelete;
   FVisibleModels[false] := TListDualModels.Create;
-  FVisibleModels[true ] := TListDualModels.Create; //(GetHashBlackSharkInt32, Int32CmpBool)
-  //ViewPortSize := vec2(600.0, 600.0);
+  FVisibleModels[true ] := TListDualModels.Create;
 end;
 
 function TModelsMap.Add(AMapper: TObjectModelMapper; const AModel: Pointer; const ARect: TRectBSf; ALayer: int32): PModelHolder;
@@ -644,6 +654,11 @@ begin
   inherited;
 end;
 
+class function TModelsMap.DistanceComparator(const Item1, Item2: PModelHolder): int8;
+begin
+  Result := Item2.Layer - Item1.Layer;
+end;
+
 function TModelsMap.DoAdd(AMapper: TObjectModelMapper; const AModel: Pointer; const ARect: TRectBSd; ALayer: int32; const AAngle: TVec3f): PModelHolder;
 var
   box2d: TBox2d;
@@ -673,6 +688,7 @@ end;
 
 procedure TModelsMap.DoHide(const AModelHolder: PModelHolder);
 begin
+  dec(FCountShowed);
   FVisibleModels[FListIndex].Remove(AModelHolder.ListPos);
   AModelHolder.ListPos := nil;
   if Assigned(FOnHideModel) then
@@ -681,6 +697,7 @@ end;
 
 procedure TModelsMap.DoShow(const AModelHolder: PModelHolder);
 begin
+  inc(FCountShowed);
   AModelHolder.ListPos := FVisibleModels[FListIndex].PushToEnd(AModelHolder);
   if Assigned(FOnShowModel) then
     FOnShowModel(AModelHolder);
@@ -737,6 +754,7 @@ var
   selected: TListModels;
 begin
   selected := FMap.Select(FViewPort);
+  //selected.Sort;
   FListIndex := not FListIndex;
   for i := 0 to selected.Count - 1 do
   begin
@@ -769,18 +787,23 @@ begin
   ReloadViewport;
 end;
 
+procedure TModelsMap.SetViewPortPadding(const Value: TVec2f);
+begin
+  FViewPortPadding := Value;
+  UpdateViewPortBoundingBox;
+end;
+
 procedure TModelsMap.SetViewPortPosition(const Value: TVec2d);
 begin
   FViewPortRect.Position := Value;
-  FViewPort.Min := Value;
-  FViewPort.Max := Value + FViewPortRect.Size;
+  UpdateViewPortBoundingBox;
   ReloadViewport;
 end;
 
 procedure TModelsMap.SetViewPortSize(const Value: TVec2d);
 begin
   FViewPortRect.Size := Value;
-  FViewPort.Max := FViewPort.Min + Value;
+  UpdateViewPortBoundingBox;
   ReloadViewport;
 end;
 
@@ -792,6 +815,12 @@ end;
 procedure TModelsMap.Update(const APosition, ASize: TVec2d; AHolder: PModelHolder);
 begin
   DoUpdate(RectBSd(APosition, ASize), AHolder);
+end;
+
+procedure TModelsMap.UpdateViewPortBoundingBox;
+begin
+  FViewPort.Min := FViewPortRect.Position - FViewPortPadding;
+  FViewPort.Max := FViewPort.Min + FViewPortRect.Size + FViewPortPadding*2;
 end;
 
 procedure TModelsMap.Update(const APosition, ASize: TVec2f; AHolder: PModelHolder);
@@ -916,6 +945,7 @@ var
   fontCounter: PFontKeyCounter;
   keyFontStyle: uint32;
 begin
+  FPrototype.Text := ''; // eliminate unnecessary work
   FPrototype.SceneTextData.BeginChangeProp;
   if FTextStyle.Modified then
   begin
@@ -1199,8 +1229,8 @@ end;
 
 constructor TCanvasObjectsMap.Create(ARenderer: TBlackSharkRenderer);
 begin
-  ObsrvResizeVP := CreateResizeWindowObserver(ARenderer.EventResize, OnResizeViewport);
   FCanvas := TBCanvas.Create(ARenderer, nil);
+  FCanvas.ModeRootPostitioning := TModeRootPositioning.mpOrigin;
   FCanvas.StickOnScreen := false;
   // for not full screen application need stencil
   FStencilBackground := TRectangle.Create(FCanvas, nil);
@@ -1208,24 +1238,15 @@ begin
   FStencilBackground.Data.AsStencil := true;
   FStencilBackground.Data.Opacity := 0.0;
   FStencilBackground.Data.Caption := 'StencilBackground';
-  FStencilBackground.Color := BS_CL_RED;
+  FStencilBackground.Color := vec4(0.0, 0.0, 0.0, 0.0);
   FStencilBackground.Data.Interactive := false;
   FMethodStencilDraw := FStencilBackground.Data.DrawInstance;
   FStencilBackground.Data.DrawInstance := DrawStancilBack;
 
-  FBackground := TPicture.Create(FCanvas, FStencilBackground);
-  FBackground.AutoFit := false;
-  FBackground.Data.Interactive := false;
-  FBackground.Size := FStencilBackground.Size;
-  FBackground.Position2d := vec2(0.0, 0.0);
-  FBackground.OnChangeNotify := OnChangeBackground;
-  FBackground.Data.Caption := 'Background';
-  FBackground.Data.SceneSpaceTreeClient := true;
-
   FObjectsHolder := TRectangle.Create(FCanvas, nil);
   FObjectsHolder.Fill := true;
   FObjectsHolder.Data.Interactive := false;
-  FObjectsHolder.Data.Opacity := 0.5;
+  FObjectsHolder.Data.Opacity := 0.0;
   FObjectsHolder.Layer2d := 5;
   FObjectsHolder.Data.Caption := 'CanvasObjectsMapObjectsHolder';
   inherited Create;
@@ -1285,7 +1306,7 @@ function TCanvasObjectsMap.DrawInstancedPicture(ATexture: PTextureArea; const AP
 var
   model: PPictureModel;
 begin
-  model := FPictureMapper.DrawInstancedPicture(ATexture, APosition, ASize, AAngle, AOpacity, ALayer);
+  model := FPictureMapper.DrawInstancedPicture(ATexture, APosition, ASize, AAngle, 1.0, AOpacity, ALayer);
   Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), AAngle, ALayer);
 end;
 
@@ -1293,7 +1314,41 @@ function TCanvasObjectsMap.DrawInstancedPicture(ATexture: PTextureArea; const AP
 var
   model: PPictureModel;
 begin
-  model := FPictureMapper.DrawInstancedPicture(ATexture, APosition, ASize, vec3(0.0, 0.0, 0.0), AOpacity, ALayer);
+  model := FPictureMapper.DrawInstancedPicture(ATexture, APosition, ASize, vec3(0.0, 0.0, 0.0), 1.0, AOpacity, ALayer);
+  Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), ALayer);
+end;
+
+function TCanvasObjectsMap.DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; AScale, AOpacity: BSFloat; ALayer: int32): PModelHolder;
+var
+  model: PPictureModel;
+begin
+  model := FPictureMapper.DrawInstancedPicture(AFileName, APosition, ASize, vec3(0.0, 0.0, 0.0), AScale, AOpacity, ALayer);
+  Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), ALayer);
+end;
+
+function TCanvasObjectsMap.DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; const AAngle: TVec3f; AScale, AOpacity: BSFloat;
+  ALayer: int32): PModelHolder;
+var
+  model: PPictureModel;
+begin
+  model := FPictureMapper.DrawInstancedPicture(AFileName, APosition, ASize, AAngle, AScale, AOpacity, ALayer);
+  Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), ALayer);
+end;
+
+function TCanvasObjectsMap.DrawInstancedPicture(ATexture: PTextureArea; const APosition, ASize: TVec2f; AScale, AOpacity: BSFloat; ALayer: int32): PModelHolder;
+var
+  model: PPictureModel;
+begin
+  model := FPictureMapper.DrawInstancedPicture(ATexture, APosition, ASize, vec3(0.0, 0.0, 0.0), AScale, AOpacity, ALayer);
+  Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), ALayer);
+end;
+
+function TCanvasObjectsMap.DrawInstancedPicture(ATexture: PTextureArea; const APosition, ASize: TVec2f; const AAngle: TVec3f; AScale, AOpacity: BSFloat;
+  ALayer: int32): PModelHolder;
+var
+  model: PPictureModel;
+begin
+  model := FPictureMapper.DrawInstancedPicture(ATexture, APosition, ASize, AAngle, AScale, AOpacity, ALayer);
   Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), ALayer);
 end;
 
@@ -1356,20 +1411,9 @@ begin
   Result := Compare;
 end;
 
-procedure TCanvasObjectsMap.OnChangeBackground(ASender: TObject);
-begin
-  FBackground.Position2d := vec2(0.0, 0.0);
-end;
-
-procedure TCanvasObjectsMap.OnResizeViewport(const Data: BResizeEventData);
-begin
-  UpdateViewCameraPosition;
-end;
-
 procedure TCanvasObjectsMap.SetViewPortPosition(const Value: TVec2d);
 begin
   FStencilBackground.Position2d := Value;
-  UpdateViewCameraPosition;
   inherited;
 end;
 
@@ -1379,17 +1423,6 @@ begin
   FStencilBackground.Size := Value;
   FStencilBackground.Build;
   FStencilBackground.Position2d := ViewPortPosition;
-  FBackground.Size := Value;
-  FBackground.Build;
-  UpdateViewCameraPosition;
-end;
-
-procedure TCanvasObjectsMap.UpdateViewCameraPosition;
-var
-  pos: TVec3f;
-begin
-  pos := FStencilBackground.Data.AbsolutePosition;
-  Canvas.Renderer.Frustum.Position := vec3(pos.x, pos.y, Canvas.Renderer.Frustum.Position.z);
 end;
 
 { TObjectModelMapper }
@@ -1447,7 +1480,7 @@ begin
       proto := model.Instancer.PrototypeCanvasObject;
       model.Instancer.Prototype := nil;
       proto.Free;
-      FPictureMaps.Delete(model.Texture);
+      FPictureMaps.Delete(model.Texture.Texture);
       model.Instancer.Free;
     end;
   end;
@@ -1462,61 +1495,65 @@ begin
 end;
 
 function TCanvasPictureMapper.DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat; ALayer: int32): PPictureModel;
+begin
+  Result := DrawInstancedPicture(AFileName, APosition, ASize, AAngle, 1.0, AOpacity, ALayer);
+end;
+
+function TCanvasPictureMapper.DrawInstancedPicture(const AFileName: string; const APosition, ASize: TVec2f; const AAngle: TVec3f; AScale, AOpacity: BSFloat;
+  ALayer: int32): PPictureModel;
 var
   texture: PTextureArea;
 begin
   texture := BSTextureManager.LoadTexture(AFileName, false, false);
-  Result := DrawInstancedPicture(texture, APosition, ASize, AAngle, AOpacity);
+  Result := DrawInstancedPicture(texture, APosition, ASize, AAngle, AScale, AOpacity, ALayer);
 end;
 
-function TCanvasPictureMapper.DrawInstancedPicture(ATexture: PTextureArea; const APosition, ASize: TVec2f; const AAngle: TVec3f; AOpacity: BSFloat; ALayer: int32): PPictureModel;
+function TCanvasPictureMapper.DrawInstancedPicture(ATexture: PTextureArea; const APosition, ASize: TVec2f; const AAngle: TVec3f; AScale: BSFloat; AOpacity: BSFloat; ALayer: int32): PPictureModel;
 var
-  proto: TPicture;
-  scale: TVec2f;
+  proto: TPictureInstanced;
   Instancer: TBlackSharkInstancing2d;
 begin
-  if not FPictureMaps.Find(ATexture, Instancer) then
+  if not FPictureMaps.Find(ATexture.Texture, Instancer) then
   begin
-    proto := TPicture.Create(Map.Canvas, Map.ObjectsHolder);
-    proto.Size := ASize;
-    proto.AutoFit := false;
+    proto := TPictureInstanced.Create(Map.Canvas, Map.ObjectsHolder);
+    proto.Texture := ATexture.Texture;
     proto.Data.Interactive := false;
     proto.Data.StencilParent := Map.StencilBackground.Data;
     proto.Data.StencilTest := true;
-    proto.Texture := ATexture;
+    //proto.Data.DepthTest := true;
+    //proto.Data.DepthTestFunc := GL_GREATER;
+    proto.Layer2d := ALayer; // !!! The first creation determines the rendering order of all objects displayed in the scene from a single texture
+    proto.Data.Caption := ATexture.Texture.Name;
+    proto.Build;
     Instancer := TBlackSharkInstancing2d.Create(Map.Canvas.Renderer, proto);
-    FPictureMaps.Items[ATexture] := Instancer;
+    FPictureMaps.Items[ATexture.Texture] := Instancer;
   end;
-  Instancer.PrototypeCanvasObject.Layer2d := ALayer;
+
 
   new(Result);
+  FillChar(Result^, SizeOf(Result^), 0);
   Result.Instancer := Instancer;
   Result.IsParticle := false;
   Result.Opacity := AOpacity;
   Result.Texture := ATexture;
-
+  Result.TextureHolder := ATexture.Texture;
+  Result.Scale := AScale;
   Result.Instance := Instancer.Add(Result);
-  Result.Size := vec2(Instancer.PrototypeCanvasObject.Width, Instancer.PrototypeCanvasObject.Height);
-  //Instancer.BeginUpdate(Result.Instance);
-  try
-    scale := Result.Size / vec2(Instancer.PrototypeCanvasObject.Width, Instancer.PrototypeCanvasObject.Height);
-    if scale.x < scale.y then
-      Instancer.Scale[Result.Instance.IndexInGpuBuf] := scale.x
-    else
-      Instancer.Scale[Result.Instance.IndexInGpuBuf] := scale.y;
-    Instancer.Opacity[Result.Instance.IndexInGpuBuf] := AOpacity;
-    Instancer.Visible[Result.Instance.IndexInGpuBuf] := false;
-    Instancer.Position2d[Result.Instance.IndexInGpuBuf] := APosition;
-    Instancer.Angle[Result.Instance.IndexInGpuBuf] := AAngle;
-  finally
-    //Instancer.EndUpdate;
-  end;
+  Result.Size := ASize*AScale;
+  TPictureInstanced(Instancer.PrototypeCanvasObject).Size := Result.Size;
+  Instancer.PrototypeCanvasObject.Layer2d := ALayer;
+  Instancer.Scale[Result.Instance.Index] := AScale;
+  Instancer.Opacity[Result.Instance.Index] := AOpacity;
+  Instancer.Angle[Result.Instance.Index] := AAngle;
+  Instancer.Position2d[Result.Instance.Index] := APosition;
+  Instancer.Texture[Result.Instance.Index] := ATexture;
 end;
 
 function TCanvasPictureMapper.DrawParticle(const AFileName: string; const ASrcRect: TTextureRect): PPictureModel;
 begin
   // TODO
   new(Result);
+  FillChar(Result^, SizeOf(Result^), 0);
   Result.IsParticle := true;
   Result.Instance := nil;
   Result.Instancer := nil;
@@ -1525,12 +1562,12 @@ end;
 function TCanvasPictureMapper.Draw(const AFileName: string; const ASize: TVec2f; AOpacity: BSFloat): PPictureModel;
 begin
   new(Result);
-  Result.IsParticle := false;
-  Result.Instance := nil;
+  FillChar(Result^, SizeOf(Result^), 0);
+  // TODO: scale?
   Result.Size := ASize;
   Result.Opacity := AOpacity;
-  Result.Instancer := nil;
   Result.Texture := BSTextureManager.LoadTexture(AFileName, false, false);
+  Result.TextureHolder := Result.Texture.Texture;
 end;
 
 procedure TCanvasPictureMapper.Hide(AModelHolder: PModelHolder);
@@ -1544,13 +1581,7 @@ begin
   end else
   if Assigned(model.Instancer) then
   begin
-    model.Instancer.Visible[model.Instance.IndexInGpuBuf] := false;
-    AModelHolder.View := nil;
-  end else
-  if Assigned(model.Texture) then
-  begin
-    // Sprite particle - hide by removing from canvas map
-    // (position out of viewport is sufficient)
+    model.Instancer.Visible[model.Instance.Index] := false;
     AModelHolder.View := nil;
   end else
   if Assigned(AModelHolder.View) then
@@ -1574,7 +1605,7 @@ begin
   begin
     model.Instancer.BeginUpdate(model.Instance);
     try
-      model.Instancer.Visible[model.Instance.IndexInGpuBuf] := true;
+      model.Instancer.Visible[model.Instance.Index] := true;
     finally
       model.Instancer.EndUpdate;
     end;
@@ -1602,11 +1633,18 @@ var
   model: PPictureModel;
 begin
   model := AModelHolder.Model;
-  if Assigned(model.Instancer) and Assigned(model.Instance) and (model.Instance.IsVisible) then
+  if Assigned(model.Instancer) then
   begin
-    // update mvp of the instance
-    model.Instancer.BeginUpdate(model.Instance);
-    model.Instancer.EndUpdate;
+    if Assigned(model.Instance) and model.Instance.IsVisible then
+      model.Instancer.UpdateInstance(model.Instance);
+  end;
+  if model.IsParticle then
+  begin
+
+  end else
+  if Assigned(AModelHolder.View) then
+  begin
+    AModelHolder.View.Position2d := AModelHolder.View.Position2d;
   end;
 end;
 

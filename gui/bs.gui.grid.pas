@@ -1661,7 +1661,7 @@ end;
 
 procedure TGridDataPresentation.Hide;
 begin
-  CanvasObjectMap.Data.SetHiddenRecursive(true);
+  CanvasObjectMap.Data.Hidden := true;
 end;
 
 function TGridDataPresentation.Present(const Position: TVec2i;
@@ -1702,7 +1702,7 @@ end;
 
 procedure TGridDataPresentation.Show;
 begin
-  CanvasObjectMap.Data.SetHiddenRecursive(false);
+  CanvasObjectMap.Data.Hidden := false;
   //CanvasObjectMap.Position2d := vec2(-CanvasObjectMap.Width * 0.5, -CanvasObjectMap.Height * 0.5);
 end;
 

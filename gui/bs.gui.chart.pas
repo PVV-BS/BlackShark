@@ -933,7 +933,7 @@ begin
   l.LinkedGroup := ToLinkedGroup;
   l.LinkedChart := ToLinkedChart;
   FLegends.Add(l);
-  LegendPlane.Data.SetHiddenRecursive(not FShowLegend);
+  LegendPlane.Data.Hidden := not FShowLegend;
   if UpdateCounter = 0 then
     BuildView;
 end;
@@ -1555,7 +1555,7 @@ begin
   if UpdateCounter = 0 then
   begin
     if LegendPlane <> nil then
-      LegendPlane.Data.SetHiddenRecursive(not FShowLegend)
+      LegendPlane.Data.Hidden := not FShowLegend
     else
       BuildView;
   end;

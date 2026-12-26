@@ -122,6 +122,20 @@ type
     property ReplaceColor: boolean read FReplaceColor write SetReplaceColor;
   end;
 
+  TInstancingTexturedQuads = class(TObjectVertexes)
+  private
+    FTexture: IBlackSharkTexture;
+    FSize: TVec2f;
+    procedure SetSize(const Value: TVec2f);
+  public
+    constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
+    class function CreateMesh: TMesh; override;
+    procedure CreateVertexBuffer;
+    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    property Texture: IBlackSharkTexture read FTexture write FTexture;
+    property Size: TVec2f read FSize write SetSize;
+  end;
+
   {
     TColoredVertexes
 
@@ -568,7 +582,7 @@ begin
   inherited ChangedMesh;
   if StaticObject then
   begin
-    if Assigned(FMesh) and (FMesh.CountVertex > 0) then
+    if Assigned(FMesh) and ((FMesh.CountVertex > 0) or (FMesh.Indexes.Count > 0)) then
     begin
       {$ifndef ultibo}
       if SupportsVAO then
@@ -588,10 +602,11 @@ begin
       {$endif}
 
       // create VBO for all vertex components
-      CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FMesh.VertexesData, FMesh.CountVertex * FMesh.SizeOfVertex);
+      if FMesh.CountVertex > 0 then
+        CreateVBO(FVBO_Vertexes, GL_ARRAY_BUFFER, FMesh.VertexesData, FMesh.CountVertex * FMesh.SizeOfVertex);
 
       // create VBO for indexes
-      if (FMesh.Indexes.Count > 0) then
+      if FMesh.Indexes.Count > 0 then
         CreateVBO(FVBO_Indexes, GL_ELEMENT_ARRAY_BUFFER, FMesh.Indexes.ShiftData[0], FMesh.Indexes.Count * FMesh.Indexes.IndexSizeOf);
 
       {$ifndef ultibo}
@@ -758,7 +773,7 @@ begin
   inherited;
   {$ifndef ultibo}
   if FVAO > 0 then
-    glBindVertexArray(0);
+    glBindVertexArray(GL_NONE);
   {$endif}
 end;
 
@@ -1457,8 +1472,11 @@ begin
     FLines.Clear;
 
 
+
   if (FText = nil) or (FText.Len = 0) or (FTxtProcessor = nil) then
   begin
+    if Assigned(FTxtProcessor) then
+      FTxtProcessor.CountChars := 0;
     if not Mesh.FBoundingBox.IsPoint then
     begin
       Mesh.CalcBoundingBox(true);
@@ -1672,7 +1690,6 @@ begin
     exit;
   FText := Value;
   CheckTextProcessor;
-  FTxtProcessor.CountChars := FText.Len;
 end;
 
 procedure TGraphicObjectText.SetTxtProcessor(const Value: TTextProcessor);
@@ -2501,6 +2518,53 @@ end;
 procedure TComplexCurveObject.WriteComponent(AIndexVertex: int32; AVertexComponent: TVertexComponent; const AValue: BSFloat);
 begin
   Mesh.Write(AIndexVertex, AVertexComponent, AValue);
+end;
+
+{ TInstancingTexturedQuads }
+
+procedure TInstancingTexturedQuads.BeforeDraw(Item: TGraphicObject);
+begin
+  inherited;
+  BSTextureManager.UseTexture(FTexture);
+end;
+
+constructor TInstancingTexturedQuads.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
+begin
+  inherited;
+  Shader := BSShaderManager.Load(SHADER_InstancingTexturedQuads);
+end;
+
+class function TInstancingTexturedQuads.CreateMesh: TMesh;
+begin
+  Result := TMeshI.Create;
+end;
+
+procedure TInstancingTexturedQuads.CreateVertexBuffer;
+begin
+  FMesh.Indexes.Count := 0;
+  FMesh.Indexes.Add(0);
+  FMesh.Indexes.Add(1);
+  FMesh.Indexes.Add(2);
+  FMesh.Indexes.Add(0);
+  FMesh.Indexes.Add(2);
+  FMesh.Indexes.Add(3);
+  if not SupportsVAO then
+  begin
+    FMesh.CountVertex := 4;
+    FMesh.Write(0, TVertexComponent.vcIndex, 0.0);
+    FMesh.Write(1, TVertexComponent.vcIndex, 1.0);
+    FMesh.Write(2, TVertexComponent.vcIndex, 2.0);
+    FMesh.Write(3, TVertexComponent.vcIndex, 3.0);
+  end;
+  ChangedMesh;
+end;
+
+procedure TInstancingTexturedQuads.SetSize(const Value: TVec2f);
+begin
+  FSize := Value;
+  FMesh.FBoundingBox.Min := - FSize * 0.5;
+  FMesh.FBoundingBox.Max := - FMesh.FBoundingBox.Min;
+  FMesh.FBoundingBox.IsPoint := FMesh.FBoundingBox.Min = FMesh.FBoundingBox.Max;
 end;
 
 end.

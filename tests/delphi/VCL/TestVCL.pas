@@ -366,7 +366,7 @@ begin
   LblX.Caption := 'X: ' + IntToStr(X) + ' (' + Format('%f', [pos_3d.x]) + ')';
   LblY.Caption := 'Y: ' + IntToStr(Y) + ' (' + Format('%f', [pos_3d.y]) + ')';
   pos_3d := ViewPort.Renderer.Frustum.Position;
-  lblCamera.Caption := 'Cam: ' + 'x = ' + FloatToStrF(pos_3d.x, TFloatFormat.ffGeneral, 4, 6) + '; y = ' + FloatToStrF(pos_3d.y, TFloatFormat.ffGeneral, 4, 6) + '; z = ' + FloatToStrF(pos_3d.x, TFloatFormat.ffGeneral, 4, 6);
+  lblCamera.Caption := 'Cam: ' + 'x = ' + FloatToStrF(pos_3d.x, TFloatFormat.ffGeneral, 4, 6) + '; y = ' + FloatToStrF(pos_3d.y, TFloatFormat.ffGeneral, 4, 6) + '; z = ' + FloatToStrF(pos_3d.z, TFloatFormat.ffGeneral, 4, 6);
   inst := ViewPort.Renderer.CurrentUnderMouseInstance;
   if Assigned(inst) then
   begin

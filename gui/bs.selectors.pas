@@ -1397,7 +1397,7 @@ begin
   if FSelectItem <> nil then
     ShowAxisDo
   else
-    Axises.SetHiddenRecursive(true);
+    Axises.Hidden := true;
 end;
 
 destructor TBlackSharkRotor3D.Destroy;
@@ -1532,7 +1532,7 @@ begin
   if Axises <> nil then
   begin
     Axises.Parent := nil;
-    Axises.SetHiddenRecursive(true);
+    Axises.Hidden := true;
   end;
 end;
 
@@ -1584,7 +1584,7 @@ begin
       s.z := s.y;
   end;
   max_s := bs.math.max(s.x, bs.math.max(s.y, s.z));
-  Axises.SetHiddenRecursive(false);
+  Axises.Hidden := false;
   Axises.Parent := FSelectItem.Instance.Owner;
   Axises.AxelX.Scale := vec3(s.x, max_s, max_s);
   Axises.AxelY.Scale := vec3(max_s, s.y, max_s);

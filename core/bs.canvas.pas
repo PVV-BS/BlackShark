@@ -954,6 +954,22 @@ type
     property OnChangeNotify: TNotifyEvent read FOnChangeNotify write FOnChangeNotify;
   end;
 
+  TPictureInstanced = class(TCanvasObject)
+  private
+    function GetTexture: IBlackSharkTexture;
+    function GetSize: TVec2f;
+    procedure SetSize(const Value: TVec2f);
+  protected
+    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+    procedure SetTexture(const Value: IBlackSharkTexture); virtual;
+    procedure DoBuild; override;
+  public
+    procedure Resize(AWidth, AHeight: BSFloat); override;
+    procedure Build; override;
+    property Texture: IBlackSharkTexture read GetTexture write SetTexture;
+    property Size: TVec2f read GetSize write SetSize;
+  end;
+
   TGrid = class(TCanvasObjectP)
   private
     FSize: TVec2f;
@@ -1082,6 +1098,11 @@ type
   TCanvasEvent = IBEmptyEvent;
   TCanvasEventObserver = IBEmptyEventObserver;
 
+  TModeRootPositioning = (
+    mpRelativeLeftTopCornerScreen,
+    mpOrigin
+  );
+
   { TBCanvas }
 
   { The class is a simple group of 2D objects. Each contained 2d object is
@@ -1089,6 +1110,7 @@ type
 
   TBCanvas = class
   private
+    FModeRootPostitioning: TModeRootPositioning;
     FStickOnScreen: boolean;
     FFont: IBlackSharkFont;
     SizeFontFixed: BSFloat;
@@ -1151,6 +1173,7 @@ type
     procedure RealignObjects;
     property Owner: TObject read FOwner;
     property RootObject: TGraphicObject read FRootObject;
+    property ModeRootPostitioning: TModeRootPositioning read FModeRootPostitioning write FModeRootPostitioning;
     { if StickOnScreen = true, independly from camera (Renderer.Frustum) position canvas
       will "on screen" (follow to camera); but you not ban change MVP any containing
       TCanvasObject; I couldn't figure it out myself how MUST be behavior right :) }
@@ -1271,7 +1294,7 @@ begin
   FPatternAlignVert.AnchorLeft := false;
   FPatternAlignVert.AnchorRight := false;
   FPatternAlignHor.AnchorLeft := false;
-  FPatternAlignHor.AnchorLeft := false;
+  FPatternAlignHor.AnchorRight := false;
   FCountAnchors := 0;
 end;
 
@@ -1792,7 +1815,10 @@ begin
       parent_size := GetParentSize;
       sp_half := vec2(BSConfig.VoxelSize*parent_size.Width*0.5, BSConfig.VoxelSize*parent_size.Height*0.5);
     end else
-      sp_half := vec2(FCanvas.Renderer.Frustum.NearPlaneHalfWidth, FCanvas.Renderer.Frustum.NearPlaneHalfHeight);
+    if Canvas.ModeRootPostitioning = mpRelativeLeftTopCornerScreen then
+      sp_half := vec2(FCanvas.Renderer.Frustum.NearPlaneHalfWidth, FCanvas.Renderer.Frustum.NearPlaneHalfHeight)
+    else
+      sp_half := vec2(0.0, 0.0);
 
     p := vec3(s_half.x + (X*BSConfig.VoxelSize - sp_half.x), -s_half.y - (Y*BSConfig.VoxelSize - sp_half.y), z);
 
@@ -1851,6 +1877,7 @@ begin
 
   SetCanvasObjectPosition(AValue.X, AValue.Y, FData.BaseInstance);
 
+  SetDefaultSizeRightBottomAnchors;
   SetDefaultSizeLeftTopAnchors;
 
   //if (FCountAnchors = 0) or (not FAnchors[aBottom] and not FAnchors[aTop]) or (not FAnchors[aRight] and not FAnchors[aLeft]) then
@@ -2677,8 +2704,6 @@ begin
     if obj is TCanvasObject then
     begin
       TCanvasObject(obj).AfterScaleModeChange;
-      //TCanvasObject(obj).Data.GenerateModelMatrixFromAllTransformations(TCanvasObject(obj).Data.BaseInstance);
-      //TCanvasObject(obj).Build;
     end else
       raise Exception.Create('Error Message');
   end;
@@ -4202,7 +4227,6 @@ procedure TPicture.SetWrapReapeated(const Value: boolean);
 begin
   FWrapReapeated := Value;
   SetWrapOtions;
-  // Build;
 end;
 
 { TGrid }
@@ -5243,6 +5267,52 @@ end;
 function TCanvasObject<D>.CreateGraphicObject(AParent: TGraphicObject): D;
 begin
   Result := D.Create(Self, AParent, FCanvas.Renderer.Scene);
+end;
+
+{ TPictureInstanced }
+
+procedure TPictureInstanced.Build;
+begin
+  inherited;
+end;
+
+function TPictureInstanced.CreateGraphicObject(AParent: TGraphicObject): TGraphicObject;
+begin
+  Result := TInstancingTexturedQuads.Create(Self, AParent, FCanvas.Renderer.Scene);
+end;
+
+procedure TPictureInstanced.DoBuild;
+begin
+  inherited;
+  TInstancingTexturedQuads(Data).CreateVertexBuffer;
+end;
+
+function TPictureInstanced.GetSize: TVec2f;
+begin
+  Result := vec2(FWidth, FHeight);
+end;
+
+function TPictureInstanced.GetTexture: IBlackSharkTexture;
+begin
+  Result := TInstancingTexturedQuads(Data).Texture;
+end;
+
+procedure TPictureInstanced.Resize(AWidth, AHeight: BSFloat);
+begin
+  FWidth := AWidth;
+  FHeight := AHeight;
+end;
+
+procedure TPictureInstanced.SetSize(const Value: TVec2f);
+begin
+  FWidth := Value.Width;
+  FHeight := Value.Height;
+  TInstancingTexturedQuads(Data).Size := Value;
+end;
+
+procedure TPictureInstanced.SetTexture(const Value: IBlackSharkTexture);
+begin
+  TInstancingTexturedQuads(Data).Texture := Value;
 end;
 
 end.
