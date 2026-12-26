@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -168,7 +168,7 @@ type
   private
     type
       TForce = TVec2f;
-      TContItemBase = TBinTreeTemplate<TDocItem, TForce>;
+      TContItemBase = TAvlTree<TDocItem, TForce>;
       PKindItemDescr = ^TKindItemDescr;
       TKindItemDescr = record
         ID: int32;
@@ -176,8 +176,8 @@ type
       end;
   strict private
     CounterChange: int32;
-    class var DocItemNames: THashMap<AnsiString, PKindItemDescr>;
-    class var DocItemClasses: TBinTreeTemplate<TDocItemClass, PKindItemDescr>;
+    class var DocItemNames: THashTable<AnsiString, PKindItemDescr>;
+    class var DocItemClasses: TAvlTree<TDocItemClass, PKindItemDescr>;
     class var DocItemClassesList: TListVec<PKindItemDescr>;
   private
     FDocTree: TItemDocTree;
@@ -221,7 +221,7 @@ type
     procedure EndChangeRect;
 
     class function RegisterDocItemClass(DocItemClass: TDocItemClass): boolean;
-    class function GetDocItemClass(ClassName: AnsiString): TDocItemClass;
+    class function GetDocItemClass(const ClassName: AnsiString): TDocItemClass;
     class function GetDocItemClassID(DocItemClass: TDocItemClass): uint32;
 
     function CreateDocItem(Owner: TDocItem; ItemClass: TDocItemClass; LinkedNode: PItemDocTreeNode): TDocItem; overload;
@@ -413,39 +413,39 @@ begin
   StackListDelta := TListVec<TVec2f>.Create;
 end;
 
-function TBlackSharkCustomDoc.CreateDocItem(Owner: TDocItem;
-  const ItemClassName: AnsiString; LinkedNode: PItemDocTreeNode): TDocItem;
+function TBlackSharkCustomDoc.CreateDocItem(Owner: TDocItem; const ItemClassName: AnsiString; LinkedNode: PItemDocTreeNode): TDocItem;
 var
   it: PKindItemDescr;
 begin
-  it := DocItemNames.Find(ItemClassName);
-  if (it <> nil) then
-    Result := CreateDocItem(Owner, it.ItemClass, LinkedNode) else
+  if DocItemNames.Find(ItemClassName, it) then
+    Result := CreateDocItem(Owner, it.ItemClass, LinkedNode)
+  else
     Result := nil;
 end;
 
-function TBlackSharkCustomDoc.CreateDocItem(Owner: TDocItem;
-  ItemClass: TDocItemClass; LinkedNode: PItemDocTreeNode): TDocItem;
+function TBlackSharkCustomDoc.CreateDocItem(Owner: TDocItem; ItemClass: TDocItemClass; LinkedNode: PItemDocTreeNode): TDocItem;
 begin
   if Head = nil then
-    begin
+  begin
     Head := TSheetStyles.Create(Self, nil);
     Head.Node := FDocTree.CreateNode(nil, Head);
-    end;
+  end;
 
   if Owner <> nil then
-    begin
+  begin
     Result := ItemClass.Create(Self, Owner);
     if LinkedNode <> nil then
-      Result.Node := LinkedNode else
+      Result.Node := LinkedNode
+    else
       Result.Node := FDocTree.CreateNode(Owner.Node, Result);
-    end else
-    begin
+  end else
+  begin
     Result := ItemClass.Create(Self, Head);
     if LinkedNode <> nil then
-      Result.Node := LinkedNode else
+      Result.Node := LinkedNode
+    else
       Result.Node := FDocTree.CreateNode(Head.Node, Result);
-    end;
+  end;
 end;
 
 procedure TBlackSharkCustomDoc.DeleteDocItem(DocItem: TDocItem);
@@ -497,13 +497,13 @@ begin
     FSpaceTree.CurrentViewPort.y_max - FSpaceTree.CurrentViewPort.y_min);
 end;
 
-class function TBlackSharkCustomDoc.GetDocItemClass(ClassName: AnsiString): TDocItemClass;
+class function TBlackSharkCustomDoc.GetDocItemClass(const ClassName: AnsiString): TDocItemClass;
 var
   it: PKindItemDescr;
 begin
-  it := DocItemNames.Find(ClassName);
-  if it <> nil then
-    Result := it.ItemClass else
+  if DocItemNames.Find(ClassName, it) then
+    Result := it.ItemClass
+  else
     Result := nil;
 end;
 
@@ -516,14 +516,15 @@ begin
   {$endif}
   DocItemClasses.Find(DocItemClass, it);
   if it <> nil then
-    Result := it.ID else
+    Result := it.ID
+  else
     raise Exception.Create('Class is not registered!');
 end;
 
 class procedure TBlackSharkCustomDoc.Init;
 begin
-  DocItemNames := THashMap<AnsiString, PKindItemDescr>.Create(@GetHashSedgwickSA, @StrCmpBool);
-  DocItemClasses := TBinTreeTemplate<TDocItemClass, PKindItemDescr>.Create(@PtrCmp);
+  DocItemNames := THashTable<AnsiString, PKindItemDescr>.Create;
+  DocItemClasses := TAvlTree<TDocItemClass, PKindItemDescr>.Create(@PtrCmp);
   DocItemClassesList := TListVec<PKindItemDescr>.Create;
 end;
 
@@ -649,15 +650,16 @@ var
   it: PKindItemDescr;
 begin
   if not DocItemClasses.Find(DocItemClass, it) then
-    begin
+  begin
     Result := true;
     new(it);
     it.ID := DocItemClassesList.Count;
     it.ItemClass := DocItemClass;
-    DocItemNames.Add(StringToAnsi(DocItemClass.ClassName), it);
+    if not DocItemNames.TryAdd(StringToAnsi(DocItemClass.ClassName), it) then
+      raise Exception.Create('The key already exists');
     DocItemClasses.Add(DocItemClass, it);
     DocItemClassesList.Add(it);
-    end else
+  end else
     Result := false;
 end;
 
@@ -830,7 +832,7 @@ begin
 
   if inside then
     begin
-    { check overlap with other neighboring childs ToItem.Node.Parent }
+    { check overlap with other neighboring children of ToItem.Node.Parent }
     l := nil;
     FSpaceTree.SelectData(r.X, r.Y, r.Width, r.Height, l);
     for i := 0 to l.Count - 1 do
@@ -913,7 +915,7 @@ begin
         r.Position := vec2(Rect.X + Delta.X, Rect.Y);
         r.Position := vec2(Rect.X + Rect.Width, Rect.Y);
       end;
-    { checks an overlap with other neighboring childs ToItem.Node.Parent }
+    { checks an overlap with other neighboring children of ToItem.Node.Parent }
     l := nil;
     FSpaceTree.SelectData(r.X, r.Y, r.Width, r.Height, l);
     for i := 0 to l.Count - 1 do

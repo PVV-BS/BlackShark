@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -102,6 +102,7 @@ type
     procedure DoShowCursor(AWindow: BSWindow); override;
     function GetMousePointPos: TVec2i; override;
     procedure ChangeDisplayResolution(NewWidth, NewHeight: int32); // overload;
+    procedure DoUpdateCaption(AWindow: BSWindow); override;
   public
     constructor Create;
     function CreateWindow(AWindowClass: BSWindowClass; AOwner: TObject; AParent: BSWindow; APositionX, APositionY, AWidth, AHeight: int32): BSWindow; overload; override;
@@ -290,7 +291,6 @@ begin
 
   w := clamp(DisplayWidth, 32, AWidth);
   h := clamp(DisplayHeight, 32, AHeight);
-
   style := DefaultSizableStyle;
 
   Result := CreateWindowExW(WS_EX_APPWINDOW, @CLASS_NAME[1], @WINDOW_CAPTION[1], //WS_EX_WINDOWEDGE or WS_EX_DLGMODALFRAME WS_EX_APPWINDOW  WS_EX_APPWINDOW or WS_EX_TOPMOST
@@ -513,7 +513,7 @@ begin
     end;
     if (wParam = SIZE_MAXIMIZED) or (wParam = SIZE_RESTORED) Then
     begin
-      UpdateClientRect(AWindow);
+      //UpdateClientRect(AWindow);
       GetWindowRect(AWindow.Handle, rect);
       if (AWindow.Left <> rect.Left) or (AWindow.Top <> rect.Top) then
         AWindow.SetPosition(rect.Left, rect.Top);
@@ -618,6 +618,16 @@ begin
   // todo
 end;
 
+procedure BSApplicationWindows.DoUpdateCaption(AWindow: BSWindow);
+begin
+  inherited;
+  {$ifdef fpc}
+  SetWindowText(AWindow.Handle, PChar(AWindow.Caption));
+  {$else}
+  SetWindowTextW(AWindow.Handle, AWindow.Caption);
+  {$endif}
+end;
+
 function BSApplicationWindows.FullScreenStyle: uint32;
 begin
   Result := WS_POPUP or WS_VISIBLE or WS_SYSMENU;
@@ -714,7 +724,7 @@ begin
   RegistredClass.hbrBackGround := GetStockObject( BLACK_BRUSH );
   RegistredClass.lpszClassName := @CLASS_NAME[1];
   if RegisterClassExW(RegistredClass) = 0 then
-    raise EBlackShark.Create('The class already registred!');
+    raise EBlackShark.Create('The class already registered!');
 end;
 
 initialization

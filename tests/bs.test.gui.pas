@@ -527,7 +527,8 @@ implementation
 uses
     bs.config
   , bs.align
-  , bs.shader
+  , bs.shader.intf
+  , bs.shader.manager
   , bs.math
   , bs.utils
   , bs.strings
@@ -691,12 +692,12 @@ constructor TBSTestGrid.Create(ARenderer: TBlackSharkRenderer);
 const
   SHOWED_DATA: AnsiString = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   SHOWED_DATA2: AnsiString = '0102030405060708090A0B0C0D0F';
-  SHOWED_DATA3: AnsiString = 'Ansi Text: an every letter in a separate cell';
+  SHOWED_DATA3: AnsiString = 'Ansi Text: every letter in a separate cell';
 var
   i: int32;
 begin
   inherited;
-  Renderer.Frustum.OrtogonalProjection := true;
+  Renderer.Frustum.OrthogonalProjection := true;
   Data := TListVec<AnsiString>.Create;
   for i := 0 to 10 do
   begin
@@ -721,7 +722,7 @@ end;
 
 destructor TBSTestGrid.Destroy;
 begin
-  { in process testing the some of grids can not create, therefor check  }
+  { in process testing some of grids cannot be created, therefore check  }
   if Grid <> nil then
     Grid.CurrentPresent.Free;
   if Grid2 <> nil then
@@ -842,48 +843,32 @@ begin
     Grid := CreateGrid(TGridAnsiDataPresentation, BS_CL_GREEN, vec2(0.0, 0.0),
       vec2(Renderer.WindowWidth shr 1, Renderer.WindowHeight shr 1), true);
     Grid.OnChangePosition := OnChangePosGrid;
-    //Grid.Canvas.Root.Anchors[aLeft] := false;
-    //Grid.Canvas.Root.Anchors[aTop] := false;
     DrawData(Grid);
     Grid.SetSizeGrid;
-    //Grid.Canvas.Root.AnchorLeft := 0.0;
-    //Grid.Canvas.Root.AnchorTop := 0.0;
 
     Grid2 := CreateGrid(TGridHexDataPresentation, BS_CL_SILVER2, vec2(Renderer.WindowWidth shr 1, 0.0),
       vec2(Renderer.WindowWidth shr 1, Renderer.WindowHeight shr 1), true);
     Grid2.OnChangePosition := OnChangePosGrid;
-    //Grid2.Canvas.Root.Anchors[aLeft] := false;
-    //Grid2.Canvas.Root.Anchors[aTop] := false;
     DrawData(Grid2);
     Grid2.SetSizeGrid;
-    //Grid2.Canvas.Root.AnchorLeft := 0.0;
-    //Grid2.Canvas.Root.AnchorTop := 0.0;
 
 
     Grid3 := CreateGrid(TBitsDataPresentation, BS_CL_ORANGE, vec2(0.0, Renderer.WindowHeight shr 1),
       vec2(Renderer.WindowWidth shr 1, Renderer.WindowHeight shr 1), true);
     Grid3.OnChangePosition := OnChangePosGrid;
-    //Grid3.Canvas.Root.Anchors[aLeft] := false;
-   // Grid3.Canvas.Root.Anchors[aTop] := false;
     TBitsDataPresentation(Grid3.CurrentPresent).SizeBit := TBitsDataPresentation.MAX_SIZE_BIT;
     DrawData(Grid3);
     Grid3.SetSizeGrid;
-    //Grid3.Canvas.Root.AnchorLeft := 0.0;
-    //Grid3.Canvas.Root.AnchorTop := 0.0;
 
     Grid4 := CreateGrid(TBitsDataPresentation, BS_CL_BLACK, vec2(Renderer.WindowWidth shr 1, Renderer.WindowHeight shr 1),
       vec2(Renderer.WindowWidth shr 1, Renderer.WindowHeight shr 1), false);
     Grid4.OnChangePosition := OnChangePosGrid;
-    //Grid4.Canvas.Root.Anchors[aLeft] := false;
-    //Grid4.Canvas.Root.Anchors[aTop] := false;
     TBitsDataPresentation(Grid4.CurrentPresent).SizeBit := 1;
     TBitsDataPresentation(Grid4.CurrentPresent).Color1 := BS_CL_ORANGE;
     DrawData(Grid4);
     Grid4.SetSizeGrid;
-    //Grid4.Canvas.Root.AnchorLeft := 0.0;
-    //Grid4.Canvas.Root.AnchorTop := 0.0;
 
-    end;
+  end;
   Result := true;
 
   //Grid.Font.Texture.Texture.Picture.Save('d:\fff.bmp');
@@ -1247,7 +1232,7 @@ begin
   MeshLoadObj('Models/Obj/aquafish01.obj', Obj3d.Mesh, 0.004);
   Obj3d.Mesh.TypePrimitive := tpTriangles;
   Obj3d.Texture := BSTextureManager.LoadTexture('Models/Obj/aquafish01.png');
-  Obj3d.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  Obj3d.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   Obj3d.Position := vec3(0.0, 0.0, -1.0);
   Obj3d.Angle := vec3(0.0, 10.0, 270.0);
   Obj3d.DragResolve := true;
@@ -1386,7 +1371,6 @@ begin
   inherited;
   { the button scales relative of the size screen }
   ButtonScal := TBButton.Create(ARenderer);
-  ButtonScal.Canvas.Font.Size := 7;
   ButtonScal.Scalable := true;
   ButtonScal.RoundRadius := 0.0;
   ButtonScal.Resize(170*ToHiDpiScale, 40*ToHiDpiScale);
@@ -1545,16 +1529,9 @@ constructor TBSTestHint.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
   Hint := TBlackSharkHint.Create(ARenderer);
-  Hint.AlignHintText := oaCenter;
-  Hint.AllowBrakeWords := false;
-  Hint.Text := 'Some a clue; This is Black Shark hint!';
-
-  {Hint2 := TBlackSharkHint.Create(ARenderer);
-  Hint2.AlignHintText := oaClient;
-  Hint2.AllowBrakeWords := false;
-  //Hint2.Text := 'Some a clue 2; This is Black Shark hint!';
-  Hint2.Text := 'W';
-  Hint2.Position2d := vec2(300, 300);}
+  Hint.AlignHintText := taCenter;
+  Hint.AllowBreakWords := false;
+  Hint.Text := 'A clue!';
 end;
 
 destructor TBSTestHint.Destroy;
@@ -1939,7 +1916,7 @@ end;
 constructor TBSTestEdit.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
-  Renderer.Frustum.OrtogonalProjection := true;
+  Renderer.Frustum.OrthogonalProjection := true;
   //Viewport.Width := 800;
   //Canvas := TBCanvas.Create(ARenderer, nil);
   //Canvas.Scalable := true;
@@ -1988,7 +1965,7 @@ end;
 constructor TBSTestObjectInspector.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
-  Renderer.Frustum.OrtogonalProjection := true;
+  Renderer.Frustum.OrthogonalProjection := true;
   Inspector := TObjectInspector.Create(ARenderer);
   Inspector.MainBody.Data.DragResolve := true;
   //Inspector.Position2d := vec2(10.0, 10.0);
@@ -2083,7 +2060,7 @@ end;
 constructor TBSTestTable.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
-  Renderer.Frustum.OrtogonalProjection := true;
+  Renderer.Frustum.OrthogonalProjection := true;
   CheckBoxData := TListVec<string>.Create;
   LastIndex := -1;
 end;
@@ -2325,7 +2302,7 @@ end;
 constructor TBSTestColorBox.Create(ARenderer: TBlackSharkRenderer);
 begin
   inherited;
-  Renderer.Frustum.OrtogonalProjection := true;
+  Renderer.Frustum.OrthogonalProjection := true;
   ColorBox := TBColorBox.Create(ARenderer);
 end;
 

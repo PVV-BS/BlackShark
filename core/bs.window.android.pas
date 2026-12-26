@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -231,7 +231,7 @@ begin
   end;
 
   {$ifdef DEBUG_BS}
-  //BSWriteMsg('BSApplicationAndroid.ProcsessOnKey', 'BSApplicationAndroid.ProcsessOnKey');
+  //BSWriteMsg('BSApplicationAndroid.ProcessOnKey', 'BSApplicationAndroid.ProcessOnKey');
   {$endif}
 
   if IsDown then
@@ -366,6 +366,15 @@ procedure bsNativeOnViewChanged(PEnv: PJNIEnv; this: JObject; Width, Height: JIn
 begin
   if not Assigned(g_NativeHandleView) or not Assigned(Application) then
     exit;
+
+  if not Assigned(Application.MainWindow) then
+  begin
+    {$ifdef DEBUG_BS}
+    BSWriteMsg('bsNativeOnViewChanged', 'Application.MainWindow is null!');
+    {$endif}
+    exit;
+  end;
+
   Application.MainWindow.Resize(Width, Height);
   {$ifdef DEBUG_BS}
   BSWriteMsg('bsNativeOnViewChanged', 'New size: width = ' + IntToStr(Width) + '; height = ' + IntToStr(Height));

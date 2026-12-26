@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -80,6 +80,7 @@ type
     FPositionZ: BSFloat;
     { the bounding box given model matrix: FData.BaseInstance.ModelMatrix }
     FModelBB: TBox3f;
+    FBoundingBox: TBox2d;
     FTopLeft: TVec3f;
     FIndependent2dSizeFromMVP: boolean;
 
@@ -101,6 +102,7 @@ type
     FPaddingRight: BSFloat;
     FPaddingBottom: BSFloat;
 
+    function GetIsVisible: boolean;
     procedure SetLayer2d(const Value: int32);
     procedure SetMinHeight(const Value: BSFloat);
     procedure SetMinWidth(const Value: BSFloat);
@@ -118,10 +120,11 @@ type
     procedure SetDefaultSizeLeftTopAnchors; inline;
     function GetParent: TCanvasObject; inline;
 
-    { setter PGraphicInstance a position to 2d dimention; !!! CanvasObjectInstance
+    { setter PGraphicInstance a position to 2D dimension; !!! CanvasObjectInstance
       MUST belong to self (TCanvasObject) !!! }
     procedure SetCanvasObjectPosition(X, Y: BSFloat; CanvasObjectInstance: PGraphicInstance); overload;
-    procedure CalcBB;
+    procedure CalcModelBB;
+    procedure UpdateBB; inline;
     procedure SetMarginBottom(const Value: BSFloat);
     procedure SetMarginLeft(const Value: BSFloat);
     procedure SetMarginRight(const Value: BSFloat);
@@ -138,6 +141,7 @@ type
     function GetMarginLeft: BSFloat;
     function GetMarginRight: BSFloat;
     function GetMarginTop: BSFloat;
+    function GetBoundingBox: TBox2d;
   protected
     FWidth: BSFloat;
     FHeight: BSFloat;
@@ -183,8 +187,8 @@ type
       TODO: redefine the method (where it need) in inheritors }
     procedure Resize(AWidth, AHeight: BSFloat); virtual;
     function Get3dPositionInsideSelf(X, Y: BSFloat): TVec3f;
-    { calculate 2d position on shape in local (self) coordinates relative 2d shape size }
-    function GetPosFromScene2dToScreen2d(SceneX, SceneY: BSFloat): TVec2f;
+    function Get2dPositionInsideSelf(ScreenX, ScreenY: int32): TVec2f; overload;
+    function Get2dPositionInsideSelf(ScreenX, ScreenY: int32; out IsHit: boolean): TVec2f; overload;
     { place child with combine 2d point on self (ToPosition) and on a child (OnChildPosition) }
     procedure ConnectChild(const ToPosition, OnChildPosition: TVec2f; Child: TCanvasObject);
     { it returns size of a nearest parent; if parent is nil, then return size viewport renderer }
@@ -195,7 +199,11 @@ type
     { all anchors reset to false }
     procedure AnchorsReset;
     function Center: TVec2f;
-    { a some object of Scene }
+    procedure Hide(AReleaseGraphicsData: boolean);
+    procedure Show;
+    function Intersects(CanvasObject: TCanvasObject): boolean;
+
+    { an object of Scene }
     property Data: TGraphicObject read FData;
     property Canvas: TBCanvas read FCanvas;
     property IsBuilding: boolean read FIsBuilding;
@@ -222,7 +230,7 @@ type
     property Parent: TCanvasObject read GetParent write SetParent;
     { wraper above TCanvasObject.Data.Angle }
     property Angle: TVec3f read GetAngle write SetAngle;
-    { if Independent2dSizeFromMVP equal true then sizes takes
+    { if Independent2dSizeFromMVP is true then sizes takes
       directly from TCanvasObject.Data.Mesh.FBoundingBox }
     property Independent2dSizeFromMVP: boolean read FIndependent2dSizeFromMVP write SetIndependent2dSizeFromMVP;
     { Anchors allow align the object relative parent layout; if parent absent,
@@ -243,6 +251,7 @@ type
     property MarginBottom: BSFloat read GetMarginBottom write SetMarginBottom;
 
     property ModelBB: TBox3f read FModelBB;
+    property BoundingBox: TBox2d read GetBoundingBox;
     { object align; take into account own margins and a parent paddings;
       ! note, not need to set before invoke method Build }
     property Align: TObjectAlign read FAlign write SetAlign;
@@ -252,11 +261,17 @@ type
     property BanScalableModeSize: boolean read FBanScalableModeSize write FBanScalableModeSize;
     { a partial ban of the scalable mode - if true then position is not scalable, only size }
     property BanScalableModePos: boolean read FBanScalableModePos write FBanScalableModePos;
+    property IsVisible: boolean read GetIsVisible;
   end;
 
   TCanvasObjectEmpty = class(TCanvasObject)
   protected
     function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+  end;
+
+  TCanvasObject<D: TGraphicObject> = class(TCanvasObject)
+  protected
+    function CreateGraphicObject(AParent: TGraphicObject): D; reintroduce;
   end;
 
   { TCanvasObjectP
@@ -277,96 +292,6 @@ type
     function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
     procedure SetTexture(const Value: PTextureArea); virtual;
   public
-    property Texture: PTextureArea read GetTexture write SetTexture;
-  end;
-
-  { TCanvasLayout }
-
-  TCanvasLayout = class(TCanvasObjectEmpty)
-  private
-    function GetSize: TVec2f;
-    procedure SetIsVisible(const Value: boolean);
-    procedure SetSize(const Value: TVec2f);
-    function GetIsVisible: boolean;
-  protected
-    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
-    procedure DoBuild; override;
-    procedure DoResize(AWidth, AHeight: BSFloat); override;
-    procedure SetHeight(const Value: BSFloat); override;
-    procedure SetWidth(const Value: BSFloat); override;
-  public
-    procedure Build; override;
-    property Size: TVec2f read GetSize write SetSize;
-    property IsVisible: boolean read GetIsVisible write SetIsVisible;
-  end;
-
-  { TBlackSharkText
-
-    Wrapper over TGraphicObjectText, that is property Data is have the TGraphicObjectText;
-    uses the default font of the TBCanvas
-  }
-
-  TCanvasText = class(TCanvasObject)
-  private
-    ObsrvReplace: IBEmptyEventObserver;
-    ObsrvResizeVP: IBResizeWindowEventObserver;
-    ObsrvChangeFont: IBEmptyEventObserver;
-    SizeFontFixed: BSFloat;
-    ScalingFont: boolean;
-    FScalableModeToFontSize: boolean;
-    function GetText: string;
-    procedure SetText(const AValue: string);
-    function GetSceneTextData: TGraphicObjectText;
-    function GetFont: IBlackSharkFont;
-    function GetFontName: string;
-    procedure SetFont(const Value: IBlackSharkFont);
-    procedure SetFontName(const Value: string);
-    procedure OnChangeFontEvent({%H}const Value: BEmpty);
-    procedure OnReplaceFont(const Value: BEmpty);
-    procedure OnResizeViewport(const Value: BResizeEventData);
-    procedure UpdateObservices;
-  protected
-    procedure DoResize(AWidth, AHeight: BSFloat); override;
-    procedure SetBanScalableMode(const Value: boolean); override;
-    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
-    procedure AfterScaleModeChange; override;
-    procedure DoBuild; override;
-    procedure SetAlign(const AValue: TObjectAlign); override;
-  public
-    constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
-    destructor Destroy; override;
-    function CreateCustomFont: IBlackSharkFont;
-    property Text: string read GetText write SetText;
-    property SceneTextData: TGraphicObjectText read GetSceneTextData;
-    property ScalableModeToFontSize: boolean read FScalableModeToFontSize write FScalableModeToFontSize;
-    // takes the default font of canvas, but you can change it
-    property FontName: string read GetFontName write SetFontName;
-    property Font: IBlackSharkFont read GetFont write SetFont;
-  end;
-
-  TCircle = class(TCanvasObject)
-  protected
-    FFill: boolean;
-    FRadius: BSFloat;
-    FWidthLine: BSFloat;
-    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
-    procedure DoBuild; override;
-  public
-    constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
-    property Fill: boolean read FFill write FFill;
-    property Radius: BSFloat read FRadius write FRadius;
-    property WidthLine: BSFloat read FWidthLine write FWidthLine;
-  end;
-
-  TCircleTextured = class(TCircle)
-  private
-    function GetTexture: PTextureArea;
-    procedure SetTexture(const Value: PTextureArea);
-  protected
-    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
-    procedure DoBuild; override;
-  public
-    destructor Destroy; override;
     property Texture: PTextureArea read GetTexture write SetTexture;
   end;
 
@@ -399,6 +324,146 @@ type
     property LinesWidth: BSFloat read GetLinesWidth write SetLinesWidth;
     property CountLines: int32 read GetCountLines;
     property DrawByTriangleOnly: boolean read GetDrawByTriangleOnly write SetDrawByTriangleOnly;
+  end;
+
+  { TCanvasLayout }
+
+  TCanvasLayout = class(TCanvasObjectEmpty)
+  private
+    FLines: TLines;
+    FStep: int32;
+    function GetSize: TVec2f;
+    procedure SetIsVisible(const Value: boolean);
+    procedure SetSize(const Value: TVec2f);
+    function GetIsVisible: boolean;
+    procedure BuildLines;
+  protected
+    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+    procedure DoResize(AWidth, AHeight: BSFloat); override;
+    procedure SetHeight(const Value: BSFloat); override;
+    procedure SetWidth(const Value: BSFloat); override;
+  public
+    constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
+    procedure Build; override;
+    property Size: TVec2f read GetSize write SetSize;
+    property IsVisible: boolean read GetIsVisible write SetIsVisible;
+  end;
+
+  { TBlackSharkText
+
+    Wrapper over TGraphicObjectText, that is property Data is have the TGraphicObjectText;
+    uses the default font of the TBCanvas
+  }
+
+  TCanvasText = class(TCanvasObject)
+  private
+    ObsrvReplace: IBEmptyEventObserver;
+    ObsrvResizeVP: IBResizeWindowEventObserver;
+    ObsrvChangeFont: IBEmptyEventObserver;
+    SizeFontFixed: BSFloat;
+    ScalingFont: boolean;
+    FScalableModeToFontSize: boolean;
+    FWrap: boolean;
+    function GetText: string;
+    procedure SetText(const AValue: string);
+    function GetSceneTextData: TGraphicObjectText;
+    function GetFont: IBlackSharkFont;
+    function GetFontName: string;
+    procedure SetFont(const Value: IBlackSharkFont);
+    procedure SetFontName(const Value: string);
+    procedure OnChangeFontEvent({%H}const Value: BEmpty);
+    procedure OnReplaceFont(const Value: BEmpty);
+    procedure OnResizeViewport(const Value: BResizeEventData);
+    procedure UpdateObservices;
+    function GetBold: boolean;
+    function GetBoldWeightX: BSFloat;
+    function GetBoldWeightY: BSFloat;
+    function GetItalic: boolean;
+    procedure SetBold(const Value: boolean);
+    procedure SetBoldWeightX(const Value: BSFloat);
+    procedure SetBoldWeightY(const Value: BSFloat);
+    procedure SetItalic(const Value: boolean);
+    function GetItalicWeight: BSFloat;
+    procedure SetItalicWeight(const Value: BSFloat);
+    function GetStrikethrough: boolean;
+    function GetUnderline: boolean;
+    procedure SetStrikethrough(const Value: boolean);
+    procedure SetUnderline(const Value: boolean);
+    function GetColorLine: TColor4f;
+    procedure SetColorLine(const Value: TColor4f);
+    function GetViewportPosition: TVec2f;
+    function GetViewportSize: TVec2f;
+    procedure SetViewportPosition(const Value: TVec2f);
+    procedure SetViewportSize(const Value: TVec2f);
+    function GetTextAlign: TTextAlign;
+    procedure SetTextAlign(const Value: TTextAlign);
+    procedure SetWrap(const Value: Boolean);
+    procedure UpdateWrapping;
+    procedure UpdatePositionWithAligning;
+    function GetIndexLastStringInViewport: int32;
+  protected
+    procedure DoResize(AWidth, AHeight: BSFloat); override;
+    procedure SetBanScalableMode(const Value: boolean); override;
+    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+    procedure AfterScaleModeChange; override;
+    procedure DoBuild; override;
+    procedure SetPosition2d(const AValue: TVec2f); override;
+  public
+    constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
+    destructor Destroy; override;
+    function CreateCustomFont: IBlackSharkFont;
+
+    property Text: string read GetText write SetText;
+    property SceneTextData: TGraphicObjectText read GetSceneTextData;
+    property ScalableModeToFontSize: boolean read FScalableModeToFontSize write FScalableModeToFontSize;
+    // takes the default font of canvas, but you can change it
+    property FontName: string read GetFontName write SetFontName;
+    property Font: IBlackSharkFont read GetFont write SetFont;
+    { wrapper of TGraphicObjectText.IndexLastStringInViewport }
+    property IndexLastStringInViewport: int32 read GetIndexLastStringInViewport;
+    property ViewportSize: TVec2f read GetViewportSize write SetViewportSize;
+    property ViewportPosition: TVec2f read GetViewportPosition write SetViewportPosition;
+    { wrap text into an window with width ViewportSize.Width   }
+    property Wrap: Boolean read FWrap write SetWrap;
+    property TextAlign: TTextAlign read GetTextAlign write SetTextAlign;
+    property Bold: boolean read GetBold write SetBold;
+    property BoldWeightX: BSFloat read GetBoldWeightX write SetBoldWeightX;
+    property BoldWeightY: BSFloat read GetBoldWeightY write SetBoldWeightY;
+    property Italic: boolean read GetItalic write SetItalic;
+    property ItalicWeight: BSFloat read GetItalicWeight write SetItalicWeight;
+    property Strikethrough: boolean read GetStrikethrough write SetStrikethrough;
+    property Underline: boolean read GetUnderline write SetUnderline;
+    { color of Underline and Strikethrough }
+    property ColorLine: TColor4f read GetColorLine write SetColorLine;
+  end;
+
+  TCanvasTextMap = class(TCanvasObject)
+  end;
+
+  TCircle = class(TCanvasObject)
+  protected
+    FFill: boolean;
+    FRadius: BSFloat;
+    FWidthLine: BSFloat;
+    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+    procedure DoBuild; override;
+  public
+    constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
+    property Fill: boolean read FFill write FFill;
+    property Radius: BSFloat read FRadius write FRadius;
+    property WidthLine: BSFloat read FWidthLine write FWidthLine;
+  end;
+
+  TCircleTextured = class(TCircle)
+  private
+    function GetTexture: PTextureArea;
+    procedure SetTexture(const Value: PTextureArea);
+  protected
+    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+    procedure DoBuild; override;
+  public
+    destructor Destroy; override;
+    property Texture: PTextureArea read GetTexture write SetTexture;
   end;
 
   { Set of parallel solid lines }
@@ -452,8 +517,11 @@ type
 
   { A base for sequentially linked points }
 
+  { TLinesSequence }
+
   TLinesSequence = class abstract(TCanvasObject)
   private
+    FDirectionY: int8;
     FShowPoints: boolean;
     FColorPoints: TColor4f;
     FWidthLine: BSFloat;
@@ -465,6 +533,7 @@ type
     FPointsG: TListVec<TCircle>;
     FOriginPos: TVec2f;
     procedure OnDrag(const Value: BDragDropData);
+    procedure SetDirectionY(AValue: int8);
     procedure SetShowPoints(const Value: boolean);
     function GetPointG(Index: int32): TCircle;
     procedure OnBeforeCanvasClear(const AData: BEmpty);
@@ -503,6 +572,10 @@ type
     property CountPoints: int32 read GetCountPoint;
     property Points[Index: int32]: TVec2f read GetPoint;
     property CurrentLength: double read FCurrentLength;
+    { minimal 2d origin point }
+    property OriginPosition: TVec2f read FOriginPosition;
+    { direction of Y = [-1; 1] }
+    property DirectionY: int8 read FDirectionY write SetDirectionY;
   end;
 
   TBaseLine = class(TLinesSequence)
@@ -510,11 +583,14 @@ type
     constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override; deprecated 'Use TLinesSequence instead TBaseLine';
   end;
 
+  { TLinesSequenceStroke }
+
   TLinesSequenceStroke = class abstract(TLinesSequence)
   private
     LastOrigin: TVec2f;
     SumRemainder: BSFloat;
     StartStroke: TVec2f;
+    function GetColorsCount: int32;
     procedure SetStrokeLength(const Value: BSFloat);
     function GetColors(Index: int32): TColor4f;
     function GetStrokeLength: BSFloat;
@@ -530,9 +606,11 @@ type
     destructor Destroy; override;
     procedure Build; override;
     procedure Clear; override;
+    procedure WriteColorToPoint(AIndexPoint: int32; const AValue: TColor4f);
     { if it is more 0 then the line has strokes }
     property StrokeLength: BSFloat read GetStrokeLength write SetStrokeLength;
     property Colors[Index: int32]: TColor4f read GetColors;
+    property ColorsCount: int32 read GetColorsCount;
   end;
 
   TLine = class(TLinesSequenceStroke)
@@ -845,15 +923,17 @@ type
   private
     FTrilinearFilter: boolean;
     FAutoFit: boolean;
-    FSize: TVec2f;
     FAsPartMap: boolean;
     FWrap: boolean;
     FWrapReapeated: boolean;
+    FOnChangeNotify: TNotifyEvent;
     procedure SetWrap(const Value: boolean);
     function GetImage: TBlackSharkPicture;
     procedure SetImage(const Value: TBlackSharkPicture);
     procedure SetWrapReapeated(const Value: boolean);
     procedure SetWrapOtions;
+    procedure SetSize(const Value: TVec2f);
+    function GetSize: TVec2f;
   protected
     procedure SetTexture(const Value: PTextureArea); override;
     procedure DoBuild; override;
@@ -861,8 +941,9 @@ type
     constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
     procedure LoadFromFile(const FileName: string; AInsertToMap: boolean = false; TrilinearFilter: boolean = false);
     procedure LoadFromStream(Stream: TStream; const Name: string; AInsertToMap: boolean = false; TrilinearFilter: boolean = false);
+    procedure Build; override;
     property AutoFit: boolean read FAutoFit write FAutoFit;
-    property Size: TVec2f read FSize write FSize;
+    property Size: TVec2f read GetSize write SetSize;
     property AsPartMap: boolean read FAsPartMap;
     property Image: TBlackSharkPicture read GetImage write SetImage;
     { sets an option wrap to the GL_REPEAT }
@@ -870,6 +951,23 @@ type
     { if true then used the option wrap as the GL_REPEAT, else GL_MIRRORED_REPEAT }
     property WrapReapeated: boolean read FWrapReapeated write SetWrapReapeated;
     property TrilinearFilter: boolean read FTrilinearFilter write FTrilinearFilter;
+    property OnChangeNotify: TNotifyEvent read FOnChangeNotify write FOnChangeNotify;
+  end;
+
+  TPictureInstanced = class(TCanvasObject)
+  private
+    function GetTexture: IBlackSharkTexture;
+    function GetSize: TVec2f;
+    procedure SetSize(const Value: TVec2f);
+  protected
+    function CreateGraphicObject(AParent: TGraphicObject): TGraphicObject; override;
+    procedure SetTexture(const Value: IBlackSharkTexture); virtual;
+    procedure DoBuild; override;
+  public
+    procedure Resize(AWidth, AHeight: BSFloat); override;
+    procedure Build; override;
+    property Texture: IBlackSharkTexture read GetTexture write SetTexture;
+    property Size: TVec2f read GetSize write SetSize;
   end;
 
   TGrid = class(TCanvasObjectP)
@@ -1000,13 +1098,19 @@ type
   TCanvasEvent = IBEmptyEvent;
   TCanvasEventObserver = IBEmptyEventObserver;
 
+  TModeRootPositioning = (
+    mpRelativeLeftTopCornerScreen,
+    mpOrigin
+  );
+
   { TBCanvas }
 
-  { The class is a simple group 2d objects. An every contained 2d object is
+  { The class is a simple group of 2D objects. Each contained 2d object is
     TCanvasObject, but, it can contain any other child objects, including 3d }
 
   TBCanvas = class
   private
+    FModeRootPostitioning: TModeRootPositioning;
     FStickOnScreen: boolean;
     FFont: IBlackSharkFont;
     SizeFontFixed: BSFloat;
@@ -1030,6 +1134,7 @@ type
     FScale: BSFloat;
     FScaleInv: BSFloat;
     FScreenPerimeterScaleStartInv: BSFloat;
+    FOrthogonalProjection: boolean;
 
     procedure MoveFrustumEvent({%H-}const Data: BEmpty);
     procedure OnResizeViewport({%H-}const Data: BResizeEventData);
@@ -1068,6 +1173,7 @@ type
     procedure RealignObjects;
     property Owner: TObject read FOwner;
     property RootObject: TGraphicObject read FRootObject;
+    property ModeRootPostitioning: TModeRootPositioning read FModeRootPostitioning write FModeRootPostitioning;
     { if StickOnScreen = true, independly from camera (Renderer.Frustum) position canvas
       will "on screen" (follow to camera); but you not ban change MVP any containing
       TCanvasObject; I couldn't figure it out myself how MUST be behavior right :) }
@@ -1081,6 +1187,7 @@ type
     { event set new font }
     property ModalLevel: int32 read GetModalLevel write SetModalLevel;
     property UpdatingOfOrientation: boolean read FUpdatingOfOrientation;
+    property OrthogonalProjection: boolean read FOrthogonalProjection write FOrthogonalProjection;
     { event of create canvas object (TCanvasObject) }
     property OnCreateObject: TCanvasEvent read GetOnCreateObject;
     property OnFreeObject: TCanvasEvent read GetOnFreeObject;
@@ -1091,7 +1198,7 @@ type
     property OnBeforeCanvasClear: TCanvasEvent read GetOnBeforeCanvasClear;
   end;
 
-function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericRecieveProc<BEmpty>): TCanvasEventObserver;
+function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericReceiveProc<BEmpty>): TCanvasEventObserver;
 
 implementation
 
@@ -1107,9 +1214,10 @@ uses
   , bs.frustum
   , bs.utils
   , bs.strings
+  , bs.geometry
   ;
 
-function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericRecieveProc<BEmpty>): TCanvasEventObserver;
+function CreateCanvasEventObserver(const ACanvasEvent: TCanvasEvent; ObserverProc: TGenericReceiveProc<BEmpty>): TCanvasEventObserver;
 begin
   Result := CreateEmptyObserver(ACanvasEvent, ObserverProc);
 end;
@@ -1130,27 +1238,27 @@ begin
   inherited;
   FData.DragResolve := true;
   FData.DepthTest := false;
-  CalcBB;
+  CalcModelBB;
   FCanvas.OnCreateCanvasObject(Self);
 end;
 
 procedure TCanvasObject.AfterScaleModeChange;
 var
   i: int32;
-  ch: TObject;
+  chOwner: TObject;
 begin
 
   if FBanScalableMode then
   begin
     for i := FData.ChildrenCount - 1 downto 0 do
     begin
-      ch := FData.Child[i].Owner;
-      if not Assigned(ch) then
+      chOwner := FData.Child[i].Owner;
+      if not Assigned(chOwner) then
         continue;
       {$ifdef DEBUG_BS}
-      if ch is TCanvasObject then
+      if chOwner.InheritsFrom(TCanvasObject) then
       {$endif}
-        TCanvasObject(ch).AfterScaleModeChange
+        TCanvasObject(chOwner).AfterScaleModeChange
       {$ifdef DEBUG_BS}
       else
         raise Exception.Create('Error Message')
@@ -1164,13 +1272,13 @@ begin
 
     for i := FData.ChildrenCount - 1 downto 0 do
     begin
-      ch := FData.Child[i].Owner;
-      if not Assigned(ch) then
+      chOwner := FData.Child[i].Owner;
+      if not Assigned(chOwner) then
         continue;
       {$ifdef DEBUG_BS}
-      if ch is TCanvasObject then
+      if chOwner is TCanvasObject then
       {$endif}
-        TCanvasObject(ch).AfterScaleModeChange
+        TCanvasObject(chOwner).AfterScaleModeChange
       {$ifdef DEBUG_BS}
       else
         raise Exception.Create('Error Message')
@@ -1186,7 +1294,7 @@ begin
   FPatternAlignVert.AnchorLeft := false;
   FPatternAlignVert.AnchorRight := false;
   FPatternAlignHor.AnchorLeft := false;
-  FPatternAlignHor.AnchorLeft := false;
+  FPatternAlignHor.AnchorRight := false;
   FCountAnchors := 0;
 end;
 
@@ -1266,6 +1374,12 @@ begin
   Result := Data.Angle;
 end;
 
+function TCanvasObject.GetBoundingBox: TBox2d;
+begin
+  UpdateBB;
+  Result := FBoundingBox;
+end;
+
 function TCanvasObject.GetColor: TColor4f;
 begin
   Result := FData.Color;
@@ -1322,6 +1436,30 @@ begin
   Result.z := -FPositionZ + (FLayer2d + 1) * FCanvas.FRenderer.Frustum.DISTANCE_2D_BW_LAYERS;
 end;
 
+function TCanvasObject.Get2dPositionInsideSelf(ScreenX, ScreenY: int32): TVec2f;
+var
+  isHit: boolean;
+begin
+  Result := Get2dPositionInsideSelf(ScreenX, ScreenY, isHit);
+end;
+
+function TCanvasObject.Get2dPositionInsideSelf(ScreenX, ScreenY: int32; out IsHit: boolean): TVec2f;
+var
+  point: TVec3f;
+  point2d: TVec2f;
+  absPos2d: TVec2f;
+begin
+  Result := vec2(0.0, 0.0);
+  if FCanvas.Renderer.HitTestInstance(ScreenX, ScreenY, FData.BaseInstance, point) then
+  begin
+    IsHit := true;
+    point2d := FCanvas.Renderer.ScenePositionToScreenf(point);
+    absPos2d := AbsolutePosition2d;
+    Result := vec2(point2d.x - absPos2d.x, point2d.y - absPos2d.y);
+  end else
+    IsHit := false;
+end;
+
 function TCanvasObject.GetParent: TCanvasObject;
 begin
   if Assigned(FData.Parent) and (FData.Parent <> FCanvas.FRootObject) then
@@ -1347,19 +1485,6 @@ begin
     Result := vec2(FCanvas.Renderer.WindowWidth, FCanvas.Renderer.WindowHeight);
 end;
 
-function TCanvasObject.GetPosFromScene2dToScreen2d(SceneX, SceneY: BSFloat): TVec2f;
-begin
-  if Assigned(FData.Mesh) then
-  begin
-    Result.X := BSConfig.VoxelSizeInv * (FData.Mesh.FBoundingBox.x_max + SceneX);
-    Result.Y := BSConfig.VoxelSizeInv * (FData.Mesh.FBoundingBox.y_max - SceneY);
-  end else
-  begin
-    Result.X := BSConfig.VoxelSizeInv * SceneX;
-    Result.Y := BSConfig.VoxelSizeInv * SceneY;
-  end;
-end;
-
 function TCanvasObject.HasAncestor(Ancestor: TCanvasObject): boolean;
 var
   p: TCanvasObject;
@@ -1374,7 +1499,48 @@ begin
   Result := false;
 end;
 
-procedure TCanvasObject.CalcBB;
+procedure TCanvasObject.Hide(AReleaseGraphicsData: boolean);
+begin
+  if AReleaseGraphicsData then
+    FData.Clear
+  else
+    FData.Hidden := true;
+end;
+
+function TCanvasObject.Intersects(CanvasObject: TCanvasObject): boolean;
+var
+  i, j: int32;
+  tri1, tri2: TTriangle3f;
+  d: BSFloat;
+begin
+  if (FData.Mesh.TypePrimitive in [tpTriangles, tpTriangleFan, tpTriangleStrip])
+    and (CanvasObject.Data.Mesh.TypePrimitive in [tpTriangles, tpTriangleFan, tpTriangleStrip]) then
+  begin
+    for i := 0 to FData.Mesh.TrianglesCount - 1 do
+    begin
+      FData.Mesh.ReadTriangle(i, tri1);
+      tri1.A := FData.BaseInstance.ProdStackModelMatrix * tri1.A;
+      tri1.B := FData.BaseInstance.ProdStackModelMatrix * tri1.B;
+      tri1.C := FData.BaseInstance.ProdStackModelMatrix * tri1.C;
+      for j := 0 to CanvasObject.Data.Mesh.TrianglesCount - 1 do
+      begin
+        CanvasObject.Data.Mesh.ReadTriangle(j, tri2);
+        tri2.A := CanvasObject.Data.BaseInstance.ProdStackModelMatrix * tri2.A;
+        tri2.B := CanvasObject.Data.BaseInstance.ProdStackModelMatrix * tri2.B;
+        tri2.C := CanvasObject.Data.BaseInstance.ProdStackModelMatrix * tri2.C;
+        if IntersectTriangles(tri1, tri2, d) then
+          exit(true);
+      end;
+    end;
+  end else
+  begin
+
+  end;
+
+  Result := false;
+end;
+
+procedure TCanvasObject.CalcModelBB;
 var
   m: TMatrix4f;
 begin
@@ -1398,7 +1564,7 @@ begin
         // to zero position relative frustum; that is allow see real projection BB
         // (with all distortions) on frustum plane in zero position: (0.0, 0.0, 1.0);
         // on the way we can calculate left/top position relative renderer's viewport (screen)
-        Box3Recalc(FModelBB, FCanvas.Renderer.Frustum.ViewMatrix*m);
+        Box3Recalc(FModelBB, m*FCanvas.Renderer.Frustum.ViewMatrix);
       end;
     end;
     // left/top position relative renderer's viewport in scene
@@ -1441,7 +1607,7 @@ begin
   if FCanvas.UpdatingOfOrientation then
     exit;
 
-  CalcBB;
+  CalcModelBB;
 
   if Setting2dPos or (Assigned(Parent) and Parent.Setting2dPos)then
     exit;
@@ -1455,10 +1621,12 @@ begin
     ps := GetParentSize;
     FPosition2d.x := round(ps.Width  * 0.5 + vp.x);
     FPosition2d.y := round(ps.Height * 0.5 - vp.y);
+    //FPositionZ := Parent.PositionZ-(vp.z+d)*BSConfig.VoxelSizeInv;
   end else
   begin
     FPosition2d.x := round(FCanvas.Renderer.WindowWidth  * 0.5 + vp.x);
     FPosition2d.y := round(FCanvas.Renderer.WindowHeight * 0.5 - vp.y);
+    //FPositionZ := (vp.z+d)*BSConfig.VoxelSizeInv;
   end;
 
   if not FIsBuilding and (FAlign <> TObjectAlign.oaNone) then
@@ -1573,6 +1741,11 @@ begin
     SetCanvasObjectPosition(FPosition2d.X, FPosition2d.Y, FData.BaseInstance);
 end;
 
+function TCanvasObject.GetIsVisible: boolean;
+begin
+  Result := Assigned(FData) and FCanvas.Renderer.SceneInstanceToRenderInstance(FData.BaseInstance).Visible;
+end;
+
 procedure TCanvasObject.SetMarginBottom(const Value: BSFloat);
 begin
   FPatternAlignVert.MarginRight := Value;
@@ -1616,7 +1789,7 @@ begin
   if FIndependent2dSizeFromMVP = Value then
     exit;
   FIndependent2dSizeFromMVP := Value;
-  CalcBB;
+  CalcModelBB;
   Position2d := FPosition2d;
 end;
 
@@ -1642,7 +1815,10 @@ begin
       parent_size := GetParentSize;
       sp_half := vec2(BSConfig.VoxelSize*parent_size.Width*0.5, BSConfig.VoxelSize*parent_size.Height*0.5);
     end else
-      sp_half := vec2(FCanvas.Renderer.Frustum.NearPlaneHalfWidth, FCanvas.Renderer.Frustum.NearPlaneHalfHeight);
+    if Canvas.ModeRootPostitioning = mpRelativeLeftTopCornerScreen then
+      sp_half := vec2(FCanvas.Renderer.Frustum.NearPlaneHalfWidth, FCanvas.Renderer.Frustum.NearPlaneHalfHeight)
+    else
+      sp_half := vec2(0.0, 0.0);
 
     p := vec3(s_half.x + (X*BSConfig.VoxelSize - sp_half.x), -s_half.y - (Y*BSConfig.VoxelSize - sp_half.y), z);
 
@@ -1701,6 +1877,7 @@ begin
 
   SetCanvasObjectPosition(AValue.X, AValue.Y, FData.BaseInstance);
 
+  SetDefaultSizeRightBottomAnchors;
   SetDefaultSizeLeftTopAnchors;
 
   //if (FCountAnchors = 0) or (not FAnchors[aBottom] and not FAnchors[aTop]) or (not FAnchors[aRight] and not FAnchors[aLeft]) then
@@ -1717,6 +1894,13 @@ end;
 procedure TCanvasObject.SetWidth(const Value: BSFloat);
 begin
   FWidth := Value;
+end;
+
+procedure TCanvasObject.Show;
+begin
+  FData.Hidden := false;
+  if Assigned(FData.Mesh) and (FData.Mesh.CountVertex = 0) then
+    Build;
 end;
 
 procedure TCanvasObject.SubscribeMvpChangeEvent;
@@ -1752,6 +1936,11 @@ begin
   end;
 end;
 
+procedure TCanvasObject.UpdateBB;
+begin
+  FBoundingBox := Box2(FPosition2d, Width, Height);
+end;
+
 function TCanvasObject.ToScene(Value: BSFloat): BSFloat;
 begin
   Result := BSConfig.VoxelSize * round(Value);
@@ -1782,10 +1971,11 @@ end;
 
 procedure TCanvasObject.Reload;
 begin
-  if FData.StaticObject then
-    FData.ChangedMesh
-  else
-    CalcBB;
+  FData.ChangedMesh;
+  //if FData.StaticObject then
+  //	FData.ChangedMesh
+  //else
+  //  CalcBB;
 end;
 
 procedure TCanvasObject.ReloadAnchorsAlign;
@@ -2018,7 +2208,6 @@ begin
   Data.Color := BS_CL_WHITE;
   Data.Interactive := false;
   ObsrvReplace := CreateEmptyObserver(FCanvas.OnReplaceFont, OnReplaceFont);
-  //FBanScalableMode := true;
   FScalableModeToFontSize := true;
   FBanScalableModeSize := true;
   Font := FCanvas.Font;
@@ -2032,8 +2221,8 @@ end;
 
 function TCanvasText.CreateCustomFont: IBlackSharkFont;
 begin
-  Font := BSFontManager.GetFont(FCanvas.Font.Name, TTrueTypeRasterFont);
-  Result := Font;
+  Result := BSFontManager.GetFont(FCanvas.Font.Name, TTrueTypeRasterFont);
+  Font := Result;
 end;
 
 destructor TCanvasText.Destroy;
@@ -2054,6 +2243,26 @@ begin
 
 end;
 
+function TCanvasText.GetBold: boolean;
+begin
+  Result := Font.Bold;
+end;
+
+function TCanvasText.GetBoldWeightX: BSFloat;
+begin
+  Result := Font.BoldWeightX;
+end;
+
+function TCanvasText.GetBoldWeightY: BSFloat;
+begin
+  Result := Font.BoldWeightY;
+end;
+
+function TCanvasText.GetColorLine: TColor4f;
+begin
+  Result := TGraphicObjectText(Data).ColorLine;
+end;
+
 function TCanvasText.GetFont: IBlackSharkFont;
 begin
   Result := TGraphicObjectText(Data).Font;
@@ -2064,14 +2273,54 @@ begin
   Result := TGraphicObjectText(Data).Font.Name
 end;
 
+function TCanvasText.GetIndexLastStringInViewport: int32;
+begin
+  Result := TGraphicObjectText(Data).IndexLastStringInViewport;
+end;
+
+function TCanvasText.GetItalic: boolean;
+begin
+  Result := Font.Italic;
+end;
+
+function TCanvasText.GetItalicWeight: BSFloat;
+begin
+  Result := Font.ItalicWeight;
+end;
+
 function TCanvasText.GetSceneTextData: TGraphicObjectText;
 begin
   Result := TGraphicObjectText(Data);
 end;
 
+function TCanvasText.GetStrikethrough: boolean;
+begin
+  Result := TGraphicObjectText(Data).Strikethrough;
+end;
+
 function TCanvasText.GetText: string;
 begin
   Result := TGraphicObjectText(Data).Text;
+end;
+
+function TCanvasText.GetTextAlign: TTextAlign;
+begin
+  Result := TGraphicObjectText(Data).Align;
+end;
+
+function TCanvasText.GetUnderline: boolean;
+begin
+  Result := TGraphicObjectText(Data).Underline;
+end;
+
+function TCanvasText.GetViewportPosition: TVec2f;
+begin
+  Result := vec2(TGraphicObjectText(Data).OffsetX, TGraphicObjectText(Data).OffsetY);
+end;
+
+function TCanvasText.GetViewportSize: TVec2f;
+begin
+  Result := vec2(TGraphicObjectText(Data).OutToWidth, TGraphicObjectText(Data).OutToHeight);
 end;
 
 procedure TCanvasText.OnChangeFontEvent(const Value: BEmpty);
@@ -2106,18 +2355,32 @@ begin
   end;
 end;
 
-procedure TCanvasText.SetAlign(const AValue: TObjectAlign);
-begin
-  inherited;
-  TGraphicObjectText(Data).TxtProcessor.AlignText := AValue;
-end;
-
 procedure TCanvasText.SetBanScalableMode(const Value: boolean);
 begin
   if FBanScalableMode = Value then
     exit;
   inherited SetBanScalableMode(Value);
   UpdateObservices;
+end;
+
+procedure TCanvasText.SetBold(const Value: boolean);
+begin
+  Font.Bold := Value;
+end;
+
+procedure TCanvasText.SetBoldWeightX(const Value: BSFloat);
+begin
+  Font.BoldWeightX := Value;
+end;
+
+procedure TCanvasText.SetBoldWeightY(const Value: BSFloat);
+begin
+  Font.BoldWeightY := Value;
+end;
+
+procedure TCanvasText.SetColorLine(const Value: TColor4f);
+begin
+  TGraphicObjectText(Data).ColorLine := Value;
 end;
 
 procedure TCanvasText.SetFont(const Value: IBlackSharkFont);
@@ -2135,16 +2398,72 @@ begin
   UpdateObservices;
 end;
 
+procedure TCanvasText.SetItalic(const Value: boolean);
+begin
+  Font.Italic := Value;
+end;
+
+procedure TCanvasText.SetItalicWeight(const Value: BSFloat);
+begin
+  Font.ItalicWeight := Value;
+end;
+
+procedure TCanvasText.SetPosition2d(const AValue: TVec2f);
+begin
+  inherited;
+  UpdatePositionWithAligning;
+end;
+
+procedure TCanvasText.SetStrikethrough(const Value: boolean);
+begin
+  TGraphicObjectText(Data).Strikethrough := Value;
+end;
+
 procedure TCanvasText.SetText(const AValue: string);
 var
   pos: TVec2f;
 begin
   pos := FPosition2d;
   TGraphicObjectText(Data).Text := AValue;
+  UpdatePositionWithAligning;
   if Anchors[aRight] or Anchors[aBottom] then
     TryRealign
   else
     SetCanvasObjectPosition(pos.X, pos.Y, Data.BaseInstance);
+end;
+
+procedure TCanvasText.SetTextAlign(const Value: TTextAlign);
+begin
+  TGraphicObjectText(Data).Align := Value;
+  UpdatePositionWithAligning;
+end;
+
+procedure TCanvasText.SetUnderline(const Value: boolean);
+begin
+  TGraphicObjectText(Data).Underline := Value;
+end;
+
+procedure TCanvasText.SetViewportPosition(const Value: TVec2f);
+begin
+  TGraphicObjectText(Data).BeginChangeProp;
+  TGraphicObjectText(Data).OffsetX := Value.x;
+  TGraphicObjectText(Data).OffsetY := Value.y;
+  TGraphicObjectText(Data).EndChangeProp;
+end;
+
+procedure TCanvasText.SetViewportSize(const Value: TVec2f);
+begin
+  TGraphicObjectText(Data).BeginChangeProp;
+  TGraphicObjectText(Data).OutToWidth := Value.x;
+  TGraphicObjectText(Data).OutToHeight := Value.y;
+  TGraphicObjectText(Data).EndChangeProp;
+  UpdateWrapping;
+end;
+
+procedure TCanvasText.SetWrap(const Value: Boolean);
+begin
+  FWrap := Value;
+  UpdateWrapping;
 end;
 
 procedure TCanvasText.UpdateObservices;
@@ -2169,6 +2488,26 @@ begin
   end;
 end;
 
+procedure TCanvasText.UpdatePositionWithAligning;
+begin
+  exit;
+  case TGraphicObjectText(Data).Align of
+    taNone: begin if Align <> TObjectAlign.oaNone then PaddingTop := 0 else Align := TObjectAlign.oaNone; end;
+    taLeft: begin if Align <> TObjectAlign.oaLeft then PaddingTop := Position2d.Y else Align := TObjectAlign.oaLeft; end;
+    taCenter: begin if Align <> TObjectAlign.oaTop then PaddingTop := Position2d.Y else Align := TObjectAlign.oaTop; end;
+    taClient: begin if Align <> TObjectAlign.oaTop then PaddingTop := Position2d.Y else Align := TObjectAlign.oaTop; end;
+    taRight: begin if Align <> TObjectAlign.oaRight then PaddingTop := Position2d.Y else Align := TObjectAlign.oaRight; end;
+  end;
+end;
+
+procedure TCanvasText.UpdateWrapping;
+begin
+  if FWrap then
+    TGraphicObjectText(Data).TxtProcessor.ViewportWidth := TGraphicObjectText(Data).OutToWidth
+  else
+    TGraphicObjectText(Data).TxtProcessor.ViewportWidth := 0;
+end;
+
 { TCanvasObjectEmpty }
 
 function TCanvasObjectEmpty.CreateGraphicObject(AParent: TGraphicObject): TGraphicObject;
@@ -2187,6 +2526,8 @@ begin
   FRenderer := ARenderer;
   FStickOnScreen := true;
   FRootObject := TGraphicObject.Create(nil, nil, ARenderer.Scene);
+  FRootObject.Interactive := false;
+  FRootObject.Caption := 'CavnasRootObject';
   FOnReplaceFont := CreateEmptyEvent;
   FOnChangeFont := CreateEmptyEvent;
 
@@ -2218,6 +2559,10 @@ begin
   ChangeFontObsrv := nil;
   FRootObject.Free;
   FFont := nil;
+  FOnReplaceFont := nil;
+  FOnChangeFont := nil;
+  ObsrvrMoveFrustum := nil;
+  ObsrvrResizeVP := nil;
   inherited;
 end;
 
@@ -2359,8 +2704,6 @@ begin
     if obj is TCanvasObject then
     begin
       TCanvasObject(obj).AfterScaleModeChange;
-      //TCanvasObject(obj).Data.GenerateModelMatrixFromAllTransformations(TCanvasObject(obj).Data.BaseInstance);
-      //TCanvasObject(obj).Build;
     end else
       raise Exception.Create('Error Message');
   end;
@@ -2404,6 +2747,7 @@ end;
 
 procedure TBCanvas.OnCreateCanvasObject(CanvasObject: TCanvasObject);
 begin
+  CanvasObject.Data.OrthogonalProjection := FOrthogonalProjection;
   if FStickOnScreen and not Assigned(ObsrvrMoveFrustum) then
     ObsrvrMoveFrustum := CreateEmptyObserver(Renderer.EventMoveFrustum, MoveFrustumEvent);
   if Assigned(FOnCreateObject) then
@@ -2786,7 +3130,6 @@ begin
     FCurrentLength := FCurrentLength + VecLen(FOrigins.Items[FOrigins.Count - 1] - Point);
 
   FOrigins.Add(Point);
-  FPoints.Add(Canvas.Renderer.ScreenPositionToScene(Point));
 
   FOriginPosition.x := bs.math.Min(FOriginPosition.x, Point.x);
   FOriginPosition.y := bs.math.Min(FOriginPosition.y, Point.y);
@@ -2816,6 +3159,17 @@ begin
   end else
     FOrigins.Items[p.Data.TagInt] := p.Position2d;
   Build;
+end;
+
+procedure TLinesSequence.SetDirectionY(AValue: int8);
+begin
+  if FDirectionY = AValue then 
+    exit;
+
+  if AValue < 0 then
+    FDirectionY := -1
+  else
+    FDirectionY := 1;
 end;
 
 function TLinesSequence.GetPoint(Index: int32): TVec2f;
@@ -2876,6 +3230,7 @@ begin
   inherited;
   FPoints := TListVec3f.Create;
   FOrigins := TListVec2f.Create;
+  FDirectionY 	:= 1;
   FWidthLine    := 1;
   FRadiusPoints := 5;
   FOriginPosition.x := 65535.0;
@@ -2920,6 +3275,7 @@ begin
   Result.Layer2d := Layer2dAbsolute + 2;
   Result.BanScalableMode := true;
   Result.Data.TagInt := Index;
+  Result.Data.Caption := 'for TLinesSequence point ' + IntToStr(Index);
   Result.Build;
   SetLength(Obsers, FPointsG.Count);
   Obsers[Index] := Result.Data.EventDrag.CreateObserver(GUIThread, OnDrag);
@@ -2927,7 +3283,7 @@ end;
 
 function TLinesSequence.GetCountPoint: int32;
 begin
-  Result := FPoints.Count;
+  Result := FOrigins.Count;
 end;
 
 procedure TLinesSequence.SetWidthLine(const Value: BSFloat);
@@ -2943,13 +3299,16 @@ end;
 procedure TLinesSequence.SetPosition2d(const AValue: TVec2f);
 var
   i: int32;
+  delta: TVec2f;
 begin
 
   if not IsBuilding then
   begin
+    delta := FOriginPosition - AValue;
     for i := 0 to FOrigins.Count - 1 do
-      FOrigins.Items[i] := FOrigins.Items[i] - FOriginPosition + AValue;
+      FOrigins.Items[i] := FOrigins.Items[i] - delta;
 
+    FOriginPosition := AValue;
     CalcOriginPos;
   end;
 
@@ -2994,7 +3353,10 @@ begin
   for i := 0 to FOrigins.Count - 1 do
   begin
     origin := FOrigins.Items[i];
-    FPoints.Items[i] := vec3(origin.x, par_size.y-origin.y, 0.0);
+    if FDirectionY > 0 then
+    	FPoints.Items[i] := vec3(origin.x, par_size.y - origin.y, 0.0)
+    else
+    	FPoints.Items[i] := vec3(origin.x, origin.y - par_size.y, 0.0);
     FOriginPos.x := bs.math.Min(FOriginPos.x, origin.x);
     FOriginPos.y := bs.math.Min(FOriginPos.y, origin.y);
     max_pos.x := bs.math.Max(max_pos.x, origin.x);
@@ -3082,6 +3444,22 @@ begin
   inherited;
   SumRemainder := 0.0;
   FColors.Clear;
+  FColorDistances.Clear;
+end;
+
+procedure TLinesSequenceStroke.WriteColorToPoint(AIndexPoint: int32; const AValue: TColor4f);
+begin
+  if Data.Mesh.TypePrimitive in [TTypePrimitive.tpLines, TTypePrimitive.tpLineStrip] then
+  begin
+    Data.Mesh.Write(AIndexPoint, vcColor, AValue);
+    Data.Mesh.Write(AIndexPoint+1, vcColor, AValue);
+  end else
+  begin
+    Data.Mesh.Write(AIndexPoint shl 1, vcColor, AValue);
+    Data.Mesh.Write((AIndexPoint shl 1)+1, vcColor, AValue);
+    Data.Mesh.Write((AIndexPoint + 1) shl 1, vcColor, AValue);
+    Data.Mesh.Write(((AIndexPoint + 1) shl 1)+1, vcColor, AValue);
+  end;
 end;
 
 function TLinesSequenceStroke.CreateGraphicObject(AParent: TGraphicObject): TGraphicObject;
@@ -3135,7 +3513,6 @@ begin
       if l = StrokeLength then
       begin
         SumRemainder := 0.0;
-        //FStrokePoints.Add(Point);
       end;
 
     end else
@@ -3170,6 +3547,11 @@ end;
 procedure TLinesSequenceStroke.SetStrokeLength(const Value: BSFloat);
 begin
   TComplexCurveObject(Data).StrokeLength := Value;
+end;
+
+function TLinesSequenceStroke.GetColorsCount: int32;
+begin
+  Result := FColors.Count;
 end;
 
 { TPath }
@@ -3334,7 +3716,7 @@ begin
     AddPoint(FOrigins.Items[FOrigins.Count - 1]);
   if not TComplexCurveObject(Data).MultiColor then
     TComplexCurveObject(Data).MultiColor := true;
-    FColors.Add(AColor);
+  FColors.Add(AColor);
 end;
 
 procedure TPath.AddFirstArc(const APositionCenter: TVec2f; ARadius, AAngle, AStartAngle: BSFloat; const AColor: TGuiColor);
@@ -3394,7 +3776,7 @@ begin
   inherited;
   if FFill then
   begin
-    { for correct ray test BB MUST aligned to center Scene, therefor subtract middle current shape }
+    { for correct ray test BB MUST be aligned to center Scene, therefore subtract middle of current shape }
     Data.Mesh.AddVertex(vec3(round(FA.x), round(FCanvas.Renderer.WindowHeight-FA.y), 0.0));
     Data.Mesh.AddVertex(vec3(round(FB.x), round(FCanvas.Renderer.WindowHeight-FB.y), 0.0));
     Data.Mesh.AddVertex(vec3(round(FC.x), round(FCanvas.Renderer.WindowHeight-FC.y), 0.0));
@@ -3724,24 +4106,19 @@ end;
 
 procedure TPicture.DoBuild;
 var
-  pos, s_pix: TVec2f;
+  pos, s_pix, s: TVec2f;
 begin
   inherited;
-  if not Assigned(TTexturedVertexes(Data).Texture) then
-    exit;
-
-  if FAutoFit or (Size.X = 0) or (Size.Y = 0) then
+  s := Size;
+  if FAutoFit or (s.X = 0) or (s.Y = 0) then
   begin
     s_pix := TTexturedVertexes(Data).Texture.Rect.Size;
   end else
   begin
-    s_pix := Size;
+    s_pix := s;
   end;
 
-  if FAutoFit or (Size.X = 0) or (Size.Y = 0) then
-    TBlackSharkFactoryShapesPT.GeneratePlane(Data.Mesh, TTexturedVertexes(Data).Texture.Rect.Size)
-  else
-    TBlackSharkFactoryShapesPT.GeneratePlane(Data.Mesh, FSize);
+  TBlackSharkFactoryShapesPT.GeneratePlane(Data.Mesh, s_pix);
 
   if FWrap then
   begin
@@ -3759,7 +4136,16 @@ begin
     // pos.y := s_pix.y / FTexture.Rect.Height;
     Data.Mesh.Write(3, TVertexComponent.vcTexture1, pos);
   end;
+  FWidth := s_pix.x;
+  FHeight := s_pix.y;
+  if Assigned(FOnChangeNotify) then
+    FOnChangeNotify(Self);
+end;
 
+procedure TPicture.Build;
+begin
+  if Assigned(TTexturedVertexes(Data).Texture) then
+    inherited;
 end;
 
 constructor TPicture.Create(ACanvas: TBCanvas; AParent: TCanvasObject);
@@ -3774,6 +4160,11 @@ begin
     Result := TTexturedVertexes(Data).Texture.Texture.Picture
   else
     Result := nil;
+end;
+
+function TPicture.GetSize: TVec2f;
+begin
+  Result := vec2(FWidth, FHeight);
 end;
 
 procedure TPicture.LoadFromFile(const FileName: string; AInsertToMap: boolean = false; TrilinearFilter: boolean = false);
@@ -3795,6 +4186,12 @@ begin
   TTexturedVertexes(Data).Texture := BSTextureManager.LoadTexture(Value, Value.Caption, FAsPartMap, FTrilinearFilter);
   SetWrapOtions;
   Build;
+end;
+
+procedure TPicture.SetSize(const Value: TVec2f);
+begin
+  FWidth := Value.x;
+  FHeight := Value.y;
 end;
 
 procedure TPicture.SetTexture(const Value: PTextureArea);
@@ -3830,7 +4227,6 @@ procedure TPicture.SetWrapReapeated(const Value: boolean);
 begin
   FWrapReapeated := Value;
   SetWrapOtions;
-  // Build;
 end;
 
 { TGrid }
@@ -4021,7 +4417,7 @@ begin
   TGraphicObjectLines(FData).EndUpdate(true);
   Data.Mesh.FBoundingBox.z_min := 0;
   Data.Mesh.FBoundingBox.z_max := 0;
-  CalcBB;
+  CalcModelBB;
   if Data.Mesh.CountVertex = 0 then
     Position2d := RealPos
   else
@@ -4548,6 +4944,42 @@ end;
 procedure TCanvasLayout.Build;
 begin
   inherited;
+  TLayoutObject(Data).Build(false);
+  BuildLines;
+end;
+
+procedure TCanvasLayout.BuildLines;
+var
+  i: int32;
+begin
+  FLines.Clear;
+  for i := 0 to round(Size.x / FStep) - 1 do
+  begin
+    if i mod 2 > 0 then
+      continue;
+    FLines.AddLine(vec2(FStep*i, 0.0), vec2(FStep*(i+1), 0.0));
+    FLines.AddLine(vec2(FStep*i, Size.y), vec2(FStep*(i+1), Size.y));
+  end;
+
+  for i := 0 to round(Size.y / FStep) - 1 do
+  begin
+    if i mod 2 > 0 then
+      continue;
+    FLines.AddLine(vec2(Size.x, FStep*i), vec2(Size.x, FStep*(i+1)));
+    FLines.AddLine(vec2(0.0, FStep*i), vec2(0.0, FStep*(i+1)));
+  end;
+
+  FLines.Build;
+  FLines.Position2d := vec2(0.0, 0.0);
+end;
+
+constructor TCanvasLayout.Create(ACanvas: TBCanvas; AParent: TCanvasObject);
+begin
+  inherited;
+  FLines := TLines.Create(ACanvas, Self);
+  FLines.LinesWidth := 1;
+  FLines.Data.Interactive := false;
+  FStep := 10;
 end;
 
 function TCanvasLayout.CreateGraphicObject(AParent: TGraphicObject): TGraphicObject;
@@ -4555,15 +4987,11 @@ begin
   Result := TLayoutObject.Create(Self, AParent, FCanvas.Renderer.Scene);
 end;
 
-procedure TCanvasLayout.DoBuild;
-begin
-  TLayoutObject(Data).Build(false);
-end;
-
 procedure TCanvasLayout.DoResize(AWidth, AHeight: BSFloat);
 begin
-  Size := vec2(AWidth, AHeight);
+  TLayoutObject(Data).Size := vec2(AWidth, AHeight);
   TLayoutObject(Data).Build(true);
+  BuildLines;
 end;
 
 function TCanvasLayout.GetIsVisible: boolean;
@@ -4579,7 +5007,7 @@ end;
 procedure TCanvasLayout.SetHeight(const Value: BSFloat);
 begin
   inherited;
-  Size := vec2(Width, Value);
+  DoResize(Width, Value);
 end;
 
 procedure TCanvasLayout.SetIsVisible(const Value: boolean);
@@ -4589,13 +5017,13 @@ end;
 
 procedure TCanvasLayout.SetSize(const Value: TVec2f);
 begin
-  TLayoutObject(Data).Size := Value;
+  DoResize(Value.Width, Value.Height);
 end;
 
 procedure TCanvasLayout.SetWidth(const Value: BSFloat);
 begin
   inherited;
-  TLayoutObject(Data).Size := vec2(Value, Height);
+  DoResize(Value, Height);
 end;
 
 { TFreeShape }
@@ -4832,6 +5260,59 @@ end;
 constructor TBaseLine.Create(ACanvas: TBCanvas; AParent: TCanvasObject);
 begin
   inherited;
+end;
+
+{ TCanvasObject<D> }
+
+function TCanvasObject<D>.CreateGraphicObject(AParent: TGraphicObject): D;
+begin
+  Result := D.Create(Self, AParent, FCanvas.Renderer.Scene);
+end;
+
+{ TPictureInstanced }
+
+procedure TPictureInstanced.Build;
+begin
+  inherited;
+end;
+
+function TPictureInstanced.CreateGraphicObject(AParent: TGraphicObject): TGraphicObject;
+begin
+  Result := TInstancingTexturedQuads.Create(Self, AParent, FCanvas.Renderer.Scene);
+end;
+
+procedure TPictureInstanced.DoBuild;
+begin
+  inherited;
+  TInstancingTexturedQuads(Data).CreateVertexBuffer;
+end;
+
+function TPictureInstanced.GetSize: TVec2f;
+begin
+  Result := vec2(FWidth, FHeight);
+end;
+
+function TPictureInstanced.GetTexture: IBlackSharkTexture;
+begin
+  Result := TInstancingTexturedQuads(Data).Texture;
+end;
+
+procedure TPictureInstanced.Resize(AWidth, AHeight: BSFloat);
+begin
+  FWidth := AWidth;
+  FHeight := AHeight;
+end;
+
+procedure TPictureInstanced.SetSize(const Value: TVec2f);
+begin
+  FWidth := Value.Width;
+  FHeight := Value.Height;
+  TInstancingTexturedQuads(Data).Size := Value;
+end;
+
+procedure TPictureInstanced.SetTexture(const Value: IBlackSharkTexture);
+begin
+  TInstancingTexturedQuads(Data).Texture := Value;
 end;
 
 end.

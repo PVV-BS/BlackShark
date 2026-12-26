@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -77,6 +77,9 @@ type
     class function GetProperty(const AName: string; ADefault: boolean): boolean; overload;
     class function GetProperty(const AName: string; ADefault: uint32): uint32; overload;
   end;
+
+var
+  SupportsVAO: boolean = false;
 
 implementation
 
@@ -166,7 +169,7 @@ begin
   if not FileExists(fn) then
   begin
     {$ifdef DEBUG_BS}
-    BSWriteMsg('BSConfig.Load', 'The applicatoin file properties does not found');
+    BSWriteMsg('BSConfig.Load', 'The application file properties does not found');
     {$endif}
     UpdateCommonAttributes;
     exit;

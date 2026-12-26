@@ -1,4 +1,4 @@
-{
+п»ї{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -43,7 +43,7 @@ uses
   {$endif}
   , bs.frustum
   , bs.fbo
-  , bs.shader
+  , bs.shader.intf
   , bs.texture
   , bs.graphics
   ;
@@ -64,7 +64,9 @@ type
     Attachments: TAttachmentsFBO;
     PrevPass: PRenderPass;
     NextPass: PRenderPass;
-    Shader: TBlackSharkShader;
+    Shader: IBlackSharkShader;
+    RatioResolutions: PShaderParametr;
+    Position: PShaderParametr;
     Left: int32;
     Top: int32;
     Width: int32;
@@ -84,9 +86,7 @@ type
     ModalLevel: int8;
   end;
 
-  TMultiTreeGI = class(TBinTreeMultiValue<TKeySortInstance, PRendererGraphicInstance>)
-  protected
-    class function ComparatorValue(const V1, V2: PRendererGraphicInstance): boolean; static; inline;
+  TMultiTreeGI = class(TAvlMultiTree<TKeySortInstance, PRendererGraphicInstance>)
   end;
 
   TMultiTreeGIFarToNear = class(TMultiTreeGI)
@@ -168,12 +168,12 @@ type
     FCountFrame: uint16;
 
     {$region scene observers}
-    ObsrvInstanceTransform: TEventInstanceTransformObserver;
-    ObsrvInstanceSelect: TEventInstanceSelectObserver;
-    ObsrvInstanceBeforChangeKey: TEventInstanceBeforeChangeKeyObserver;
-    ObsrvInstanceAfterChangeKey: TEventInstanceAfterChangeKeyObserver;
-    ObsrvInstanceCreate: TEventInstanceCreateObserver;
-    ObsrvInstanceDelete: TEventInstanceDeleteObserver;
+    ObsrvInstanceTransform: IEventInstanceTransformObserver;
+    ObsrvInstanceSelect: IEventInstanceSelectObserver;
+    ObsrvInstanceBeforChangeKey: IEventInstanceBeforeChangeKeyObserver;
+    ObsrvInstanceAfterChangeKey: IEventInstanceAfterChangeKeyObserver;
+    ObsrvInstanceCreate: IEventInstanceCreateObserver;
+    ObsrvInstanceDelete: IEventInstanceDeleteObserver;
     ObsrvObjectChangeOrderDraw: IBEmptyEventObserver;
     ObsrvObjectIncStencilUse: IBEmptyEventObserver;
     ObsrvObjectDecStencilUse: IBEmptyEventObserver;
@@ -184,6 +184,7 @@ type
     FEventEventFocus: IBEmptyEvent;
     FEventResize: IBResizeWindowEvent;
     FEventMoveFrustum: IBEmptyEvent;
+    FEventAfterEventMoveFrustum: IBEmptyEvent;
     { this mouse events to happen when the mouse cursor not hit to any of
     	PGraphicInstance, else call event for item under cursor }
     FEventMouseDown: IBMouseDownEvent;
@@ -199,6 +200,8 @@ type
 
     FEventBeginDrag: IBDragDropEvent;
     FEventEndDrag: IBDragDropEvent;
+
+    FEventBeforeDraw: IBeforeSceneDrawEvent;
 
     FMouseIsOver: boolean;
     FMouseIsDown: boolean;
@@ -221,11 +224,14 @@ type
     FReleases: boolean;
     FBanResetSelected: boolean;
     FKeyMultiSelectAllows: byte;
-    BBSelectList: TListVec<Pointer>;
+    FLastCountSelectedByTree: uint32;
     FCountVisibleInstancesInSpaceTree: int32;
+    FSelectorConsumer: TValueConsumer<PGraphicInstance>;
+    FCurrentRenderInstanceDragOp: PRendererGraphicInstance;
     procedure DoEventInstanceBeforeKeyChange(Instance: PRendererGraphicInstance); inline;
     procedure DoEventInstanceAfterKeyChange(Instance: PRendererGraphicInstance); inline;
     function DoEventInstanceCreate(Instance: PGraphicInstance): PRendererGraphicInstance;
+    procedure DoEventInstanceDelete(Instance: PGraphicInstance);
     procedure DoEventInstanceTransform(AData: PRendererGraphicInstance); inline;
 
     {$region scene events }
@@ -240,11 +246,12 @@ type
     procedure EventObjectIncStencilUse(const AData: BData);
     procedure EventObjectDecStencilUse(const AData: BData);
     procedure LinkSceneEvents;
+    procedure UnlinkSceneEvents;
     {$endregion scene events}
-    procedure UpdateLastMVP(AInstance: PRendererGraphicInstance); inline;
     procedure UpdateAllLastMVP;
     procedure CalcFPS; inline;
     procedure CheckUnderMouseInstance(ANewInstance: PRendererGraphicInstance; X, Y: int32; Shift: TBSShiftState; Buttons: TBSMouseButtons);
+    procedure StrictHitTest(const AData: PGraphicInstance);
   private
     { common method for a pass rendering; invoke from public method
     	TBlackSharkRenderer.Render }
@@ -265,17 +272,17 @@ type
     function GetScreenSize: TVec2i;
     function GetCountVisibleGI: int32;
     function GetScreen2dCentre: TVec2i;
-    { enumerator graphic items on change frustum }
-    procedure EnumSingleVisibleObjectsByBVH (AInstance: PGraphicInstance; Distance: BSFloat);
     procedure SetSmoothMSAA(AValue: boolean);
  {$ifndef DEBUG_BS} inline; {$endif}
     procedure SetVisibleInstance(Instance: PRendererGraphicInstance; AValue: boolean); {$ifndef DEBUG_BS} inline; {$endif}
     procedure OnChangeFrustum;
+    procedure OnAdjustFrustum;
     procedure SetBlendMode(AValue: TBlendMode); // inline;
 //    procedure CreateFBOSharkSSAA;
     //function GetNextFBO(Width, Height: int32; Attachments: TAttachmentsFBO; ColorFormat: int32): TBlackSharkFBO;
     procedure DoMouseMove(X, Y: int32; Shift: TBSShiftState; SendEvent: boolean);
     procedure SetSelectedInstance(Instance: PRendererGraphicInstance; AValue: boolean);
+    function GetEventBeforeDraw: IBeforeSceneDrawEvent;
   protected
     { Frustum, also called virtual Camera; you can change a position and an orientation
       in scene through apropriate properties this variable }
@@ -286,6 +293,7 @@ type
     procedure SetScene(const AScene: TBScene); virtual;
     procedure RendererInit; virtual;
     procedure RenderBefore(Pass: PRenderPass);
+    procedure Render(APass: PRenderPass); overload;
   public
 
     Keyboard: array[byte] of boolean;
@@ -299,7 +307,6 @@ type
     procedure BeforeDestruction; override;
     { accomplishes all passes of the renderer; one or more of the passes draws graphics items of the scene are containing in the frustum; }
     procedure Render; overload;
-    procedure Render(APass: PRenderPass); overload;
 
     procedure ModalLevelInc;
     procedure ModalLevelDec;
@@ -316,7 +323,7 @@ type
     procedure KeyDown(var Key: Word; Shift: TBSShiftState); virtual;
     procedure KeyUp(var Key: Word; Shift: TBSShiftState); virtual;
 
-    function AddPass(AShader: TBlackSharkShader; ARenderer: TRendererFunc; ALeft, ATop, AViewPortWidth, AViewPortHeight: int32;
+    function AddPass(AShader: IBlackSharkShader; ARenderer: TRendererFunc; ALeft, ATop, AViewPortWidth, AViewPortHeight: int32;
       AViewportClient: boolean; AAttachments: TAttachmentsFBO = [atColor, atDepth]; AColorFormat: int32 = GL_RGBA): PRenderPass;
 
     procedure DeletePass(APass: PRenderPass);
@@ -331,6 +338,8 @@ type
     procedure ResetSelected(Exclude: PGraphicInstance = nil);
     procedure Restore; virtual;
     function Intersects(Instance: PGraphicInstance; const ScreenRect: TRectBSf; Exact: boolean): boolean;
+
+    procedure UpdateInstanceLastMVP(AInstance: PRendererGraphicInstance); inline;
 
     procedure BeginDragInstance(X, Y: int32; Instance: PRendererGraphicInstance; CheckDragParent: boolean);
     procedure DragSelected(const NewMousePos: TVec2i);
@@ -354,9 +363,10 @@ type
     function ScreenPositionToScene(const Pos: TVec2i; Layer: int32 = 0): TVec3f; overload;
     function ScreenPositionToScene(const Pos: TVec2f; Layer: int32 = 0): TVec3f; overload;
     function ScreenPositionToScene(X, Y: BSFloat; Layer: int32 = 0): TVec3f; overload;
-    { return a point projection on screen }
+    { return a point projection on screen relative left-top corn }
     function ScenePositionToScreenf(const V: TVec3f): TVec2f; overload;
     function ScenePositionToScreenf(const AInstance: PGraphicInstance): TVec2f; overload;
+    function ScenePositionToAbsolute2d(const Position: TVec3f): TVec2f; overload;
     { return a point projection on screen in 3d }
     function ScenePositionToScreen3D(const v: TVec3f): TVec3f;
     { screen position (Near Plane Frustum) to dependency frustum position }
@@ -423,7 +433,7 @@ type
     property Color: TColor4f read FColor write FColor;
     property CurrentUnderMouseInstance: PRendererGraphicInstance read FCurrentUnderMouseInstance;
 
-    { Automatical select and drag/drop graphic object }
+    { Automatic select and drag/drop graphic object }
     property AutoSelect: boolean read FAutoSelect write FAutoSelect;
     property BlendMode: TBlendMode read FBlendMode write SetBlendMode;
     property ModalLevel: int32 read FModalLevel;
@@ -436,6 +446,7 @@ type
     property EventEventFocus: IBEmptyEvent read FEventEventFocus;
     property EventResize: IBResizeWindowEvent read FEventResize;
     property EventMoveFrustum: IBEmptyEvent read FEventMoveFrustum;
+    property EventAfterEventMoveFrustum: IBEmptyEvent read FEventAfterEventMoveFrustum;
     { this mouse events to happen when the mouse cursor no hit to any of
     	PGraphicInstance, else call event for item under cursor }
     property EventMouseDblClick: IBMouseDblClickEvent read FEventMouseDblClick;
@@ -451,8 +462,12 @@ type
 
     property EventBeginDrag: IBDragDropEvent read FEventBeginDrag;
     property EventEndDrag: IBDragDropEvent read FEventEndDrag;
+
+    property EventBeforeDraw: IBeforeSceneDrawEvent read GetEventBeforeDraw;
+
     property FPS: uint16 read FFPS;
     property Caption: string read FCaption write FCaption;
+    property LastCountSelectedByTree: uint32 read FLastCountSelectedByTree;
 
   end;
 
@@ -470,6 +485,10 @@ uses
   , bs.config
   , bs.geometry
   , bs.mesh
+  , bs.shader.manager
+  {$ifdef PRF_ON}
+  , bs.profiler
+  {$endif}
   ;
 
 function InstanceKey(Instance: PRendererGraphicInstance): TKeySortInstance; inline;
@@ -487,50 +506,9 @@ begin
             (p1.Height = p2.Height) and (p1.Width = p2.Width) and (p1.Shader.ClassType = p2.Shader.ClassType) and (p1.FrameBuffer = p2.FrameBuffer);
 end;
 
-{ TMultiTreeGI }
-
-class function TMultiTreeGI.ComparatorValue(const V1, V2: PRendererGraphicInstance): boolean;
-begin
-  Result := V1 = V2;
-end;
-
 { TMultiTreeGINearToFar }
 
 class function TMultiTreeGINearToFar.ComparatorKey(const V1, V2: TKeySortInstance): int8;
-begin
-  if V1.ModalLevel = V2.ModalLevel then
-  begin
-    if V1.DrawOnlyFront <> V2.DrawOnlyFront then
-    begin
-      if V1.DrawOnlyFront then
-        Result := 1
-      else
-        Result := -1;
-    end else
-    begin
-      if V1.Distance > V2.Distance then
-        Result := 1
-    else
-    if V1.Distance < V2.Distance then
-      Result := -1
-    else
-      Result :=  0;
-    end;
-  end else
-  if V1.ModalLevel > V2.ModalLevel then
-    Result := -1
-  else
-    Result := 1;
-end;
-
-constructor TMultiTreeGINearToFar.Create;
-begin
-  inherited Create(ComparatorKey, ComparatorValue);
-end;
-
-{ TMultiTreeGIFarToNear }
-
-class function TMultiTreeGIFarToNear.ComparatorKey(const V1, V2: TKeySortInstance): int8;
 begin
   if V1.ModalLevel = V2.ModalLevel then
   begin
@@ -544,11 +522,11 @@ begin
     begin
       if V1.Distance > V2.Distance then
         Result := -1
-      else
-      if V1.Distance < V2.Distance then
-        Result := 1
-      else
-        Result := 0;
+    else
+    if V1.Distance < V2.Distance then
+      Result := 1
+    else
+      Result :=  0;
     end;
   end else
   if V1.ModalLevel > V2.ModalLevel then
@@ -557,9 +535,43 @@ begin
     Result := -1;
 end;
 
+constructor TMultiTreeGINearToFar.Create;
+begin
+  inherited Create(ComparatorKey);
+end;
+
+{ TMultiTreeGIFarToNear }
+
+class function TMultiTreeGIFarToNear.ComparatorKey(const V1, V2: TKeySortInstance): int8;
+begin
+  if V1.ModalLevel = V2.ModalLevel then
+  begin
+    if V1.DrawOnlyFront <> V2.DrawOnlyFront then
+    begin
+      if V1.DrawOnlyFront then
+        Result := 1
+      else
+        Result := -1;
+    end else
+    begin
+      if V1.Distance > V2.Distance then
+        Result := 1
+      else
+      if V1.Distance < V2.Distance then
+        Result := -1
+      else
+        Result := 0;
+    end;
+  end else
+  if V1.ModalLevel > V2.ModalLevel then
+    Result := -1
+  else
+    Result := 1;
+end;
+
 constructor TMultiTreeGIFarToNear.Create;
 begin
-  inherited Create(ComparatorKey, ComparatorValue);
+  inherited Create(ComparatorKey);
 end;
 
 { TBlackSharkRenderer }
@@ -568,7 +580,6 @@ constructor TBlackSharkRenderer.Create;
 begin
   FLastUpdate := TBTimer.CurrentTime.Low;
   FInstances := TListVec<PRendererGraphicInstance>.Create;
-  BBSelectList := TListVec<Pointer>.Create;
   FExactMesureDistanceToBB := false;
   FAutoSelect := true;
   FKeyMultiSelectAllows := VK_BS_CONTROL;
@@ -581,15 +592,19 @@ begin
   TListRendererPasses.Create(FPasses);
   FListGIinFrustum[false]  := TMultiTreeGIFarToNear.Create;
   FListGIinFrustum[true ]  := TMultiTreeGINearToFar.Create;
+  FListGIinFrustum[true ].RaiseExeptionOnRepeatedValueInsert := false;
+  FListGIinFrustum[false].RaiseExeptionOnRepeatedValueInsert := false;
   FSelectedInstances       := TListRendererInstances.Create;
   FDragInstances           := TListDual<PDragInstanceData>.Create;
   FVisibleGI               := TListRendererInstances.Create;
   FFrustum                 := TBlackSharkFrustum.Create;
   FFrustum.OnChangeFrustum := OnChangeFrustum;
+  FFrustum.OnAdjustFrustum := OnAdjustFrustum;
 
   FEventEventFocus    := CreateEmptyEvent;
 
   FEventMoveFrustum   := CreateEmptyEvent;
+  FEventAfterEventMoveFrustum := CreateEmptyEvent;
   FEventResize        := CreateResizeWindowEvent;
 
   FEventMouseDblClick := CreateMouseEvent;
@@ -606,13 +621,12 @@ begin
   FEventBeginDrag     := CreateDragDropEvent;
   FEventEndDrag       := CreateDragDropEvent;
 
-  //FEventBeforRender := CreateEmptyEvent;
-
   FColor := vec4(0.1764, 0.1764, 0.1764, 0.598);
   FKernelSSAA := skOutLine;
   FBlendMode := bmAlpha;
   FScene := TBScene.Create;
   FOwnScene := True;
+  FSelectorConsumer := StrictHitTest;
   LinkSceneEvents;
   RendererInit;
   {$ifdef DEBUG_BS}
@@ -643,6 +657,7 @@ begin
   FEventEventFocus := nil;
 
   FEventMoveFrustum := nil;
+  FEventAfterEventMoveFrustum := nil;
   FEventResize := nil;
 
   FEventMouseDblClick := nil;
@@ -667,7 +682,6 @@ begin
   TListRendererPasses.Free(FPasses);
 
   FFrustum.Free;
-  BBSelectList.Free;
   FListGIinFrustum[false].Free;
   FListGIinFrustum[true].Free;
   FVisibleGI.Free;
@@ -698,52 +712,58 @@ begin
   m := FFrustum.ViewMatrixInv;
   r.Position := FFrustum.ViewMatrixInv * r.Position;
   r.Direction := m * r.Direction;
-  cur := 0;
+  cur := FDragInstances.Count - 1;
   { so, FDragInstances.Cursor never position >= FDragInstances.Count - 1 do it
     through var cur }
-  while (cur < FDragInstances.Count) do
+  while (cur >= 0) do
   begin
     FDragInstances.Cursor := cur;
     dd := FDragInstances.UnderCursorItem.Item;
-    inc(cur);
+    dec(cur);
 
     if dd^.ParentDrag then
       continue;
 
-    inst := dd^.Instance.Instance;
+    FCurrentRenderInstanceDragOp := dd.Instance;
+    inst := FCurrentRenderInstanceDragOp.Instance;
     pln := FFrustum.Frustum.P[TBoxPlanes.bpNear];
     pln.w := pln.w - dd^.BeginDragDistance;
     v01 := PlaneCrossProduct(pln, dd^.Ray.Position, dd^.Ray.Direction, d, intersect);
     v02 := PlaneCrossProduct(pln, r.Position, r.Direction, d, intersect);
 
-      delta := v02 - v01;
-      if delta = vec3(0.0, 0.0, 0.0) then
-        continue;
+    delta := v02 - v01;
+    if delta = vec3(0.0, 0.0, 0.0) then
+      continue;
 
-      if Assigned(inst.Owner.Parent) then
-      begin
+    if Assigned(inst.Owner.Parent) then
+    begin
 
-        if (inst^.Owner.Parent.ServiceScaleInv <> 1.0) then
-        begin
-          m3parent := TMatrix3f(inst^.Owner.Parent.BaseInstance.ProdStackModelMatrix)*inst^.Owner.Parent.ServiceScaleInv;
-          //m3parent.M[0, 0] := m3parent.M[0, 0]*inst^.Owner.Parent.MeshSizeScaleInv;
-          //m3parent.M[1, 1] := m3parent.M[1, 1]*inst^.Owner.Parent.MeshSizeScaleInv;
-          //m3parent.M[2, 2] := m3parent.M[2, 2]*inst^.Owner.Parent.MeshSizeScaleInv;
-        end else
-          m3parent := inst^.Owner.Parent.BaseInstance.ProdStackModelMatrix;
+      if (inst^.Owner.Parent.ServiceScaleInv <> 1.0) then
+        m3parent := TMatrix3f(inst^.Owner.Parent.BaseInstance.ProdStackModelMatrix)*inst^.Owner.Parent.ServiceScaleInv
+      else
+        m3parent := inst^.Owner.Parent.BaseInstance.ProdStackModelMatrix;
 
-        MatrixInvert(m3parent);
-         { if multiply back into "delta" then in FPC accept bad value (bag inline operators),
-           therefor write to v01 }
-        v01 := m3parent * delta;
-      end else
-        v01 := delta;
+      MatrixInvert(m3parent);
+       { if multiply back into "delta" then in FPC accept bad value (bug of inline operators),
+         therefore write to v01 }
+      v01 := m3parent * delta;
+    end else
+      v01 := delta;
 
-      pos := dd^.BeginDragPos + v01;
-      inst^.Owner.SetPositionInstance(inst, pos);
-      inst^.Owner.DoDrag(inst, false);
-    end;
+    pos := dd^.BeginDragPos + v01;
+    inst^.Owner.SetPositionInstance(inst, pos);
+    // the object can be deleted when its position changes due to any application code with high-level logic;
+    // check it
+    if (FCurrentRenderInstanceDragOp = nil) then
+      continue;
+
+    inst^.Owner.DoDrag(inst, false);
+
+    if cur >= FDragInstances.Count then
+      cur := FDragInstances.Count - 1;
   end;
+  FCurrentRenderInstanceDragOp := nil;
+end;
 
 procedure TBlackSharkRenderer.DoBlendMode;
 begin
@@ -771,17 +791,6 @@ begin
       glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     end;
   end;
-  //glEnable(GL_BLEND);
-  //glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-  //!!!glBlendFunc(GL_ONE, GL_ZERO);
-
-  //glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendFuncSeparate(GL_ONE, GL_DST_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  // !!!glBlendFuncSeparate(GL_SRC_COLOR, GL_DST_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  //glBlendEquation(GL_FUNC_ADD);
 end;
 
 procedure TBlackSharkRenderer.DoEventInstanceAfterKeyChange(Instance: PRendererGraphicInstance);
@@ -792,7 +801,7 @@ end;
 
 procedure TBlackSharkRenderer.DoEventInstanceBeforeKeyChange(Instance: PRendererGraphicInstance);
 begin
-  FListGIinFrustum[Instance.Instance.Owner.DrawAsTransparent].Remove(InstanceKey(Instance), Instance);
+  FListGIinFrustum[Instance.Instance.Owner.DrawAsTransparent].Delete(InstanceKey(Instance), Instance);
 end;
 
 function TBlackSharkRenderer.DoEventInstanceCreate(Instance: PGraphicInstance): PRendererGraphicInstance;
@@ -807,15 +816,40 @@ begin
   FInstances.Items[Instance.Index] := Result;
 end;
 
+procedure TBlackSharkRenderer.DoEventInstanceDelete(Instance: PGraphicInstance);
+var
+  data: PRendererGraphicInstance;
+begin
+  data := FInstances.Items[Instance.Index];
+
+  if data = nil then
+    Exit;
+
+  if (FCurrentUnderMouseInstance = data) then
+    FCurrentUnderMouseInstance := nil;
+
+  if (FCurrentRenderInstanceDragOp = data) then
+    FCurrentRenderInstanceDragOp := nil;
+
+  if FMouseDownInstance = data then
+    FMouseDownInstance := nil;
+
+  if Assigned(data.Selected) then
+    Scene.InstanceSetSelected(Instance, false);
+
+  if Assigned(data.Drag) then
+    DropDragInstance(data);
+
+  if data.Visible then
+    SetVisibleInstance(data, false);
+
+  FInstances.Items[Instance.Index] := nil;
+  dispose(data);
+end;
+
 procedure TBlackSharkRenderer.DoEventInstanceTransform(AData: PRendererGraphicInstance);
 begin
-  //if data.ChangeLastMVP = data.Instance.ChangeModelMatrix then
-  //  exit;
-
-  AData.ChangeLastMVP := AData.Instance.ChangeModelMatrix;
-
-  UpdateLastMVP(AData);
-
+  UpdateInstanceLastMVP(AData);
   CheckInstanceHitIntoFrustum(AData);
 end;
 
@@ -900,7 +934,15 @@ end;
 
 function TBlackSharkRenderer.GetCountVisibleGI: int32;
 begin
-  Result := FListGIinFrustum[false].MultiTree.Count + FListGIinFrustum[true].MultiTree.Count;
+  Result := FListGIinFrustum[false].Count + FListGIinFrustum[true].Count;
+end;
+
+function TBlackSharkRenderer.GetEventBeforeDraw: IBeforeSceneDrawEvent;
+begin
+  if not Assigned(FEventBeforeDraw) then
+    FEventBeforeDraw := CreateBeforeDrawEvent;
+
+  Result := FEventBeforeDraw;
 end;
 
 //function TBlackSharkRenderer.GetNextFBO(Width, Height: int32; Attachments: TAttachmentsFBO; ColorFormat: int32): TBlackSharkFBO;
@@ -955,19 +997,39 @@ end;
 
 procedure TBlackSharkRenderer.SetScene(const AScene: TBScene);
 var
+  i: int32;
   bucket: THashTableGraphicObjects.TBucket;
   inst: TListInstances.PListItem;
 begin
   if FScene = AScene then
     exit;
-  if Assigned(FScene) and FOwnScene then
-    FScene.Free;
+
+  if Assigned(FScene) then
+  begin
+    if FOwnScene then
+      FScene.Free
+    else
+    begin
+      for i := FInstances.Count -1 downto 0 do
+      begin
+        if FInstances.Items[i] = nil then
+          continue;
+        DoEventInstanceDelete(FInstances.Items[i].Instance);
+      end;
+      FInstances.Count := 0;
+      UnlinkSceneEvents;
+    end;
+  end;
 
   FOwnScene := false;
   FScene := AScene;
 
   if Assigned(FScene) then
+  begin
+    OnAdjustFrustum;
     LinkSceneEvents;
+  end;
+
   if FScene.GraphicObjects.GetFirst(bucket) then
   repeat
     DoEventInstanceTransform(DoEventInstanceCreate(bucket.Value.BaseInstance));
@@ -1030,8 +1092,10 @@ begin
       at := [atColor, atDepth]
     else
       at := [atColor];
-    PassMSAA := AddPass(BSShaderManager.Load('SmoothMSAA', TBlackSharkSmoothMSAA),
+    PassMSAA := AddPass(BSShaderManager.Load(SHADER_SmoothMSAA),
       DrawPassMSAA, 0, 0, FWindowWidth, FWindowHeight, true, at, GL_RGB);
+    PassMSAA.RatioResolutions := PassMSAA.Shader.Uniform['RatioResol'];
+    PassMSAA.Position := PassMSAA.Shader.Attribute['Position'];
   end else
   begin
     DeletePass(PassMSAA);
@@ -1110,6 +1174,11 @@ begin
   DoEventInstanceCreate(PGraphicInstance(AData.Instance));
 end;
 
+procedure TBlackSharkRenderer.EventInstanceDelete(const AData: BData);
+begin
+  DoEventInstanceDelete(PGraphicInstance(AData.Instance));
+end;
+
 procedure TBlackSharkRenderer.EventInstanceBeforChangeKey(const AData: BData);
 begin
   DoEventInstanceBeforeKeyChange(FInstances.Items[PGraphicInstance(AData.Instance).Index]);
@@ -1120,57 +1189,30 @@ begin
   DoEventInstanceAfterKeyChange(FInstances.Items[PGraphicInstance(AData.Instance).Index]);
 end;
 
-procedure TBlackSharkRenderer.EventInstanceDelete(const AData: BData);
-var
-  data: PRendererGraphicInstance;
-begin
-
-  data := FInstances.Items[PGraphicInstance(AData.Instance).Index];
-
-  if (FCurrentUnderMouseInstance = data) then
-    FCurrentUnderMouseInstance := nil;
-
-  if FMouseDownInstance = data then
-    FMouseDownInstance := nil;
-
-  if Assigned(data.Selected) then
-    Scene.InstanceSetSelected(PGraphicInstance(AData.Instance), false);
-
-  if Assigned(data.Drag) then
-    DropDragInstance(data);
-
-  if data.Visible then
-    SetVisibleInstance(data, false);
-
-  FInstances.Items[PGraphicInstance(AData.Instance).Index] := nil;
-  dispose(data);
-
-end;
-
 procedure TBlackSharkRenderer.EventObjectChangeOrderDraw(const AData: BData);
 var
   it: TListInstances.PListItem;
   k: TKeySortInstance;
-  GraphicObject: TGraphicObject;
+  graphicObject: TGraphicObject;
   data: PRendererGraphicInstance;
 begin
-  GraphicObject := AData.Instance;
-  if Assigned(GraphicObject.Instances) then
+  graphicObject := AData.Instance;
+  if Assigned(graphicObject.Instances) then
   begin
-    it := GraphicObject.Instances.ItemListFirst;
+    it := graphicObject.Instances.ItemListFirst;
     while Assigned(it) do
     begin
       data := FInstances.Items[it.Item.Index];
       k := InstanceKey(data);
-      FListGIinFrustum[not GraphicObject.DrawAsTransparent].Remove(k, data);
-      FListGIinFrustum[GraphicObject.DrawAsTransparent].Add(k, data);
+      FListGIinFrustum[not graphicObject.DrawAsTransparent].Delete(k, data);
+      FListGIinFrustum[graphicObject.DrawAsTransparent].Add(k, data);
       it := it.Next;
     end;
   end;
-  data := FInstances.Items[GraphicObject.BaseInstance.Index];
-  FListGIinFrustum[not GraphicObject.DrawAsTransparent].Remove(InstanceKey(data), data);
+  data := FInstances.Items[graphicObject.BaseInstance.Index];
+  FListGIinFrustum[not graphicObject.DrawAsTransparent].Delete(InstanceKey(data), data);
   if data.Visible then
-    FListGIinFrustum[GraphicObject.DrawAsTransparent].Add(InstanceKey(data), data);
+    FListGIinFrustum[graphicObject.DrawAsTransparent].Add(InstanceKey(data), data);
 end;
 
 procedure TBlackSharkRenderer.Render;
@@ -1178,10 +1220,10 @@ var
   i: int32;
 begin
   CalcFPS;
-  //if Drawing then
-  //  raise Exception.Create('called twice BlackSharkScene.Render !');
+  if Assigned(FEventBeforeDraw) then
+    FEventBeforeDraw.Send(Self);
 
-  BSShaderManager.UseShader(nil);
+  BSShaderManager.UseShader(nil, false);
   BSTextureManager.UseTexture(nil);
   LastDrawGI := nil;
   for i := 0 to FPasses.Count - 1 do
@@ -1237,7 +1279,6 @@ begin
   {$ifdef DEBUG_BS}
   BSWriteMsg('TBlackSharkRenderer.ResizeViewPort.' + Caption, 'NewWidth: ' + IntToStr(NewWidth) + '; NewHeight: ' + IntToStr(NewHeight));
   {$endif}
-  //EventsManager.SendMessage('TBlackSharkRenderer.ResizeWindow', 'Width: '+IntToStr(NewWidth)+'; Height: ' + IntToStr(NewHeight));
   s.x := NewWidth / FirstSize.x;
   s.y := NewHeight / FirstSize.y;
   FScaleScreenLastDelta := s - FScaleScreen;
@@ -1326,13 +1367,26 @@ end;
 
 function TBlackSharkRenderer.CheckInstanceHitIntoFrustum(Instance: PRendererGraphicInstance): boolean;
 begin
+  if Instance.Instance.Owner.PersistenceVisibility = pvAlwaysVisible then
+  begin
+    if not Instance.Visible then
+      SetVisibleInstance(Instance, true);
+    exit(true);
+  end else
+  if Instance.Instance.Owner.PersistenceVisibility = pvAlwaysInvisible then
+  begin
+    if Instance.Visible then
+      SetVisibleInstance(Instance, false);
+    exit(false);
+  end;
+
   if Assigned(Instance.Instance.Owner.Mesh) then
   begin
     if Instance.Visible then
       DoEventInstanceBeforeKeyChange(Instance);
     // check intersect with frustum
-    if (Instance.Instance.Hidden) or (FFrustum.BoxCollision(Instance.Instance.BoundingBox, Instance.Instance.Owner.Mesh,
-      Instance.Instance.ProdStackModelMatrix, Instance.DistanceToScreen) = coOutside) then
+    if (FFrustum.BoxCollision(Instance.Instance.BoundingBox, Instance.Instance.Owner.Mesh,
+        Instance.Instance.ProdStackModelMatrix, Instance.DistanceToScreen) = coOutside) then
     begin
       Result := false;
       if Instance.Visible then
@@ -1345,13 +1399,15 @@ begin
       else
         SetVisibleInstance(Instance, true);
     end;
+    {$ifdef debug}
     if IsNan(Instance^.DistanceToScreen) then
-      raise Exception.Create('Instance.DistanceToScreen is equal NAN! Check algorithm for calculate an object position!');
+      raise Exception.Create('Instance.DistanceToScreen is equal NAN! Check algorithm to calculate object position!');
+    {$endif}
   end else
     Result := false;
 end;
 
-function TBlackSharkRenderer.AddPass(AShader: TBlackSharkShader;
+function TBlackSharkRenderer.AddPass(AShader: IBlackSharkShader;
   ARenderer: TRendererFunc; ALeft, ATop, AViewPortWidth,
   AViewPortHeight: int32; AViewportClient: boolean;
   AAttachments: TAttachmentsFBO; AColorFormat: int32): PRenderPass;
@@ -1370,11 +1426,6 @@ begin
   Result^.Height := AViewPortHeight;
   Result^.ViewportClient := AViewportClient;
   Result^.Shader := AShader;
-
-  // for the shader necessary frame buffer
-  if Assigned(AShader) then
-    // this looks like a funny crutch, but I dont want to use managed type if it possible
-    AShader._AddRef;
 
   if FPasses.Count > 0 then
     begin
@@ -1414,8 +1465,7 @@ begin
   {$endif}
   TListRendererPasses.Delete(FPasses, APass);
   FreeAndNil(APass.FrameBuffer);
-  if Assigned(APass.Shader) then
-    BSShaderManager.FreeShader(APass.Shader);
+  APass.Shader := nil; // interface ref counting handles cleanup
   dispose(APass);
   for i := FPasses.Count - 1 downto 1 do
   begin
@@ -1467,18 +1517,18 @@ begin
   inst := GetObject(x, y);
   if Assigned(inst) then
   begin
-    if (inst.Instance.Interactive) and FAutoSelect then
+    if (inst.Instance.Interactive) then
     begin
-      if not Assigned(inst^.Selected) then //  and inst^.SelectResolve
+      if not Assigned(inst^.Selected) and FAutoSelect then //  and inst^.SelectResolve
       begin
         if not FBanResetSelected and not (Keyboard[FKeyMultiSelectAllows]) then
           ResetSelected;
         Scene.InstanceSetSelected(inst.Instance, true);
       end;
-    end;
     FMouseDownInstance := inst;
     inst.Instance.Owner.DoMouseDown(MouseData(inst, X, Y, 0, [MouseButton], Shift));
     FEventMouseDown.Send(inst, X, Y, 0, [MouseButton], Shift);
+    end;
   end else
   begin
     if not FBanResetSelected then
@@ -1652,7 +1702,6 @@ begin
     begin
       if Result.Instance.Owner.StencilTest and (Result.Instance.Owner.StencilParent <> nil) then
       begin
-        { check a hit to box area }
         if not HitTestInstance(Ray, Result.Instance.Owner.StencilParent.BaseInstance, tmp_dst) then
         begin
           if Assigned(Result.Drag) then
@@ -1700,7 +1749,12 @@ var
   Shape: TMesh;
   Indexes: TListIndexes;
   v: TVec3f;
-begin                             //Frustum.DISTANCE_2D_SCREEN
+begin
+  if not Assigned(Instance^.Owner.Mesh) then
+  begin
+    raise Exception.Create('Error Message');
+    exit(false);
+  end;
   Indexes := Instance^.Owner.Mesh.Indexes;
   if (Indexes.Count < 3) then
     exit(false);
@@ -1854,10 +1908,6 @@ begin
   if Assigned(Instance^.Selected) = AValue then
     exit;
 
-  {$ifdef DEBUG_BS}
-  BSWriteMsg('TBlackSharkRenderer.SetSelectedInstance: ' + BoolToStr(AValue, true), 'Max.x: ' + FloatToStr(Instance.Instance.Owner.Mesh.FBoundingBox.Max.x) + '; Max.y: ' + FloatToStr(Instance.Instance.Owner.Mesh.FBoundingBox.Max.x));
-  {$endif}
-
   if AValue then
     Instance.Selected := FSelectedInstances.PushToEnd(Instance)
   else
@@ -1884,10 +1934,6 @@ begin
       raise Exception.Create('SelectResolve disabled!');
     Scene.InstanceSetSelected(Instance.Instance, true);
   end;
-
-  {$ifdef DEBUG_BS}
-  //BSWriteMsg('TBlackSharkRenderer.BeginDragInstance', 'Max.x: ' + FloatToStr(Instance.Instance.Owner.Mesh.FBoundingBox.Max.x) + '; Max.y: ' + FloatToStr(Instance.Instance.Owner.Mesh.FBoundingBox.Max.x));
-  {$endif}
 
   new(Instance^.Drag);
   Instance^.Drag^.Instance := Instance;
@@ -1950,7 +1996,7 @@ end;
 
 procedure TBlackSharkRenderer.SetVisibleInstance(Instance: PRendererGraphicInstance; AValue: boolean);
 begin
-  if (Instance.Visible = AValue) then // or (Instance.Instance.Owner.Mesh = nil)
+  if (Instance.Visible = AValue) then
     exit;
   Instance.Visible := AValue;
   if AValue then
@@ -1960,11 +2006,67 @@ begin
       inc(FCountVisibleInstancesInSpaceTree);
   end else
   begin
-    FListGIinFrustum[Instance.Instance.Owner.DrawAsTransparent].Remove(InstanceKey(Instance), Instance);
+    FListGIinFrustum[Instance.Instance.Owner.DrawAsTransparent].Delete(InstanceKey(Instance), Instance);
     FVisibleGI.Remove(Instance._VisibleNode);
     if Instance.Instance.Owner.SceneSpaceTreeClient then
       dec(FCountVisibleInstancesInSpaceTree);
   end;
+end;
+
+procedure TBlackSharkRenderer.StrictHitTest(const AData: PGraphicInstance);
+var
+  d: BSFloat;
+  inst: PRendererGraphicInstance;
+{$ifdef PRF_ON}
+  tcounter: uint64;
+{$endif}
+begin
+  {$ifdef PRF_ON}
+  tcounter := TBTimer.CurrentTime.Counter;
+  {$endif}
+  inc(FLastCountSelectedByTree);
+  if FExactMesureDistanceToBB then
+    { more exact }
+    d := PlaneMaxDistanceToBB(FFrustum.Frustum.P[TBoxPlanes.bpNear], @AData.BoundingBox)
+  else
+    d := PlaneDotProduct(FFrustum.Frustum.P[TBoxPlanes.bpNear], TVec3f(AData.BoundingBox.Middle));
+
+  inst := FInstances.Items[AData.Index];
+  // update ProdStackModelMatrix and LastMVP
+  UpdateInstanceLastMVP(inst);
+  if inst^.Visible then
+  begin
+    DoEventInstanceBeforeKeyChange(inst);
+    inst.DistanceToScreen := d;
+    DoEventInstanceAfterKeyChange(inst);
+    // remove from FVisibleGI container; need for detect Hidden objects
+    FVisibleGI.Remove(inst^._VisibleNode);
+  end else
+  begin
+    inst.DistanceToScreen := d;
+    // new visible unit
+    if not inst.Instance.Owner.Hidden then
+      SetVisibleInstance(inst, true);
+  end;
+
+  {$ifdef PRF_ON}
+  SendMetric('TBlackSharkRenderer.StrictHitTest', TBTimer.CurrentTime.Counter - tcounter);
+  {$endif}
+end;
+
+procedure TBlackSharkRenderer.UnlinkSceneEvents;
+begin
+  ObsrvInstanceTransform := nil;
+  ObsrvInstanceSelect := nil;
+  ObsrvInstanceBeforChangeKey := nil;
+  ObsrvInstanceAfterChangeKey := nil;
+  ObsrvInstanceCreate := nil;
+  ObsrvInstanceDelete := nil;
+  ObsrvInstanceSceneSpaceTreeClientChanged := nil;
+
+  ObsrvObjectChangeOrderDraw := nil;
+  ObsrvObjectIncStencilUse := nil;
+  ObsrvObjectDecStencilUse := nil;
 end;
 
 procedure TBlackSharkRenderer.UpdateAllLastMVP;
@@ -1976,36 +2078,15 @@ begin
   begin
     inst := FInstances.Items[i];
     if Assigned(inst) then
-    begin
-      inc(inst.ChangeLastMVP);
-      UpdateLastMVP(inst);
-    end;
+      UpdateInstanceLastMVP(inst);
   end;
 end;
 
-procedure TBlackSharkRenderer.UpdateLastMVP(AInstance: PRendererGraphicInstance);
-{var
-  mvp: TMatrix4f;     }
+procedure TBlackSharkRenderer.UpdateInstanceLastMVP(AInstance: PRendererGraphicInstance);
 begin
-  {if (FScalePerimeterScreen <> 1.0) and (AInstance.Instance.Owner.ServiceScale <> 1.0) then
-  begin
-    mvp.V[0] := AInstance.Instance.ProdStackModelMatrix.V[0]*FScalePerimeterScreen;
-    mvp.V[1] := AInstance.Instance.ProdStackModelMatrix.V[1]*FScalePerimeterScreen;
-    mvp.V[2] := AInstance.Instance.ProdStackModelMatrix.V[2]*FScalePerimeterScreen;
-    mvp.V[3] := AInstance.Instance.ProdStackModelMatrix.V[3];
-
-    mvp.V[4] := AInstance.Instance.ProdStackModelMatrix.V[4]*FScalePerimeterScreen;
-    mvp.V[5] := AInstance.Instance.ProdStackModelMatrix.V[5]*FScalePerimeterScreen;
-    mvp.V[6] := AInstance.Instance.ProdStackModelMatrix.V[6]*FScalePerimeterScreen;
-    mvp.V[7] := AInstance.Instance.ProdStackModelMatrix.V[7];
-
-    mvp.V[8] := AInstance.Instance.ProdStackModelMatrix.V[8]*FScalePerimeterScreen;
-    mvp.V[9] := AInstance.Instance.ProdStackModelMatrix.V[9]*FScalePerimeterScreen;
-    mvp.V[10] := AInstance.Instance.ProdStackModelMatrix.V[10]*FScalePerimeterScreen;
-    mvp.V[11] := AInstance.Instance.ProdStackModelMatrix.V[11];
-    mvp.M3 := AInstance.Instance.ProdStackModelMatrix.M3;
-    AInstance.LastMVP := mvp * FFrustum.LastViewProjMat;
-  end else  }
+  if AInstance.Instance.Owner.OrthogonalProjection then
+    AInstance.LastMVP := AInstance.Instance.ProdStackModelMatrix * FFrustum.LastOrthoViewProjMat
+  else
     AInstance.LastMVP := AInstance.Instance.ProdStackModelMatrix * FFrustum.LastViewProjMat;
 end;
 
@@ -2208,8 +2289,6 @@ begin
           inc(k);
         end;
       end;
-      { TODO: LINES }
-      //GL_LINES
     end;
   end;
 end;
@@ -2224,57 +2303,23 @@ begin
   Result := FInstances.Items[Instance.Index].Visible;
 end;
 
-procedure TBlackSharkRenderer.EnumSingleVisibleObjectsByBVH(AInstance: PGraphicInstance; Distance: BSFloat);
-var
-  inst: PRendererGraphicInstance;
-begin
-  //if Drawing then
-  //  raise Exception.Create('TBlackSharkRenderer.EnumSingleVisibleObjectsByBVH!');
-  //if IsNan(Distance) then
-  //  raise Exception.Create('Instance.DistanceToScreen to equal NAN! Check self an algorithm for calculate an object position!');
-  inst := FInstances.Items[AInstance.Index];
-  if inst^.Visible then
-  begin
-    DoEventInstanceBeforeKeyChange(inst);
-    inst.DistanceToScreen := Distance;
-    DoEventInstanceAfterKeyChange(inst);
-  end else
-    inst.DistanceToScreen := Distance;
-  // update ProdStackModelMatrix and LastMVP
-  UpdateLastMVP(inst);
-  inc(inst^.ChangeLastMVP);
-  if inst^.Visible then
-  begin // old visible object
-    // remove from FVisibleGI container; need for detect Hidden objects
-    FVisibleGI.Remove(inst^._VisibleNode);
-    exit;
-  end;
-  // new visible unit
-  if not inst.Instance.Hidden then
-    SetVisibleInstance(inst, true);
-end;
-
 procedure TBlackSharkRenderer.DrawAllInstances;
 var
-  it: TMultiTreeGI.TMultiValue;
-  z, ok: boolean;
+  it: TArray<PRendererGraphicInstance>;
+  z: boolean;
   i: int32;
 begin
   for z := High(boolean) downto Low(boolean) do
   begin
-    ok := FListGIinFrustum[z].MultiTree.Iterator.SetToBegin(it);
-    while ok do
-    begin
-      for i := 0 to Length(it.Values) - 1 do
-        DrawInstance(it.Values[i]);
-      ok := FListGIinFrustum[z].MultiTree.Iterator.Next(it);
-    end;
+    if FListGIinFrustum[z].IterateFirst(it) then
+      repeat
+        for i := 0 to Length(it) - 1 do
+          DrawInstance(it[i]);
+      until not FListGIinFrustum[z].IterateNext(it);
   end;
 end;
 
 procedure TBlackSharkRenderer.DrawInstance(Instance: PRendererGraphicInstance);
-var
-  i: int32;
 begin
   if (Instance.Instance.Owner.Mesh = nil) or not Assigned(Instance.Instance.Owner.DrawInstance)
   	or (Instance.Instance.Owner.Mesh.Indexes.Count = 0) or (Instance.Instance.Owner.Shader = nil)
@@ -2284,16 +2329,18 @@ begin
   if not Assigned(Instance^._VisibleNode) then
     Instance^._VisibleNode := FVisibleGI.PushToEnd(Instance);
 
-  if Instance.Instance.Owner.BanDraw then
-    exit;
-
   { doesn't draw a transparent object }
   //if (Instance.Instance.Owner.Opacity = 0) then
   //  exit;
 
-  BSShaderManager.UseShader(Instance.Instance.Owner.Shader);
   if LastDrawGI <> Instance.Instance.Owner then
   begin
+    {$ifndef ultibo}
+    if SupportsVAO then
+      glBindVertexArray(GL_NONE);
+    {$endif}
+
+    BSShaderManager.UseShader(Instance.Instance.Owner.Shader, not SupportsVAO or not Instance.Instance.Owner.StaticObject);
     if LastCullFaceOption <> Instance.Instance.Owner.DrawSides then
     begin
       LastCullFaceOption := Instance.Instance.Owner.DrawSides;
@@ -2306,8 +2353,9 @@ begin
           //glDisable(GL_DEPTH_TEST);
           glEnable(GL_CULL_FACE);
           glCullFace(GL_BACK);
-          {if Instance^.Owner.FClockWiseCullFace then
-            glFrontFace(GL_CW) else
+          {if Instance^.Owner.ClockWiseCullFace then
+            glFrontFace(GL_CW)
+          else
             glFrontFace(GL_CCW);}
           //glCullFace(GL_FRONT_AND_BACK);
         end;
@@ -2316,8 +2364,9 @@ begin
           //glDisable(GL_DEPTH_TEST);
           glEnable(GL_CULL_FACE);
           glCullFace(GL_FRONT);
-          {if Instance^.Owner.FClockWiseCullFace then
-            glFrontFace(GL_CW) else
+          {if Instance^.Owner.ClockWiseCullFace then
+            glFrontFace(GL_CW)
+          else
             glFrontFace(GL_CCW);}
           //glFrontFace(GL_CW);
           //glCullFace(GL_FRONT_AND_BACK);
@@ -2364,12 +2413,11 @@ begin
       glDisable(GL_DEPTH_TEST);
     end;
 
-    for i := Length(LastDrawGI.BeforeDrawMethods) - 1 downto 0 do
-      LastDrawGI.BeforeDrawMethods[i](LastDrawGI);
-
   end;
 
+  LastDrawGI.BeforeDraw(LastDrawGI);
   LastDrawGI.DrawInstance(Instance);
+  LastDrawGI.AfterDraw(LastDrawGI);
 
   {$ifdef DEBUG_BS}
     CheckErrorGL('TBlackSharkRenderer.DrawInstance - Programm.UseProgram', TTypeCheckError.tcProgramm,
@@ -2430,7 +2478,7 @@ begin
 
   //glViewport(0, 0, FColorBuffer^.Width, FColorBuffer^.Height);
   glEnable(GL_STENCIL_TEST);
-  glStencilFunc(GL_NEVER, 1, 0); // значение mask не используется
+  glStencilFunc(GL_NEVER, 1, 0); // Р·РЅР°С‡РµРЅРёРµ mask РЅРµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ
   glStencilOp(GL_REPLACE, GL_KEEP, GL_KEEP);
   glClear( GL_STENCIL_BUFFER_BIT );
 	//glClearColor( FColor.r, FColor.g, FColor.b, FColor.a );
@@ -2481,10 +2529,10 @@ begin
   SetBlendMode(TBlendMode.bmNone);
   glDisable(GL_DEPTH_TEST);
   DepthTestOn := false;
-  Pass^.Shader.UseProgram;
-  glUniform1fv(TBlackSharkSmoothMSAA(Pass^.Shader).RatioResolutions^.Location, 1, @BSConfig.VoxelSize);
+  Pass^.Shader.UseProgram(true);
+  glUniform1fv(Pass^.RatioResolutions^.Location, 1, @BSConfig.VoxelSize);
   glVertexAttribPointer(
-    TBlackSharkSmoothMSAA(Pass^.Shader).Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
+    Pass^.Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
     3,                                    // size
     GL_FLOAT,                             // type
     GLboolean(GL_FALSE),                  // normalized?
@@ -2519,10 +2567,10 @@ begin
   //glClearColor(0.0, 0.0, 0.0, 0.0);
   glClear(GL_COLOR_BUFFER_BIT);
 
-  BSShaderManager.UseShader(APass.Shader);
+  BSShaderManager.UseShader(APass.Shader, true);
 
   glVertexAttribPointer(
-    TBlackSharkQUADShader(APass.Shader).Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
+    APass.Position^.Location,     // attribute. No particular reason for 1, but must match the layout in the shader.
     3,                                    // size
     GL_FLOAT,                             // type
     GLboolean(GL_FALSE),                  // normalized?
@@ -2598,34 +2646,30 @@ end;
 //  {$endif}
 //end;
 
-procedure TBlackSharkRenderer.OnChangeFrustum;
-var
-  i: Integer;
-  inst: PGraphicInstance;
-  d: BSFloat;
+procedure TBlackSharkRenderer.OnAdjustFrustum;
 begin
+
+end;
+
+procedure TBlackSharkRenderer.OnChangeFrustum;
+{$ifdef PRF_ON}
+var
+  tcounter: uint64;
+{$endif}
+begin
+  {$ifdef PRF_ON}
+  tcounter := TBTimer.CurrentTime.Counter;
+  {$endif}
   //if Drawing then
   //  raise Exception.Create('Call OnChangeFrustum and Draw simultaneously');
 
   { query all objects to hited into frustum; when generated event EnumListVisibleObjectsByOctTree or
     EnumSingleVisibleObjectsByOctTree, already visible objects remove from FVisibleGI }
 
-  BBSelectList.Count := 0;
-  FScene.Select(Frustum.BB, BBSelectList);
-  for i := 0 to BBSelectList.Count - 1 do
-  begin
-    inst := PGraphicInstance(BBSelectList.Items[i]);
-    if not FFrustum.BoxInFrustum(inst.BoundingBox) then
-      continue;
-    if FExactMesureDistanceToBB then
-      { more exact }
-      d := PlaneMaxDistanceToBB(FFrustum.Frustum.P[TBoxPlanes.bpNear], @inst.BoundingBox)
-    else
-      d := PlaneDotProduct(FFrustum.Frustum.P[TBoxPlanes.bpNear], TVec3f(inst.BoundingBox.Middle));
-    EnumSingleVisibleObjectsByBVH(inst, d);
-  end;
+  FLastCountSelectedByTree := 0;
+  FScene.Select(Frustum.BB, FSelectorConsumer);
 
-  { now remain only objects which not hit into Frustum and to have property Visible = true;
+  { now remained only objects which not hit into Frustum and to have property Visible = true;
     set Visible = false }
   while FVisibleGI.Count > 0 do
   begin
@@ -2634,13 +2678,26 @@ begin
       SetVisibleInstance(FVisibleGI.ItemListFirst.Item, false);
     end else
     begin
-      UpdateLastMVP(FVisibleGI.ItemListFirst.Item);
-      inc(FVisibleGI.ItemListFirst.Item.ChangeLastMVP);
+      UpdateInstanceLastMVP(FVisibleGI.ItemListFirst.Item);
       FVisibleGI.Remove(FVisibleGI.ItemListFirst.Item._VisibleNode);
     end;
   end;
 
   FEventMoveFrustum.Send(Self);
+  FEventAfterEventMoveFrustum.Send(Self);
+  {$ifdef PRF_ON}
+  SendMetric('TBlackSharkRenderer.OnChangeFrustum', TBTimer.CurrentTime.Counter - tcounter);
+  {$endif}
+end;
+
+function TBlackSharkRenderer.ScenePositionToAbsolute2d(const Position: TVec3f): TVec2f;
+var
+  vp: TVec3f;
+  d: BSFloat;
+begin
+  vp := PlanePointProjection(FFrustum.Frustum.P[TBoxPlanes.bpNear], Position, d);
+  Result.x := vp.x*BSConfig.VoxelSizeInv;
+  Result.y := vp.y*BSConfig.VoxelSizeInv;
 end;
 
 function TBlackSharkRenderer.ScenePositionToScreen3D(const v: TVec3f): TVec3f;
@@ -2672,26 +2729,18 @@ var
   b: boolean;
   d: BSFloat;
 begin
-  //vp := PlaneCrossProduct(FFrustum.FFrustum.P[TFrustumPlane.fpNear], v, FFrustum.Direction, b, d);
   dir := VecNormalize(v - FFrustum.Position);
-  //vp := PlaneCrossProduct(FFrustum.FFrustum.P[TFrustumPlane.fpNear], v,  FFrustum.Direction, b, d);   // ,
-  vp := PlaneCrossProduct(FFrustum.Frustum.P[TBoxPlanes.bpNear], Frustum.Position, dir, b, d);   // ,
+  vp := PlaneCrossProduct(FFrustum.Frustum.P[TBoxPlanes.bpNear], Frustum.Position, dir, b, d);
   if b then
   begin
-    //GetProjectionPoint(FFrustum.FPoints[TPointsFrustum.pfLTN],
-    //pr := vp;
     GetProjectionPoint(FFrustum.EdgeNearTopNormalize, FFrustum.FPoints[TPointsFrustum.pfRTN], d, vp);
-    //d := VecLen(pr - vp);
     Result.x := (1.0 - d / FFrustum.NearPlaneWidth) * FWindowWidth;
-    //pr := vp;
-    //d := VecLen(pr - vp);
     GetProjectionPoint(FFrustum.EdgeNearLeftNormalize, FFrustum.FPoints[TPointsFrustum.pfLTN], d, vp);
     Result.y := (d / FFrustum.NearPlaneHeight) * FWindowHeight;
   end else
   begin
     Result := vec2(0.0, 0.0);
   end;
-  //PlaneCrossProduct(FFrustum.FFrustum.P[TFrustumPlane.fpNear], v, FFrustum.Direction, b, d);
 end;
 
 function TBlackSharkRenderer.ScreenPosition: TVec3f;

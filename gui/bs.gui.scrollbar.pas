@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -204,7 +204,7 @@ procedure TBScrollBar.OnSliderMouseUp(const Data: BMouseData);
 begin
   FIsMouseDownOnSlider := false;
   FCanvas.Renderer.BanResetSelected := false;
-  FCanvas.Renderer.Scene.InstanceSetSelected(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance, false);
+  PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.IsSelected := false;
 end;
 
 procedure TBScrollBar.OnWaitTime(const AValue: BSFloat);

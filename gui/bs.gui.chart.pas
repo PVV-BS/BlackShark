@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -62,7 +62,7 @@ type
     type
       { grouped values TY by TX }
       PGroupValues = ^TGroupValues;
-      TTreeValues = TBinTreeTemplate<TX, PGroupValues>;
+      TTreeValues = TAvlTree<TX, PGroupValues>;
       TGroupValues = record
         ValueX: TX;
         ValuesSum: TY;
@@ -113,7 +113,7 @@ type
     function GetValue(index: int32): TArgValue;
     function GetColor: TColor4f;
     procedure SetColor(const Value: TColor4f);
-    { method invoke befor draw in case UniteArgX set on;  }
+    { method invoked before drawing in case UniteArgX is set;  }
     procedure CheckTYLimits;
   protected
     FIndex: int32;
@@ -151,7 +151,7 @@ type
     property Name: string read FName write FName;
     { unites equal arguments to single point }
     property UniteArgX: boolean read FUniteArgX write FUniteArgX;
-    { if UniteArgX equal true, then UniteArgYAsSum for define of method calculate
+    { if UniteArgX is true, then UniteArgYAsSum defines the method of calculation
       TY to one point: summ if UniteArgYAsSum equal true, otherwise - average
        }
     property UniteArgYAsSum: boolean read FUniteArgYAsSum write FUniteArgYAsSum;
@@ -294,7 +294,7 @@ type
     ValidAreaMinX: TX;
     ValidAreaMinY: TY;
 
-    { so Delphi not support templates, therefor math operations define methods;
+    { so Delphi does not support templates, therefore math operations define methods;
       descendants MUST to assign methods }
     OpX: TOperators<TX>;
     OpY: TOperators<TY>;
@@ -461,9 +461,9 @@ type
     function CreateChart: TDataContainer<TX, TY>; override; final;
     procedure BuildView; override;
     procedure DrawChart(Chart: TDataContainer<TX, TY>); override;
-    { Pair auxiliary methods SetIntegralY allow easy build chart; befor first invoke
+    { Pair auxiliary methods SetIntegralY allow easy chart building; before first invocation
       AddQantity need call SetIntegralY for set full quantity all values TY;
-      further for on every invoke AddQantity automaticaly calculate added a value
+      further for on every invoke AddQantity automatically calculate added a value
       TY }
     procedure SetIntegralY(const IntegralY: TY);
     { PartTY within [0..1] }
@@ -564,7 +564,7 @@ type
   public
     type
       TDataContainer = TBChartCircular<int32, BSFloat>.TDataContainerPairXY;
-      TTreeStringGroups = TBinTreeTemplate<string, TDataContainer.PGroupValues>;
+      TTreeStringGroups = TAvlTree<string, TDataContainer.PGroupValues>;
   private
     TreeGroups: TTreeStringGroups;
     FactoryID: int32;
@@ -574,7 +574,7 @@ type
     destructor Destroy; override;
     { add to legend ValueX quantity Count; for one legend can invoke many time }
     procedure AddPair(const ValueX: string; Count: int32); overload;
-    { befor call this method need invoke SetIntegralY; for one legend must invoke
+    { before calling this method need to invoke SetIntegralY; for one legend need to invoke
       only one time; in fact the metod defines size chart a pie for legend ValueX }
     procedure AddPair(const ValueX: string; PartTY: BSFloat); overload;
     procedure DeleteChart(Chart: TDataContainer); override;
@@ -808,14 +808,12 @@ begin
   FMaxY := OpY.Low;
   FMinX := OpX.High;
   FMinY := OpY.High;
-  FTreeValues.Iterator.SetToBegin(value);
-  while Assigned(value) do
-  begin
+  if FTreeValues.IterateFirst(value) then
+  repeat
     if Assigned(value^.GraphIntegral) then
       value^.GraphIntegral.Free;
     Dispose(value);
-    FTreeValues.Iterator.Next(value);
-  end;
+  until not FTreeValues.IterateNext(value);
 
   for i := 0 to FValues.Count - 1 do
     if Assigned(FValues.Items[i].GraphArg) then
@@ -825,8 +823,7 @@ begin
   FListValues.Count := 0;
 end;
 
-class function TDataContainer<TX, TY>.CompGroupValues(const Value1,
-  Value2: PGroupValues): int8;
+class function TDataContainer<TX, TY>.CompGroupValues(const Value1, Value2: PGroupValues): int8;
 begin
   Result := Value1.Comparator(Value1.ValueX, Value2.ValueX);
 end;
@@ -936,7 +933,7 @@ begin
   l.LinkedGroup := ToLinkedGroup;
   l.LinkedChart := ToLinkedChart;
   FLegends.Add(l);
-  LegendPlane.Data.SetHiddenRecursive(not FShowLegend);
+  LegendPlane.Data.Hidden := not FShowLegend;
   if UpdateCounter = 0 then
     BuildView;
 end;
@@ -1020,10 +1017,10 @@ begin
   for i := 0 to FCurves.Count - 1 do
     begin
     Chart := FCurves.Items[i];
-    { if arguments united then need to recalc TY limits befor draw; in that case
-      also reordered on grow groups united arguments, and in fact, a count added
-      values (contained in Chart.FValues) always equal count of groups values
-      (contained in Chart.FListValues}
+    { if arguments are united then need to recalc TY limits before drawing; in that case
+      also reordered on grow groups of united arguments, and in fact, the count of added
+      values (contained in Chart.FValues) always equals the count of groups of values
+      (contained in Chart.FListValues) }
     if Chart.UniteArgX then
       Chart.CheckTYLimits;
     if OpX.Comparator(Chart.MaxX, FMaxX) > 0 then
@@ -1276,7 +1273,7 @@ begin
 
   ClearTextAxis;
 
-  { befor draw calculate adjustments; don't change order! }
+  { before drawing calculate adjustments; do not change order! }
   CalcLimits;
   CalcGridStep;
   CalcPositionAxes;
@@ -1558,7 +1555,7 @@ begin
   if UpdateCounter = 0 then
   begin
     if LegendPlane <> nil then
-      LegendPlane.Data.SetHiddenRecursive(not FShowLegend)
+      LegendPlane.Data.Hidden := not FShowLegend
     else
       BuildView;
   end;
@@ -2480,7 +2477,6 @@ begin
 
   i := 0;
   Height_hint_text := FCanvas.Font.SizeInPixels + 3*ToHiDpiScale;
-  current_angle := 0;
   if (Quad_spread_smal_arc[1] > 0) or (Quad_spread_smal_arc[4] > 0) then
     LegendsOffset := FRadius*0.5
   else //BASE_FOR_HINT + round(Font.AverageWidth * 5.0) else
@@ -2514,7 +2510,7 @@ begin
     group^.GraphIntegral.Build;
     // half shape - his center
     O := vec2(Rect.Data.Mesh.FBoundingBox.x_max, Rect.Data.Mesh.FBoundingBox.y_max);
-    // first point - center (bec�use gl_triangle_fan)
+    // first point - center (becаuse gl_triangle_fan)
     v := group.GraphIntegral.Data.Mesh.ReadPoint(0);
     // calc position arc relative left-up corner Rect
     // point center circle describing arc
@@ -3047,16 +3043,10 @@ end;
 procedure TBChartCircularStr.AddPair(const ValueX: string; PartTY: BSFloat);
 var
   pie: TDataContainerPairXY.PGroupValues;
-  n: TTreeStringGroups.PBinTreeItem;
 begin
-  n := TreeGroups.FindNode(ValueX);
-  if Assigned(n) then
-  begin
-    if n.Key <> ValueX then
-      raise EComponentAlreadyExists.CreateFmt('Value %s already exists!', [ValueX])
-    else
-      raise EComponentAlreadyExists.CreateFmt('Similar key %s on Value %s already exists!', [n.Key, ValueX]);
-  end;
+  if TreeGroups.Find(ValueX, pie) then
+    raise EComponentAlreadyExists.CreateFmt('Value %s already exists!', [ValueX]);
+
   pie := AddPart(FactoryID, PartTY, ColorEnum.CurrentColor);
   TreeGroups.Add(ValueX, pie);
   inc(FactoryID);

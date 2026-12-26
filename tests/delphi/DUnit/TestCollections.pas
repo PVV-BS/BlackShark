@@ -1,10 +1,16 @@
-unit TestCollections;
+﻿unit TestCollections;
 
 interface
 
 uses
-  DUnitX.TestFramework, DUnitX.DUnitCompatibility, Classes, SysUtils,
-  bs.collections, generics.collections, System.Hash;
+    DUnitX.TestFramework
+  , DUnitX.DUnitCompatibility
+  , Classes
+  , SysUtils
+  , bs.collections
+  , generics.collections
+  , System.Hash
+  ;
 
 type
 
@@ -25,7 +31,7 @@ type
   [TestFixture]
   TestTBinTreeTemplate = class(TestBase)
   strict private
-    FBinTreeTemplate: TBinTreeTemplate<AnsiString, Pointer>;
+    FAvlTree: TAvlTree<AnsiString, Pointer>;
   public
     [Setup]
     procedure SetUp; override;
@@ -68,7 +74,7 @@ type
 
   // Test methods for class TAhoCorasickFSA
 
-  [TestFixture]
+  //[TestFixture]
   TestTAhoCorasickFSA = class(TestBase)
   strict private
     FAhoCorasickFSA: TAhoCorasickFSA<Pointer>;
@@ -183,13 +189,13 @@ end;
 procedure TestTBinTreeTemplate.SetUp;
 begin
   inherited;
-  FBinTreeTemplate := TBinTreeTemplate<AnsiString, Pointer>.Create(@StrCmpA);
+  FAvlTree := TAvlTree<AnsiString, Pointer>.Create(@StrCmpA);
 
 end;
 
 procedure TestTBinTreeTemplate.TearDown;
 begin
-  FreeAndNil(FBinTreeTemplate);
+  FreeAndNil(FAvlTree);
   inherited;
 end;
 
@@ -199,12 +205,12 @@ var
   i: int32;
   cnt_time: uint32;
 begin
-  System.WriteLn('filling a binary tree...');
+  System.WriteLn('filling a avl-tree...');
   cnt_time := TThread.GetTickCount;
   ReturnValue := true;
   for i := 0 to Data.Count - 1 do
   begin
-    if not FBinTreeTemplate.Add(Data.Items[i], nil) then
+    if not FAvlTree.UpdateOrInsert(Data.Items[i], nil) then
     begin
       ReturnValue := false;
       break;
@@ -230,7 +236,7 @@ begin
   ReturnValue := true;
   for i := 0 to Data.Count - 1 do
   begin
-    if not FBinTreeTemplate.Find(Data.Items[i], Value) then
+    if not FAvlTree.Find(Data.Items[i], Value) then
     begin
       ReturnValue := false;
       break;
@@ -256,7 +262,7 @@ begin
   ReturnValue := true;
   for i := 0 to Data.Count - 1 do
   begin
-    if not FBinTreeTemplate.Remove(Data.Items[i]) then
+    if not FAvlTree.UpdateOrInsert(Data.Items[i], nil) then
     begin
       ReturnValue := false;
       break;

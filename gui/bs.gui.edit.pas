@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -53,7 +53,7 @@ type
     const
       LEFT_MARGIN_DEFAULT: int8 = 4;
       CURSOR_TOP_ALIGN: int8 = 3;
-      FONT_SIZE_IN_PIXELS_DEFAULT: int8 = 9;
+      FONT_SIZE_IN_PIXELS_DEFAULT: int8 = 10;
 
       DEFAULT_WIDTH = 60;
       DEFAULT_HEIGHT = 21;
@@ -104,7 +104,6 @@ type
     procedure InsertSymbol(Symbol: WideChar);
     function GetText: string;
     procedure DrawBack(Instance: PRendererGraphicInstance);
-    function GetVertPosText: BSFloat;
     procedure SetTextViewPosition;
     { remove all selected symbols or in the left from the cursor position }
     procedure DeleteSymbol;
@@ -439,7 +438,7 @@ begin
       AdjustViewport;
       UpdateCursorPos;
     end else
-      raise Exception.Create('The glyph have not found!');
+      raise Exception.Create('Glyph not found!');
   end;
 end;
 
@@ -644,11 +643,6 @@ begin
   Result := FText;
 end;
 
-function TBCustomEdit.GetVertPosText: BSFloat;
-begin
-  Result := (Height - FTextView.Font.SizeInPixels) * 0.5 - 2;
-end;
-
 procedure TBCustomEdit.IncCursor;
 var
   pk: PKeyInfo;
@@ -666,7 +660,7 @@ begin
       if Assigned(Cursor) then
         UpdateCursorPos;
     end else
-      raise Exception.Create('The glyph have not found!');
+      raise Exception.Create('Glyph not found!');
   end;
 end;
 
@@ -918,7 +912,7 @@ begin
       PosCursorPixels := FindOffsetOfSymbol(FStartSelected);
     UpdateCursorPos;
     // for accept key events
-    Canvas.Renderer.Scene.InstanceSetSelected(TextRect.Data.BaseInstance, true);
+    TextRect.Data.IsSelected := true;
     {$ifdef ANDROID}
     if not ReadOnly then
        ControlEvents.Send(TextRect.Data.BaseInstance, GUI_SHOW_KEYBOARD);
@@ -929,7 +923,7 @@ begin
     ObsrvOnKeyPress := nil;
     ObsrvOnKeyDown := nil;
     FreeCursor;
-    Canvas.Renderer.Scene.InstanceSetSelected(TextRect.Data.BaseInstance, false);
+    TextRect.Data.IsSelected := false;
     {$ifdef ANDROID}
     ControlEvents.Send(TextRect.Data.BaseInstance, GUI_HIDE_KEYBOARD);
     {$endif}
@@ -1001,7 +995,7 @@ end;
 
 procedure TBCustomEdit.SetTextViewPosition;
 begin
-  FTextView.Position2d := vec2(LeftMargin, GetVertPosText);
+  FTextView.Position2d := vec2(LeftMargin, trunc((Back.Height - FTextView.Font.SizeInPixels - FTextView.SceneTextData.TxtProcessor.Interligne)*0.5));
 end;
 
 procedure TBCustomEdit.SetVisible(const AValue: boolean);

@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -48,7 +48,7 @@ type
   TSchemeParser     = TVirtualTree<TSchemeShape>;
   TSchemeParserNode = TSchemeParser.PVirtualTreeNode;
   TListSchemeItems  = TListDual<TSchemeShape>;
-  TMapSchemeItems   = TBinTreeTemplate<int32, TSchemeShape>;
+  TMapSchemeItems   = TAvlTree<int32, TSchemeShape>;
 
   TSchemeShape = class
   private
@@ -192,7 +192,7 @@ type
     property CountOutputs: int32 read GetCountOutputs;
   end;
 
-  { A some processor, a work horse }
+  { A processor, the main workhorse }
 
   TSchemeProcessor = class(TSchemeLinkedShape)
   private
@@ -280,9 +280,9 @@ type
   TSchemeModel = class(TSchemeBlock)
   private
     type
-      TSchemClasses        = TBinTreeTemplate<AnsiString, TSchemeShapeClass>;
-      TSchemClassesDicLoad = TBinTreeTemplate<int32, TSchemeShapeClass>;
-      TSchemClassesDicSave = TBinTreeTemplate<TSchemeShapeClass, int32>;
+      TSchemClasses        = THashTable<AnsiString, TSchemeShapeClass>;
+      TSchemClassesDicLoad = TAvlTree<int32, TSchemeShapeClass>;
+      TSchemClassesDicSave = TAvlTree<TSchemeShapeClass, int32>;
   private
     FTree: TSchemeParser;
     FFileScheme: string;
@@ -752,7 +752,7 @@ end;
 
 class constructor TSchemeModel.Create;
 begin
-  RegistredSchemeClasses := TSchemClasses.Create(StrCmpA);
+  RegistredSchemeClasses := TSchemClasses.Create(@GetHashBlackSharkS, @StrCmpBool);
 end;
 
 procedure TSchemeModel.DeleteEmptyChildSchemeRegions(SchemeShape: TSchemeShape;
@@ -796,16 +796,16 @@ end;
 procedure TSchemeModel.FillDicSave;
 var
   cl_id: int32;
-  cl_sh: TSchemeShapeClass;
+  cl_sh: TSchemClasses.TBucket;
 begin
   { fill dictionary classes; 0 is always TSchemeModel }
   SaveDic.Add(TSchemeModel, 0);
   cl_id := 1;
-  if RegistredSchemeClasses.Iterator.SetToBegin(cl_sh) then
-    repeat
-    SaveDic.Add(cl_sh, cl_id);
+  if RegistredSchemeClasses.GetFirst(cl_sh) then
+  repeat
+    SaveDic.Add(cl_sh.Value, cl_id);
     inc(cl_id);
-    until not RegistredSchemeClasses.Iterator.Next(cl_sh);
+  until not RegistredSchemeClasses.GetNext(cl_sh);
 end;
 
 function TSchemeModel.FindItem(InSource: TSchemeShape;
@@ -937,39 +937,38 @@ begin
   if (NewID < 0) or FItems.Find(NewID, i) then
     exit;
   if FItems.Find(Shape.ID, i) and (Shape = i) then
-    FItems.Remove(Shape.ID);
+    FItems.Delete(Shape.ID);
   FItems.Add(NewID, Shape);
 end;
 
-function TSchemeModel.OnCreateSchemeItem(
-  Shape: TSchemeShape): TListSchemeItems.PListItem;
+function TSchemeModel.OnCreateSchemeItem(Shape: TSchemeShape): TListSchemeItems.PListItem;
 begin
   if Shape <> Self then
-    begin
+  begin
     Result := FListItems.PushToEnd(Shape);
     if not (Loading) then
-      begin
+    begin
       Shape.ID := CurrentID;
-      end;
+    end;
     if Assigned(FOnCreateShape) then
       FOnCreateShape(Shape);
-    end else
+  end
+  else
     Result := nil;
 end;
 
-procedure TSchemeModel.OnDeleteSchemeItem(Shape: TSchemeShape;
-  ListItem: TListSchemeItems.PListItem);
+procedure TSchemeModel.OnDeleteSchemeItem(Shape: TSchemeShape; ListItem: TListSchemeItems.PListItem);
 var
   n: TSchemeParserNode;
 begin
   FListItems.Remove(ListItem);
-  FItems.Remove(Shape.ID);
+  FItems.Delete(Shape.ID);
   if Shape.FNode <> nil then
-    begin
+  begin
     n := Shape.FNode;
     Shape.FNode := nil;
     FTree.DeleteNode(n, true, false);
-    end;
+  end;
 
   if (Shape <> Self) and Assigned(FOnDeleteShape) then
     FOnDeleteShape(Shape);
@@ -981,10 +980,10 @@ begin
     exit;
   { the Node is free by FTree.Clear, otherewise outside by user }
   if Node.Data.FNode <> nil then
-    begin
+  begin
     Node.Data.FNode := nil;
     FreeAndNil(Node.Data);
-    end;
+  end;
 end;
 
 procedure TSchemeModel.OnNodeLoad(Node: TSchemeParser.PVirtualTreeNode;
@@ -1026,7 +1025,7 @@ begin
     Stream.Write(cl_id, 4);
     Node.Data.Save(Stream);
     end else
-    raise Exception.Create('Have not found class of the shape!');
+    raise Exception.Create('Shape class not found!');
 end;
 
 function TSchemeModel.OpenScheme(const FileName: string): boolean;
@@ -1104,7 +1103,7 @@ var
 begin
   n := StringToAnsi(SchemeClass.ClassName);
   if not RegistredSchemeClasses.Exists(n) then
-    RegistredSchemeClasses.Add(n, SchemeClass);
+    RegistredSchemeClasses.Items[n] := SchemeClass;
 end;
 
 procedure TSchemeModel.Remove(Item: TSchemeShape);
@@ -1114,6 +1113,7 @@ end;
 
 procedure TSchemeModel.Save(Stream: TStream);
 var
+  key: TSchemeShapeClass;
   cl_id: int32;
   l: int32;
   cl_name: AnsiString;
@@ -1121,17 +1121,17 @@ begin
   { save dictionary of shape classes }
   l := SaveDic.Count;
   Stream.Write(l, 4);
-  if SaveDic.Iterator.SetToBegin(cl_id) then
+  if SaveDic.IterateFirst(key, cl_id) then
     repeat
-    { id }
-    Stream.Write(cl_id, 4);
-    cl_name := StringToAnsi(SaveDic.Iterator.CurrentNode.Key.ClassName);
-    l := length(cl_name);
-    { len name }
-    Stream.Write(l, 4);
-    { name }
-    Stream.Write(cl_name[1], l);
-    until not SaveDic.Iterator.Next(cl_id);
+      { id }
+      Stream.Write(cl_id, 4);
+      cl_name := StringToAnsi(key.ClassName);
+      l := length(cl_name);
+      { len name }
+      Stream.Write(l, 4);
+      { name }
+      Stream.Write(cl_name[1], l);
+    until not SaveDic.IterateNext(key, cl_id);
   inherited;
 end;
 

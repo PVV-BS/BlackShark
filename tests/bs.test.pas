@@ -1,4 +1,4 @@
-unit bs.test;
+﻿unit bs.test;
 
 {$I BlackSharkCfg.inc}
 
@@ -115,13 +115,13 @@ begin
   FEventMuseDownRequest := CreateMouseEvent;
 
   Renderer.Frustum.BeginUpdate;
-  Renderer.Frustum.OrtogonalProjection := false;
+  Renderer.Frustum.OrthogonalProjection := false;
   Renderer.Frustum.Angle := Renderer.Frustum.DEFAULT_DIRECT_ANGLE;
   Renderer.Frustum.Position := Renderer.Frustum.DEFAULT_POSITION;
   Renderer.Frustum.EndUpdate;
   Renderer.Color := vec4(0.1764, 0.1764, 0.1764, 0.598);
   ObsrvRsize := ARenderer.EventResize.CreateObserver(GUIThread, OnResizeViewport);
-  ObsrvMoveCamera := ARenderer.EventMoveFrustum.CreateObserver(GUIThread, OnMoveCamera);
+  ObsrvMoveCamera := ARenderer.EventAfterEventMoveFrustum.CreateObserver(GUIThread, OnMoveCamera);
   ObsrvKeyDown := ARenderer.EventKeyDown.CreateObserver(GUIThread, OnKeyDown);
   ObsrvKeyUp := ARenderer.EventKeyUp.CreateObserver(GUIThread, OnKeyUp);
   ObsrvMouseWeel := ARenderer.EventMouseWeel.CreateObserver(GUIThread, OnMouseWeel);
@@ -134,10 +134,11 @@ begin
   Anim.Duration := 100;
   Anim.Loop := true;
   Anim.LoopInverse := true;
-  { for max FPC }
+  { for max FPS }
   Anim.IntervalUpdate := 0;
   AniObserver := CreateAniFloatLivearObsrv(Anim, OnMove);
 end;
+
 destructor TBSTest.Destroy;
 begin
   Anim.Stop;
@@ -151,6 +152,7 @@ begin
   ObsrvMouseDown := nil;
   ObsrvMouseUp := nil;
   ObsrvMouseMove := nil;
+  Renderer.Scene.Clear;
   inherited;
 end;
 
@@ -217,7 +219,8 @@ end;
 
 procedure TBSTest.OnMouseWeel(const AData: BMouseData);
 begin
-  Renderer.Frustum.Position := Renderer.Frustum.Position + Renderer.Frustum.Direction*AData.DeltaWeel*0.01;
+  if Allow3dManipulationByMouse then
+    Renderer.Frustum.Position := Renderer.Frustum.Position + Renderer.Frustum.Direction*AData.DeltaWeel*0.01;
 end;
 
 procedure TBSTest.OnMove(const AValue: BSFloat);

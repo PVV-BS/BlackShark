@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -164,7 +164,7 @@ type
   TBControl = class (TGUIProperties)
   private
     class var FEventFocusChanged: IBFocusEvent;
-    { all registred controls }
+    { all registered controls }
     class var RegistredControls: TListVec<TGroupControls>;
     class constructor Create;
     class destructor Destroy;
@@ -1006,7 +1006,7 @@ constructor TOnMouseMoveAndClickTextureExchanger.Create(ACanvasObject: TCanvasOb
 begin
   inherited;
   if not (ACanvasObject.Data is TTexturedVertexes) then
-    raise Exception.Create('Property TCanvasObject.Data MUST BE TTexturedVertexes or him descendant!');
+    raise Exception.Create('Property TCanvasObject.Data MUST BE TTexturedVertexes or its descendant!');
 end;
 
 destructor TOnMouseMoveAndClickTextureExchanger.Destroy;

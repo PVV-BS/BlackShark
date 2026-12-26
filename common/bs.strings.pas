@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -201,13 +201,14 @@ var
 begin
   if (Index > Length(FText)) or (Index < 1) or (Count <= 0) then
     exit;
-  if Index + Count - 1 > Length(FText) then
-    l := Length(FText) - Index + 1 else
-    begin
+  if Index + Count - 1 >= Length(FText) then
+    l := Length(FText) - Index + 1
+  else
+  begin
     l := Count;
     if Length(FText) <> l then
       Move(FText[Index + l], FText[Index], (Length(FText) - Index - l + 1) * SizeOf(WideChar));
-    end;
+  end;
   SetLength(FText, Length(FText) - l);
 end;
 
@@ -256,13 +257,12 @@ begin
   FText[Index] := WideChar(Value);
 end;
 
-class operator TString.Implicit (const v: string): TString;
+class operator TString.Implicit(const v: string): TString;
 begin
   Result.FText := StringToWide(v);
 end;
 
-class operator TString.Implicit(
-  const v: TString): string;
+class operator TString.Implicit(const v: TString): string;
 begin
   Result := WideToString(v.FText);
 end;
@@ -275,14 +275,15 @@ begin
   if Value = '' then
     exit;
   if Index < 1 then
-    Index := 1;
+    Index := 1
+  else
   if Index - 1 > Len then
     Index := Len;
 
   w_str := StringToWide(Value);
   ch_count := Length(w_str);
   SetLength(FText, Len + ch_count);
-  if Index <= Len then
+  if Index < Len then
     Move(FText[Index], FText[Index + ch_count], (Len - Index + 1) * SizeOf(WideChar));
   move(w_str[1], FText[Index], ch_count * SizeOf(WideChar));
 end;

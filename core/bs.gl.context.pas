@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -126,9 +126,9 @@ type
 implementation
 
 uses
-  	SysUtils
-  ,	bs.config
-	{$ifdef DEBUG_BS}
+    SysUtils
+  , bs.config
+  {$ifdef DEBUG_BS}
   , bs.log
   {$endif}
   ;
@@ -219,6 +219,13 @@ begin
   if GLESLib = 0 then
     exit;
 
+  SupportsVAO := {$ifdef ultibo}false{$else} Assigned(glGenVertexArrays); {$endif}
+  {$ifdef DEBUG_BS}
+  if SupportsVAO then
+    BSWriteMsg('TSharedEglContext.CreateSharedContext', 'VAO is supported')
+  else
+    BSWriteMsg('TSharedEglContext.CreateSharedContext', 'VAO is not supported');
+  {$endif}
   SharedConfigSelected := nil;
   if not Assigned(eglGetDisplay) then
   begin
@@ -306,7 +313,7 @@ begin
       if (eglChooseConfig(FSharedDisplay, @attributes[0], @SharedConfigSelected, 1, @numConfigs) = EGL_FALSE) then
         exit;
       {$ifdef DEBUG_BS}
-      BSWriteMsg('TSharedEglContext.CreateSharedContext', 'AFTER remove the multisampling option - SUCSESS');
+      BSWriteMsg('TSharedEglContext.CreateSharedContext', 'AFTER remove the multisampling option - SUCCESS');
       {$endif}
     end else
       exit;
@@ -338,7 +345,7 @@ begin
   end;  }
 
   {$ifdef DEBUG_BS}
-  BSWriteMsg('TSharedEglContext.CreateSharedContext', 'SUCSESS!!!');
+  BSWriteMsg('TSharedEglContext.CreateSharedContext', 'SUCCESS!!!');
   {$endif}
 end;
 
@@ -432,22 +439,22 @@ begin
     BSWriteMsg('TBlackSharkContext.CreateContext', 'eglContext FAILED!!!');
     {$endif}
     exit(false);
-end;
+  end;
 
   //eglSurfaceAttrib(TSharedEglContext.SharedDisplay, eglSurface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_PRESERVED);
 
   // Make the context current
   if (eglMakeCurrent(TSharedEglContext.SharedDisplay, eglSurface, eglSurface, eglContext) = EGL_FALSE) then
-begin
+  begin
     {$ifdef DEBUG_BS}
     BSWriteMsg('TBlackSharkContext.CreateContext', 'eglMakeCurrent FAILED!!!');
     {$endif}
     exit(false);
-end;
+  end;
 
   eglDisplay := TSharedEglContext.SharedDisplay;
   {$ifdef DEBUG_BS}
-  BSWriteMsg('CreateEGLContext', 'SUCSESS!!!');
+  BSWriteMsg('CreateEGLContext', 'SUCCESS!!!');
   {$endif}
 
   FContextCreated := true;
@@ -456,10 +463,15 @@ end;
   FContextIsLost := false;
 
   if FContextCreated then
-begin
+  begin
+    {$ifdef DEBUG_BS}
+//    glEnable(GL_DEBUG_OUTPUT);
+//    glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+//    glDebugMessageCallback(testDEBUGPROC, nil);
+    {$endif}
     { send event about create context }
     FOnCreateContextEvent.Send(Self);
-end;
+  end;
 
 end;
 

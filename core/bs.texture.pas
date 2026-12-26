@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -46,7 +46,7 @@ uses
 const
   PIXEL_FORMAT_TO_GL: array[TBSPixelFormat] of integer =
   (
-    0, 0, 0, GL_ALPHA, 2, 2, GL_RGBA, GL_RGBA, 0
+    0, 0, 0, GL_ALPHA, 2, 2, GL_RGB, GL_RGBA, 0
   );
 type
 
@@ -60,6 +60,7 @@ type
   { IBlackSharkTexture }
 
   IBlackSharkTexture = interface
+  ['{847D9D11-DDE5-470E-B604-30BC0769B50C}']
     function CopyRect(Source: TBlackSharkRasterCanvas; const Pos: TVec2i;
       const SourceRect: TRectBSi; FillBorder: boolean): PTextureArea; stdcall;
     { Uses a texture, loaded earlier to GPU; ID is number a texture in a fragment
@@ -104,7 +105,6 @@ type
   TTextureArea = record
     Name: string;
     Texture: IBlackSharkTexture;
-    //RefCount: int32;
     case byte of
     0: (
       Rect: TRectBSf; // absolute texture coordinates
@@ -118,20 +118,15 @@ type
   TBlackSharkTexture = class;
   TBlackSharkTextureClass = class of TBlackSharkTexture;
 
-  TBlackSharkTexture = class(TObject, IBlackSharkTexture)
-  private
-  type
-    TOnFreeTextureNotify = procedure (const Texture: TBlackSharkTexture) of object;
+  TBlackSharkTexture = class(TInterfacedObject, IBlackSharkTexture)
   private
     FMipMap: boolean;
-    FRefCounter: int32;
     FProgramID: GLuint;
 	  FInternalFormat: GLint;
     FWrapOptions: GLint;
     FTrilinearFilter: boolean;
     { self texture area describer }
     TextureArea: TTextureArea;
-    OnFreeTexture: TOnFreeTextureNotify;
     FName: string;
     FPicture: TBlackSharkPicture;
     UpdateCount: int32;
@@ -140,15 +135,6 @@ type
     procedure CalcArea; inline;
   protected
     ListFrames: TListVec<PTextureArea>;
-    {$ifdef FPC}
-    function QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} iid : tguid;out obj) : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    function _AddRef : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    function _Release : longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-    {$else}
-    function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
-    function _AddRef: Integer; stdcall;
-    function _Release: Integer; stdcall;
-    {$endif}
     function GetFramesCount: int32; stdcall;
     function GetFrame(index: int32): PTextureArea; stdcall;
     function GetPicture: TBlackSharkPicture; stdcall;
@@ -181,14 +167,13 @@ type
       const SourceRect: TRectBSi; FillBorder: boolean): PTextureArea; overload; stdcall;
     function CopyRect(Source: TBlackSharkTexture; const SourceRect: TRectBSi;
       FillBorder: boolean = true): PTextureArea; overload;
-    { it allow to copy Rect from FBO; that is befor you must create FBO, setup
+    { it allows to copy Rect from FBO; that is before you must create FBO, setup
     	glBindFramebuffer, and draw scene in texture FBO; for drawing in FBO you
-      can use existing pass which contain FBO through TBlackSharkScene.Renderer(
-      TBlackSharkScene.Renderers.Items[0]); if TBlackSharkScene.Renderers.Count > 0 then
+      can use existing pass which contain FBO through TBlackSharkRenderer.Renderer(
+      TBlackSharkRenderer.Renderers.Items[0]); if TBlackSharkRenderer.Renderers.Count > 0 then
       first pass always contain FBO for translate result draw geometry to next
-      passes as texture; if TBlackSharkScene.Renderers.Count = 1 then first
-      pass don't contains FBO and need create new pass by TBlackSharkScene.AddRenderer;
-      for easy copy screenshort use TBlackSharkScene.Screenshort(...) }
+      passes as texture; if TBlackSharkRenderer.Renderers.Count = 1 then first
+      pass don't contains FBO and need create new pass by TBlackSharkRenderer.AddRenderer }
     procedure CopyFromGPU(const Rect: TRectBSi);
     { Load texture to GPU memory with current set properties: filtering and wrapping }
     procedure LoadToGPU(FreeRawData: boolean = false); virtual;
@@ -217,7 +202,6 @@ type
     property MipMap: boolean read FMipMap write SetMipMap;
     property InternalFormat: GLint read GetInternalFormat;
     property TagPtr: Pointer read FTagPtr write FTagPtr;
-    property References: int32 read FRefCounter;
   end;
 
   { TBlackSharkTextureGradient }
@@ -231,8 +215,6 @@ type
     procedure SetColor0(const Value: TVec4f);
     procedure SetColor1(const Value: TVec4f);
     procedure SetTransparent(const Value: GLfloat);
-    //FSmooth: boolean;
-    //FBlendResolution: int8;
   public
     constructor Create(AWidth, AHeight: int32; const AName: string;
       ATrilinearFilter: boolean = true; AInternalFormat: GLint = GL_RGBA); override;
@@ -241,7 +223,6 @@ type
     property Color0: TVec4f read FColor0 write SetColor0;
     property Color1: TVec4f read FColor1 write SetColor1;
     property Transparent: GLfloat read FTransparent write SetTransparent;
-    //property BlendResolution: int8 read FBlendResolution write FBlendResolution;
   end;
 
   { TBlackSharkTextureMap }
@@ -257,6 +238,7 @@ type
     function IsInserting(X, Y, W, H: int32): int32;
     procedure SetBorderWidth(const Value: int8);
   protected
+    class var IDTextureMap: int32;
     procedure SetPicture(const Value: TBlackSharkPicture); override;
   public
     constructor Create(AWidth, AHeight: int32; const AName: string;
@@ -264,27 +246,19 @@ type
     destructor Destroy; override;
     procedure Change; override;
     procedure ClearAreas; override;
-    // in: SizePos - contain size area
-    // out: SizePos - contain founded free position
+    // in: SizePos - contains size area
+    // out: SizePos - contains founded free position
     function FindArea(var SizePos: TVec2i): boolean;
-    // addition texture; return UV coordinates
-    //function CreateArea(const SizeArea: TVec2i): PTextureArea;
     function InsertToMap(Source: TBlackSharkRasterCanvas; const SourceRect: TRectBSi): PTextureArea;
-    //function InsertToMap(const Rect: TRectBSi): PTextureArea; overload;
     property BorderWidth: int8 read FBorderWidth write SetBorderWidth;
     property EasyModeInsert: boolean read FEasyModeInsert write FEasyModeInsert;
    end;
 
-  { TBlackSharkTexturePalette }
+   TBlackSharkTextureGradientMap = class(TBlackSharkTextureMap)
+   end;
 
-  {TBlackSharkTexturePalette = class(TBlackSharkTexture)
-  private
-    function UV(const Color: TVec4b): PTextureArea;
-  public
-    constructor Create(AWidth, AHeight: int32; const AName: string;
-      ATrilinearFilter: boolean = true; AInternalFormat: GLint = GL_RGBA); override;
-    procedure ClearAreas; override;
-  end; }
+   TBlackSharkTexturePictureMap = class(TBlackSharkTextureMap)
+   end;
 
   PMaterial = ^TMaterial;
   TMaterial = record
@@ -307,46 +281,32 @@ type
     type
       TMapConstructor = function(TrilinearFilter: boolean): TBlackSharkTextureMap of object;
   private
-    class var AllTextures: THashTable<Pointer, Pointer>;
+    class var AllTextures: THashTable<TBlackSharkTexture, TBlackSharkTexture>;
     { All created named areas PTextureArea }
     class var FTexturesName: THashTable<string, PTextureArea>;
     { Autogenerating map gradient colors with trilinear filtering }
-    class var FGradientMaps: TListVec<Pointer>;
-    { Autogenerating map for simple single colors }
-    //class var FColorMaps: TListVec<Pointer>;
-    class var FSingleTextures: TListVec<Pointer>;
-
-    //class var FCurrentPalette: TBlackSharkTexturePalette;
+    class var FGradientMaps: TListVec<TBlackSharkTextureGradientMap>;
 
     { Autogenerating map pictures without filtering }
     { TODO: Autogenerating map for smooth pictures }
-    class var FPictureMaps: TListVec<Pointer>;
+    class var FPictureMaps: TListVec<TBlackSharkTexturePictureMap>;
 
     class var FUseTextureMaps: boolean;
-    class var IDTextureMap: int32;
     class var FHeightTextuteMap: int32;
     class var FWidthTextuteMap: int32;
-    //class var FColors: THashTable<uint32, PTextureArea>;
 
     class var LastTexture: IBlackSharkTexture;
 
     class function CreatePictureMap(ATrilinearFilter: boolean): TBlackSharkTextureMap;
     class function CreateGragientMap(ATrilinearFilter: boolean): TBlackSharkTextureMap;
-    //class function CreateColorMap: TBlackSharkTexturePalette;
     class procedure AddSingleTexture(const Texture: TBlackSharkTexture; LoadToGPU: boolean = true);
 
-    class function GetTextureByName(const Name: string): IBlackSharkTexture; static;
-    class procedure OnCreateTexture(const Texture: TBlackSharkTexture);
     class procedure DelTextureByName(const AName: string);
 
-    class procedure OnDelTexture(const Texture: TBlackSharkTexture);
-    class procedure OnFreeSingleTexture(const Texture: TBlackSharkTexture);
-    //class procedure OnFreeColorMap(const Texture: TBlackSharkTexture);
-    class procedure OnFreePicture(const Texture: TBlackSharkTexture);
-    class procedure OnFreeGradientMap(const Texture: TBlackSharkTexture);
+    class procedure OnCreateTexture(const Texture: TBlackSharkTexture);
+    class procedure OnDestroyTexture(const Texture: TBlackSharkTexture);
 
-
-    class function InsertToMap(const Name: string; Maps: TListVec<Pointer>;
+    class function InsertToMap(const Name: string; Maps: TListVec<TBlackSharkTextureMap>;
       var Source: TBlackSharkTexture; MapConstructor: TMapConstructor;
       { used map with Trilinear Filter }
       ATrilinearFilter: boolean = true
@@ -356,7 +316,6 @@ type
       ClassTexture: TBlackSharkTextureClass; DefaultWidth: int32 = 1024;
       DefaultHeight: int32 = 1024): TBlackSharkTexture;
 
-    //class procedure RemoveColor(AColor: uint32; AFreeMem: boolean = false);
     class function GetCountTextures: int32; static;
     class function GetTexturesSize: int32; static;
 
@@ -389,9 +348,6 @@ type
 
     class function GenerateTexture(const Color: TVec4f; const Name: string = 'FillRect'): PTextureArea; overload;
 
-    // return UV coordinate color into texture
-    //class function UV(const Color: TVec4f; Smooth: boolean = false): PTextureArea; overload;
-    //class function UV(const Color: TVec4b; Smooth: boolean = false): PTextureArea; overload;
     class function Color(UV: PTextureArea): TVec4b;
 
     class function LoadTexture(const FileName: string; InsertTexToMap: boolean = false;
@@ -420,10 +376,8 @@ type
 
     class procedure UseTexture(const ATexture: IBlackSharkTexture; ID: int32 = 0);
     class procedure AreaFree(var Area: PTextureArea);
-    //procedure AreaExchange(const AreaNew: PTextureArea; var AreaOld: PTextureArea);
 
     class property UseTextureMaps: boolean read FUseTextureMaps write FUseTextureMaps;
-    class property TextureByName[const Name: string]: IBlackSharkTexture read GetTextureByName;
     class property WidthTextuteMap: int32 read FWidthTextuteMap write FWidthTextuteMap;
     class property HeightTextuteMap: int32 read FHeightTextuteMap write FHeightTextuteMap;
     class property CountTextures: int32 read GetCountTextures;
@@ -445,8 +399,10 @@ var
   r, ord: byte;
 begin
   if (Width*Step) mod Boundary > 0 then
-    ord := Boundary - (Width*Step) mod Boundary  else
+    ord := Boundary - (Width*Step) mod Boundary
+  else
     ord := 0;
+
   pos_r := 0;
   pos_w := 0;
   for i := 0 to Height - 1 do
@@ -509,75 +465,12 @@ begin
   end;
 end;
 
-{ TBlackSharkTexturePalette }
-
-
-(*
-procedure TBlackSharkTexturePalette.ClearAreas;
-var
-  i: int32;
-begin
-  if Assigned(ListFrames) then
-    for i := 0 to ListFrames.Count - 1 do
-      BSTextureManager.RemoveColor(ListFrames.Items[i].Name, false);
-  { further parent class free areas }
-  inherited ClearAreas;
-end;
-
-constructor TBlackSharkTexturePalette.Create(AWidth, AHeight: int32;
-  const AName: string; ATrilinearFilter: boolean; AInternalFormat: GLint);
-begin
-  inherited;
-  FTrilinearFilter := false;
-end;
-
-function TBlackSharkTexturePalette.UV(const Color: TVec4b): PTextureArea;
-var
-  pos: int32;
-  pos_f: int64;
-  i, j: int8;
-begin
-  pos_f := FPicture.Canvas.Raw.Position;
-  if pos_f + int64(SizeOf(TVec4b)) * 3 * int64(FPicture.Width) > FPicture.Canvas.Raw.Size then
-    exit(nil);
-  new(Result);
-  pos := pos_f div SizeOf(TVec4b);
-  if pos > FPicture.Width - 3 then
-  begin
-    inc(pos_f, int64(FPicture.Width) * 3 + (int64(FPicture.Width) - 3) * int64(SizeOf(TVec4b)));
-    FPicture.Canvas.Raw.Position := pos_f;
-    inc(pos, FPicture.Width - 3);
-  end;
-
-  for i := 0 to 2 do
-  begin
-    FPicture.Canvas.Raw.Position := pos_f + int64(i * int64(SizeOf(TVec4b))) * int64(FPicture.Width);
-    for j := 0 to 2 do
-    begin
-      FPicture.Canvas.Raw.WriteBuffer(Color, SizeOf(TVec4b));
-      //inc(pos_f);
-    end;
-  end;
-  Result^.Rect := RectBS(pos mod FPicture.Width + 1, pos div FPicture.Width + 1, 1, 1);
-  inc(pos_f, 3 * SizeOf(TVec4b));
-  FPicture.Canvas.Raw.Position := pos_f;
-
-  Result^.UV := RectToUV(FPicture.Width, FPicture.Height, Result^.Rect);
-  Result^.Texture := Self;
-  if ListFrames = nil then
-    ListFrames := TListVec<PTextureArea>.Create;
-  ListFrames.Add(Result);
-  LoadToGPU;
-end; *)
-
 { TBlackSharkTexture }
 
 constructor TBlackSharkTexture.Create(AWidth, AHeight: int32; const AName: string; ATrilinearFilter: boolean; AInternalFormat: GLint);
 begin
   TextureArea.Name := AName;
-  TextureArea.Texture := Self;
-  // return counter to zero
-  FRefCounter := 0;
+  Pointer(TextureArea.Texture) := Pointer(Self as IBlackSharkTexture);
   FInternalFormat := GL_RGBA;
   FName := AName;
   FTrilinearFilter := ATrilinearFilter;
@@ -594,16 +487,12 @@ end;
 destructor TBlackSharkTexture.Destroy;
 begin
   Pointer(TextureArea.Texture) := nil;
-  if Assigned(OnFreeTexture) then
-    OnFreeTexture(Self);
-
-  ClearAreas;
 
   if FProgramID > 0 then
     glDeleteTextures(1, @FProgramID);
 
   FreeRaw;
-  BSTextureManager.OnDelTexture(Self);
+  BSTextureManager.OnDestroyTexture(Self);
   inherited;
 end;
 
@@ -652,7 +541,7 @@ var
 begin
   if Area = SelfArea then
     exit(false);
-  { on a some event keeping interface }
+  { on certain events, keep the interface }
   Area.Texture := nil;
   BeginUpdate;
   try
@@ -680,7 +569,7 @@ begin
 	// request in OpenGL free rexture index
 	glGenTextures(1, @FProgramID);
   if (FProgramID = 0) then
-    raise Exception.Create('Can not load texture to GPU!');
+    raise Exception.Create('Cannot load texture to GPU!');
     //exit;
   // "Bind" the newly created texture : all future texture functions will modify this texture
 	glBindTexture(GL_TEXTURE_2D, FProgramID);
@@ -692,7 +581,7 @@ begin
   	end else  }
 	glTexImage2D(GL_TEXTURE_2D, 0, PIXEL_FORMAT_TO_GL[FPicture.PixelFormat], FPicture.Width,
     FPicture.Height, 0, PIXEL_FORMAT_TO_GL[FPicture.PixelFormat],	GL_UNSIGNED_BYTE, FPicture.Canvas.Raw.Memory);
- 	// set pаrametr wrap texture - absent wrap if WrapOptions = GL_CLAMP_TO_EDGE
+ 	// set texture wrap parameter - no wrap if WrapOptions = GL_CLAMP_TO_EDGE
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, FWrapOptions); // x // GL_CLAMP_TO_EDGE
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, FWrapOptions); // y   // GL_CLAMP_TO_EDGE
   if TrilinearFilter then
@@ -726,20 +615,6 @@ begin
   //  FreeAndNil(FPicture);
   FPicture := Pict;
   Result := FPicture <> nil;
-end;
-
-{$ifdef FPC}
-function TBlackSharkTexture.QueryInterface(
-  {$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID : TGuid; out Obj):
-    longint;{$IFNDEF WINDOWS}cdecl{$ELSE}stdcall{$ENDIF};
-{$else}
-function TBlackSharkTexture.QueryInterface(const IID: TGuid; out Obj) : HResult;
-{$endif}
-begin
-  if GetInterface(IID, Obj) then
-    Result := 0
-  else
-    Result := E_NOINTERFACE;
 end;
 
 function TBlackSharkTexture.Open(const FileName: string): boolean;
@@ -879,7 +754,7 @@ begin
   if (FProgramID <> 0) and (UpdateCount = 0) then
   begin
     glBindTexture(GL_TEXTURE_2D, FProgramID);
-   	// set pаrametr wrap texture - absent wrap if WrapOptions = GL_CLAMP_TO_EDGE
+   	// set texture wrap parameter - no wrap if WrapOptions = GL_CLAMP_TO_EDGE
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, FWrapOptions); // x   // GL_CLAMP_TO_EDGE
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, FWrapOptions); // y   // GL_CLAMP_TO_EDGE
     //LoadToGPU;
@@ -962,26 +837,6 @@ begin
   glBindTexture ( GL_TEXTURE_2D, FProgramID );
 end;
 
-function TBlackSharkTexture._AddRef: int32;
-begin
-  {$ifdef FPC}
-  Result := InterLockedIncrement(FRefCounter);
-  {$else}
-  Result := AtomicIncrement(FRefCounter);
-  {$endif}
-end;
-
-function TBlackSharkTexture._Release: int32;
-begin
-  {$ifdef FPC}
-  Result := InterLockedDecrement(FRefCounter);
-  {$else}
-  Result := AtomicDecrement(FRefCounter);
-  {$endif}
-  if FRefCounter <= 0 then
-    Destroy;
-end;
-
 function TBlackSharkTexture.Color(UV: PTextureArea): TVec4b;
 begin
   if Assigned(FPicture.Canvas.Raw) then
@@ -1013,32 +868,20 @@ begin
   Result := AllTextures.Count;
 end;
 
-class function BSTextureManager.GetTextureByName(const Name: string): IBlackSharkTexture;
-var
-  tex: PTextureArea;
-begin
-  if FTexturesName.Find(Name, tex) then
-    Result := tex^.Texture
-  else
-    Result := nil;
-end;
-
 class function BSTextureManager.GetTexturesSize: int32;
 var
-  t: TBlackSharkTexture;
-  bucket: THashTable<Pointer, Pointer>.TBucket;
+  bucket: THashTable<TBlackSharkTexture, TBlackSharkTexture>.TBucket;
 begin
   Result := 0;
   if AllTextures.GetFirst(bucket) then
   repeat
-    t := bucket.Key;
-    if Assigned(t.Picture) then
-      inc(Result, t.Picture.Canvas.Raw.CarrentCapacity);
+    if Assigned(bucket.Key.Picture) then
+      inc(Result, bucket.Key.Picture.Canvas.Raw.CarrentCapacity);
   until not AllTextures.GetNext(bucket);
 end;
 
 class function BSTextureManager.InsertToMap(const Name: string;
-  Maps: TListVec<Pointer>; var Source: TBlackSharkTexture;
+  Maps: TListVec<TBlackSharkTextureMap>; var Source: TBlackSharkTexture;
   MapConstructor: TMapConstructor; ATrilinearFilter: boolean = true): PTextureArea;
 var
   i: int32;
@@ -1050,7 +893,7 @@ begin
     raise Exception.Create('Format raw data must be GL_RGBA!');
 
   if (Source.Picture.Canvas.Square > HeightTextuteMap * WidthTextuteMap) then
-    raise Exception.Create('Adding square more then square of texture map! Try to use a smaler size or texture, or reduce properties ' +
+    raise Exception.Create('Adding square more than square of texture map! Try to use a smaller size or texture, or reduce properties ' +
       ' BSTextureManager.HeightTextuteMap and BSTextureManager.WidthTextuteMap.');
 
   if not FUseTextureMaps or (Source.Picture is TBlackSharkDDS) then
@@ -1065,7 +908,7 @@ begin
     for i := 0 to Maps.Count - 1 do
     begin
       pos := vec2(Source.Picture.Width, Source.Picture.Height);
-      tex := TBlackSharkTextureMap(Maps.Items[i]);
+      tex := Maps.Items[i];
       if (tex.FreeSquare >= Source.Picture.Canvas.Square) and
         (ATrilinearFilter = tex.TrilinearFilter) and tex.FindArea(pos) then
           break;
@@ -1079,7 +922,7 @@ begin
 
     Result := tex.InsertToMap(Source.Picture.Canvas, RectBS(0, 0, Source.Picture.Width, Source.Picture.Height));
     Result^.Name := Name;
-    Source.Free;
+    FreeAndNil(Source);
     FTexturesName.Items[Result^.Name] := Result;
   end;
 end;
@@ -1089,46 +932,30 @@ begin
   FTexturesName.Delete(AName);
 end;
 
-class procedure BSTextureManager.OnFreeSingleTexture(const Texture: TBlackSharkTexture);
-begin
-  FSingleTextures.Remove(Texture, otFromEnd);
-  FTexturesName.Delete(Texture.Name);
-end;
-
-class procedure BSTextureManager.OnFreeGradientMap(const Texture: TBlackSharkTexture);
-begin
-  FGradientMaps.Remove(Texture, otFromEnd);
-  //FSingleTextures.Remove(Texture, otFromEnd);
-end;
-
 class procedure BSTextureManager.OnCreateTexture(const Texture: TBlackSharkTexture);
 begin
   AllTextures.Items[Texture] := Texture;
+  if Texture.InheritsFrom(TBlackSharkTextureGradientMap) then
+    FGradientMaps.Add(TBlackSharkTextureGradientMap(Texture));
+  if Texture.InheritsFrom(TBlackSharkTexturePictureMap) then
+    FPictureMaps.Add(TBlackSharkTexturePictureMap(Texture));
 end;
 
-class procedure BSTextureManager.OnDelTexture(const Texture: TBlackSharkTexture);
+class procedure BSTextureManager.OnDestroyTexture(const Texture: TBlackSharkTexture);
 begin
   AllTextures.Delete(Texture);
   DelTextureByName(Texture.Name);
-end;
-
-{class procedure BSTextureManager.OnFreeColorMap(const Texture: TBlackSharkTexture);
-begin
-  FColorMaps.Remove(Texture, otFromEnd);
-end;}
-
-class procedure BSTextureManager.OnFreePicture(const Texture: TBlackSharkTexture);
-begin
-  FPictureMaps.Remove(Texture, otFromEnd);
+  if Texture.InheritsFrom(TBlackSharkTextureGradientMap) then
+    FGradientMaps.Remove(TBlackSharkTextureGradientMap(Texture), otFromEnd);
+  if Texture.InheritsFrom(TBlackSharkTexturePictureMap) then
+    FPictureMaps.Remove(TBlackSharkTexturePictureMap(Texture), otFromEnd);
 end;
 
 class procedure BSTextureManager.AddSingleTexture(const Texture: TBlackSharkTexture; LoadToGPU: boolean);
 begin
   if LoadToGPU then
     Texture.LoadToGPU;
-  Texture.OnFreeTexture := OnFreeSingleTexture;
   FTexturesName.Items[Texture.Name] := @Texture.TextureArea;
-  FSingleTextures.Add(Pointer(Texture));
 end;
 
 class function BSTextureManager.GenerateTexture(Color0, Color1: TVec3f;
@@ -1153,7 +980,7 @@ begin
   text.Transparent := Transparent;
   text.GradientType := Gradient;
   text.DoGradient;
-  Result := InsertToMap(n, FGradientMaps, TBlackSharkTexture(text), CreateGragientMap);
+  Result := InsertToMap(n, TListVec<TBlackSharkTextureMap>({%H-}FGradientMaps), TBlackSharkTexture(text), CreateGragientMap);
   if Smooth then
     SmoothBuf(Result^.Texture.Picture.Canvas.Raw.Memory, Result^.Texture.Picture.Width, Result^.Rect);
 end;
@@ -1167,7 +994,7 @@ begin
   if Smooth then
   begin
     if (Width < 4) or (Height < 4) then
-      raise Exception.Create('For smooth color Height or Width textute can not be smaler 4!');
+      raise Exception.Create('For smooth color Height or Width texture cannot be smaller 4!');
     n := name + 'Sm' + BufToHexS(@Color, SizeOf(TVec4f));
   end else
     n := name + BufToHexS(@Color, SizeOf(TVec4f));
@@ -1179,7 +1006,7 @@ begin
   text.Color0 := Color;
   text.GradientType := TGradientType.gtNone;
   text.DoGradient;
-  Result := InsertToMap(n, FGradientMaps, TBlackSharkTexture(text), CreateGragientMap);
+  Result := InsertToMap(n, TListVec<TBlackSharkTextureMap>({%H-}FGradientMaps), TBlackSharkTexture(text), CreateGragientMap);
   if Smooth then
     SmoothBuf(Result^.Texture.Picture.Canvas.Raw.Memory, Result^.Texture.Picture.Width, Result^.Rect);
 end;
@@ -1210,9 +1037,7 @@ begin
   text.Color1 := Color1;
   text.GradientType := Gradient;
   text.DoGradient;
-  //text.Picture.Save('d:\grad.bmp');
-  Result := InsertToMap(n, FGradientMaps, TBlackSharkTexture(text), CreateGragientMap);
-  //text.Free;
+  Result := InsertToMap(n, TListVec<TBlackSharkTextureMap>({%H-}FGradientMaps), TBlackSharkTexture(text), CreateGragientMap);
   if Smooth then
     SmoothBuf(Result^.Texture.Picture.Canvas.Raw.Memory, Result^.Texture.Picture.Width, Result^.Rect);
 end;
@@ -1254,7 +1079,7 @@ begin
   text.Transparent := 1.0;
   text.GradientType := TGradientType.gtNone;
   text.DoGradient;
-  Result := InsertToMap(n, FGradientMaps, TBlackSharkTexture(text), CreateGragientMap);
+  Result := InsertToMap(n, TListVec<TBlackSharkTextureMap>({%H-}FGradientMaps), TBlackSharkTexture(text), CreateGragientMap);
 end;
 
 class function BSTextureManager.LoadTexture(const FileName: string;
@@ -1273,7 +1098,7 @@ begin
   try
     f := TFileStream.Create(fn, fmOpenRead);
   except
-    raise Exception.Create('BSTextureManager.LoadTexture: Can not open file: ' + FileName);
+    raise Exception.Create('BSTextureManager.LoadTexture: Cannot open file: ' + FileName);
   end;
   try
     Result := LoadTexture(f, Name, InsertTexToMap, ATrilinearFilter, LoadToGPU);
@@ -1294,11 +1119,11 @@ begin
   if not text.Open(Stream) then
   begin
     text.Free;
-    raise Exception.Create('BSTextureManager.LoadTexture: Can not open texture: ' + Name);
+    raise Exception.Create('BSTextureManager.LoadTexture: Cannot open texture: ' + Name);
   end;
   if InsertTexToMap then
   begin
-    Result := InsertToMap(Name, FPictureMaps, text, CreatePictureMap);
+    Result := InsertToMap(Name, TListVec<TBlackSharkTextureMap>({%H-}FPictureMaps), text, CreatePictureMap);
   end else
   begin
     AddSingleTexture(text, LoadToGPU);
@@ -1324,12 +1149,12 @@ begin
   if not text.Open(Picture) then
   begin
     text.Free;
-    raise Exception.Create('BSTextureManager.LoadTexture: Can not open texture: ' + Name);
+    raise Exception.Create('BSTextureManager.LoadTexture: Cannot open texture: ' + Name);
   end;
 
   if InsertTexToMap then
   begin
-    Result := InsertToMap(Name, FPictureMaps, text, CreatePictureMap,
+    Result := InsertToMap(Name, TListVec<TBlackSharkTextureMap>({%H-}FPictureMaps), text, CreatePictureMap,
       ATrilinearFilter);
     text.Picture := nil;
     text.Free;
@@ -1381,31 +1206,14 @@ begin
 end;
 
 
-{class procedure BSTextureManager.RemoveColor(AColor: uint32; AFreeMem: boolean);
-var
-  a: PTextureArea;
-begin
-  if AFreeMem then
-  begin
-    if FColors.Find(AColor, a) then
-    begin
-      FColors.Delete(AColor);
-      Dispose(a);
-    end;
-  end else
-    FColors.Delete(AColor);
-end;    }
-
 class procedure BSTextureManager.Restore;
 var
-  tex: Pointer;
-  bucket: THashTable<Pointer, Pointer>.TBucket;
+  bucket: THashTable<TBlackSharkTexture, TBlackSharkTexture>.TBucket;
 begin
   if AllTextures.GetFirst(bucket) then
   repeat
-    tex := bucket.Key;
-    TBlackSharkTexture(tex).Reset;
-    TBlackSharkTexture(tex).LoadToGPU;
+    bucket.Key.Reset;
+    bucket.Key.LoadToGPU;
   until not AllTextures.GetNext(bucket);
 end;
 
@@ -1416,44 +1224,25 @@ begin
   FWidthTextuteMap := 1024;
 
   FTexturesName := THashTable<string, PTextureArea>.Create(GetHashBlackSharkS, StrCmpBool, 1024);
-  //FColors := THashTable<uint32, PTextureArea>.Create(GetHashBlackSharkUInt32, UInt32CmpBool, 1024);
 
-  FPictureMaps := TListVec<Pointer>.Create(@PtrCmp);
-  //FColorMaps := TListVec<Pointer>.Create(@PtrCmp);
-  FGradientMaps := TListVec<Pointer>.Create(@PtrCmp);
-  FSingleTextures := TListVec<Pointer>.Create(@PtrCmp);
+  FPictureMaps := TListVec<TBlackSharkTexturePictureMap>.Create(@PtrCmp);
+  FGradientMaps := TListVec<TBlackSharkTextureGradientMap>.Create(@PtrCmp);
 
-  AllTextures := THashTable<Pointer, Pointer>.Create(@GetHashBlackSharkPointer, PtrCmpBool);
-
+  AllTextures := THashTable<TBlackSharkTexture, TBlackSharkTexture>.Create;
 end;
 
 class function BSTextureManager.CreateGragientMap(ATrilinearFilter: boolean): TBlackSharkTextureMap;
 begin
-  Result := TBlackSharkTextureMap(DoCreateTexture('TextureMap' + IntToStr(IDTextureMap),
-    TBlackSharkTextureMap, WidthTextuteMap, HeightTextuteMap));
-  inc(IDTextureMap);
+  Result := TBlackSharkTextureGradientMap(DoCreateTexture('TextureMap' + IntToStr(TBlackSharkTextureGradientMap.IDTextureMap),
+    TBlackSharkTextureGradientMap, WidthTextuteMap, HeightTextuteMap));
   Result.TrilinearFilter := ATrilinearFilter;
-  Result.OnFreeTexture := OnFreeGradientMap;
-  FGradientMaps.Add(Pointer(Result));
 end;
-
-{class function BSTextureManager.CreateColorMap: TBlackSharkTexturePalette;
-begin
-  Result := TBlackSharkTexturePalette.Create(512, 512, 'Palette' + inttostr(IDTextureMap));
-  Result.TrilinearFilter := false;
-  inc(IDTextureMap);
-  FColorMaps.Add(Pointer(Result));
-  Result.OnFreeTexture := OnFreeColorMap;
-end; }
 
 class function BSTextureManager.CreatePictureMap(ATrilinearFilter: boolean): TBlackSharkTextureMap;
 begin
-  Result := TBlackSharkTextureMap(DoCreateTexture('TextureMap' + IntToStr(IDTextureMap),
-    TBlackSharkTextureMap, WidthTextuteMap, HeightTextuteMap));
+  Result := TBlackSharkTexturePictureMap(DoCreateTexture('TextureMap' + IntToStr(TBlackSharkTextureGradientMap.IDTextureMap),
+    TBlackSharkTexturePictureMap, WidthTextuteMap, HeightTextuteMap));
   Result.TrilinearFilter := ATrilinearFilter;
-  Result.OnFreeTexture := OnFreePicture;
-  inc(IDTextureMap);
-  FPictureMaps.Add(Pointer(Result));
 end;
 
 class function BSTextureManager.CreateTexture(const PrefixName: string;
@@ -1466,26 +1255,29 @@ end;
 
 class destructor BSTextureManager.Destroy;
 var
-  text: TBlackSharkTexture;
-  bucket: THashTable<Pointer, Pointer>.TBucket;
+  i: int32;
+  textures: TArray<TBlackSharkTexture>;
 begin
   LastTexture := nil;
+  while FGradientMaps.Count > 0 do
+  begin
+    Assert(FGradientMaps.Items[FGradientMaps.Count - 1].RefCount = FGradientMaps.Items[FGradientMaps.Count - 1].ListFrames.Count);
+    FGradientMaps.Items[FGradientMaps.Count - 1].ClearAreas;
+  end;
 
-  if AllTextures.GetFirst(bucket) then
-  repeat
-    text := bucket.Key;
-    text.ClearAreas;
-  until not AllTextures.GetNext(bucket);
+  textures := AllTextures.Values;
+  for i := 0 to length(textures) - 1 do
+  begin
+    Assert(not Assigned(textures[i].ListFrames) or (textures[i].RefCount = textures[i].ListFrames.Count));
+    textures[i].ClearAreas;
+  end;
 
-  Assert(AllTextures.Count = 0, 'Not all textures have been deleted!');
+  //Assert(AllTextures.Count = 0, 'Not all textures have been deleted!');
 
   AllTextures.Free;
   FTexturesName.Free;
-  //FColors.Free;
-  //FColorMaps.Free;
   FGradientMaps.Free;
   FPictureMaps.Free;
-  FSingleTextures.Free;
 end;
 
 class function BSTextureManager.DoCreateTexture(const PrefixName: string;
@@ -1501,7 +1293,7 @@ begin
   id := 0;
   while FTexturesName.Find(nn, tex) do
   begin
-    nn := IntToStr(id)+PrefixName;
+    nn := IntToStr(id) + PrefixName;
     inc(id);
   end;
   ctex := ClassTexture.Create(DefaultWidth, DefaultHeight, nn);
@@ -1529,7 +1321,7 @@ begin
   if SourceRect.Width * SourceRect.Height  > FreeSquare then
   begin
     if SourceRect.Width * SourceRect.Height > FPicture.Canvas.Square then
-      raise Exception.Create('Not enough a square for insert the texture!');
+      raise Exception.Create('Not enough space for insert the texture!');
     exit(nil);
   end;
 
@@ -1566,7 +1358,7 @@ begin
   end;
   //Result := nil;
   //FPicture.Save('d:\aaa.bmp');
-  raise Exception.Create('Not found place for insert the texture!');
+  raise Exception.Create('Cannot find place to insert the texture!');
 end;
 
 procedure TBlackSharkTextureMap.Change;
@@ -1605,6 +1397,7 @@ begin
     FreeSquare := Picture.Canvas.Square;
   BorderWidth := 1;
   FEasyModeInsert := true;
+  inc(IDTextureMap);
 end;
 
 destructor TBlackSharkTextureMap.Destroy;
@@ -1647,7 +1440,7 @@ begin
     exit(FPicture.Width - X);
   if (ListFrames = nil) then
     exit(0);
-  //r := RectBS(X, Y, W + DoubleBorder, H + DoubleBorder); // reserve four pixels for border; this alow remove blend artefacts
+  //r := RectBS(X, Y, W + DoubleBorder, H + DoubleBorder); // reserve four pixels for border; this allow removing blend artifacts
 
   n := nil;
   SpaceTree.SelectData(X, Y, W, H, n);

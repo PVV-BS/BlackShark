@@ -38,8 +38,8 @@ type
         HaveMessage: boolean;
         FLstMessage: BMessage;
         function ProcessEvents: boolean;
-        procedure GenericRecieveFunc(const Value: BEmpty);
-        procedure GenericRecieveFuncMsg(const Value: BMessage);
+        procedure GenericReceiveFunc(const Value: BEmpty);
+        procedure GenericReceiveFuncMsg(const Value: BMessage);
         function GetLastMessage: string;
       public
         constructor Create(Test: TEventsSystemTest; Th: TBThread);
@@ -60,8 +60,8 @@ type
     Generators: TListVec<TClientServer>;
     FCountSendBlocks: int32;
     FCountSendData: int32;
-    FCountRecieveBlocks: int32;
-    FCountRecieveData: int32;
+    FCountReceiveBlocks: int32;
+    FCountReceiveData: int32;
     ConsoleWriter : IDUnitXConsoleWriter;
     procedure FillEvetns;
   public
@@ -160,7 +160,7 @@ begin
       inc(CountThreadSafeCon);
     gen.AddEvent(event);
     gen := Generators.Items[ind_obs];
-    obsrv := CreateEmptyObserver(event, gen.GenericRecieveFunc, gen.FTh);
+    obsrv := CreateEmptyObserver(event, gen.GenericReceiveFunc, gen.FTh);
     gen.AddObserver(obsrv);
   end;
 
@@ -173,7 +173,7 @@ begin
       inc(CountThreadSafeCon);
     gen.AddEvent(event_m);
     gen := Generators.Items[ind_obs];
-    obsrv_m := CreateMessageObserver(event_m, gen.GenericRecieveFuncMsg, gen.FTh);
+    obsrv_m := CreateMessageObserver(event_m, gen.GenericReceiveFuncMsg, gen.FTh);
     gen.AddObserver(obsrv_m);
 
     {ind_ev := Random(cth);
@@ -265,7 +265,7 @@ begin
       end;
       t := GetTickCount;
       WriteLine(consoleWriter, 'Sent blocks: ' + IntToStr(FCountSendBlocks) +
-        '; Recieved: ' + IntToStr(FCountRecieveBlocks));
+        '; Received: ' + IntToStr(FCountReceiveBlocks));
        for i := 0 to Generators.Count - 1 do
        begin
         if Generators.Items[i].HaveMessage then
@@ -273,7 +273,7 @@ begin
        end;
     end;
   until g_Break;
-  System.Assert(FCountRecieveBlocks <> 0, 'Fail events system');
+  System.Assert(FCountReceiveBlocks <> 0, 'Fail events system');
 end;
 
 { TEventsSystemTest.TGeneratorData }
@@ -356,7 +356,7 @@ begin
     FTh.UnLock;
     if FirstUpdate then
     begin
-      { so update functions invoke without lock/unlock, therefor add it method
+      { so update functions invoke without lock/unlock, therefore add this method
         after prepare test data which work into ProcessEvents; otherwise can
         appear collisions and hence exceptions }
       FirstUpdate := false;
@@ -365,13 +365,13 @@ begin
   end;
 end;
 
-procedure TEventsSystemTest.TClientServer.GenericRecieveFunc(const Value: BEmpty);
+procedure TEventsSystemTest.TClientServer.GenericReceiveFunc(const Value: BEmpty);
 begin
-  AtomicIncrement(FTest.FCountRecieveBlocks);
-  AtomicIncrement(FTest.FCountRecieveData, SizeOf(Value));
+  AtomicIncrement(FTest.FCountReceiveBlocks);
+  AtomicIncrement(FTest.FCountReceiveData, SizeOf(Value));
 end;
 
-procedure TEventsSystemTest.TClientServer.GenericRecieveFuncMsg(const Value: BMessage);
+procedure TEventsSystemTest.TClientServer.GenericReceiveFuncMsg(const Value: BMessage);
 begin
   HaveMessage := true;
   FLstMessage := Value;

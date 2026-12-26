@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -649,11 +649,12 @@ var
           if not Assigned(n) then
             continue;
           j := 1;
-          l := length(n.StrData);
+          val := WideToString(n.StrData);
+          l := length(val);
           Result.Mesh.CapacityVertex := source.GetAttribute('count', 0);
           while j < l do
           begin
-            j := ReadIntValues(WideToString(n.StrData), stride, j, values_i);
+            j := ReadIntValues(val, stride, j, values_i);
 
             // mapping of vertex indexes and index points of the mesh
             tmp_int_arr := map_vertex_points.Items[values_i[off_v]];
@@ -663,7 +664,6 @@ var
 
             Result.Mesh.Indexes.Add(Result.Mesh.CountVertex);
             v := vertexes.Items[values_i[off_v]];
-            //v := upCorrection*v;
             Result.Mesh.AddVertex(v);
 
             if has_n then
@@ -707,7 +707,7 @@ var
         s := ANode.Parent.GetAttribute('id', '');
         {%H-}skeletons_root_node.TryAdd(s, skeleton);
         s := ANode.Parent.GetAttribute('name', '');
-        // double registration the same skeleton, because of some models links by id, another by name
+        // double registration the same skeleton, because of some models link by id, another by name
         if (s <> '') and (s <> skeleton.Caption) then
           {%H-}skeletons_root_node.TryAdd(s, skeleton);
         skeleton.ParentTransforms := ARootTransformationUp;
@@ -808,8 +808,8 @@ var
                     else
                       m := ARootTransformation;
 
-                    // because of the matrix can occur the object distortions,
-                    // therefore takes into account offset of its center (local postion)
+                    // because of the matrix the object distortions can occur,
+                    // therefore takes into account offset of its center (local position)
                     offset := go.Mesh.Transform(TMatrix3f(m), true);
                     go.Position := upCorrection*(offset + m*(upCorrectionInv*go.Position));
                     if Assigned(skeleton) then
@@ -1115,7 +1115,7 @@ begin
   if not FileExists(filePath) then
   begin
     {$ifdef DEBUG_BS}
-    BSWriteMsg('MeshLoadCollada', 'File "' + FileName + '" doesn''''t exists!');
+    BSWriteMsg('MeshLoadCollada', 'File "' + FileName + '" doesn''t exist!');
     {$endif}
     exit;
   end;
@@ -1327,8 +1327,10 @@ var
             SetLength(values, c+4);
         end;
         if (s[k] = '/') then
-          inc(Result)
-        else
+        begin
+          if (s[k-1] <> '/') then
+            inc(Result);
+        end else
         if (s[k] = ' ') then
         begin
           inc(CountGroups);
@@ -1427,7 +1429,10 @@ begin
         for j := 0 to count_groups - 1 do
         begin
           // index vertex
-          index := StrToInt(values[j*groupe_size])-1;
+          if not TryStrToInt(values[j*groupe_size], index) then
+            continue;
+
+          dec(index);
           begin
             index_vert := Result.AddVertex(Vertexes.Items[index]);
             if (uv_load) and (values[j*groupe_size+1] <> '') then

@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -47,14 +47,14 @@ type
   TListNodes = TListVec<PNodeSpaceTree>;
   TNodeSpaceTree = record
   private
-    { the var valid only if visible in a tree; if a directive DEBUG_ST off, then
-      this var will used only for leaf nodes, containing an user model a data }
+    { the var is valid only if visible in a tree; if the DEBUG_ST directive is off, then
+      this var is used only for leaf nodes containing user model data }
     __PosInList: TBiDiListNodes.PListItem;
   public
     Volume: BSFloat;
     { further variables need for support the tree }
     Parent: PNodeSpaceTree;
-    { relatively self position in the Parent.Childs }
+    { relative self position in the Parent.Childs }
     Next: PNodeSpaceTree;
     Prev: PNodeSpaceTree;
 
@@ -133,12 +133,12 @@ type
   public
     constructor Create; virtual;
     destructor Destroy; override;
-    { sets a position of view port and him size; when invokes this method then
-      can happen enents OnHideUserData and OnShowUserData }
+    { sets the view port position and size; when this method is invoked,
+      OnHideUserData and OnShowUserData events can occur }
     procedure ViewPort(const BB: TBox3d); overload; // virtual;
     procedure ViewPort(X, Y, Width, Height: double); overload;
     procedure ViewPortUpdateSilent(X, Y, Width, Height: double);
-    { methods selects a data in any area; in different from ViewPort don't happen enents
+    { methods select data in any area; in contrast to ViewPort, events
       OnHideUserData and OnShowUserData }
     procedure SelectData(X, Y, Width, Height: double; var List: TListNodes); overload;
     procedure SelectData(const BB: TBox3d; var List: TListNodes); overload;
@@ -164,7 +164,7 @@ type
 
     procedure Clear;
     property VisibleData: TBiDiListNodes read FVisibleData;
-    { triggers for notify when show/hide BB containing an user data }
+    { triggers for notify when show/hide BB containing user data }
     property OnHideUserData: TOnChangeNode read FOnHideUserData write FOnHideUserData;
     property OnShowUserData: TOnChangeNode read FOnShowUserData write FOnShowUserData;
     property OnDeleteUserData: TOnChangeNode read FOnDeleteUserData write FOnDeleteUserData;
@@ -175,7 +175,7 @@ type
     property Root: PNodeSpaceTree read FRoot;
     property Dimensions: TAxisSet read FDimensions write FDimensions;
     property CurrentViewPort: TBox3d read FViewPort;
-    { if it is true then executes of the data selection }
+    { if true, data selection is performed }
     property Selecting: boolean read FSelecting;
     property Count: int32 read FCount;
     { Debug property }
@@ -207,85 +207,7 @@ type
     function UpdatePosition(OldPosition: PNodeSpaceTree; const NewBB: TBox3d): PNodeSpaceTree; override;
   end;
 
-  { for 1024 Dimensions }
-  TBoxMinMax = array[0..1023] of double;
-  PBoxMinMax = ^TBoxMinMax;
-
-  TSplitDimensionNotify = procedure(ADem: int32; AVectorMinMax: PBoxMinMax; ABoundary: double) of object;
-
-  TBlackSharkKDTree = class
-  private
-  type
-    TDimensionItem = record
-      ParentDem: int32;
-      Dimension: int32;
-      Left: int32;
-      Right: int32;
-      // count items in Data;
-      Count: int32;
-      Data: array of Pointer;
-    end;
-    TDimensionItems = array of TDimensionItem;
-    TKeys = array of double;
-  private
-    FDimension: TDimension;
-    FDimensionDouble: TDimension;
-
-    CashDimItems: TListVec<int32>;
-    FDimensionItems: TDimensionItems;
-    { all keys are storing to FKeys because Delphi doesn't support templates, and in depend on
-      FDimension are doing a request of memory in an apropriate quantity;
-      a position of a key is defined by index of TDimensionItem in FDimensionItems: FKeys[index*FDimensionDouble];
-      every key consists of Min and Max for every Dimension; }
-    FKeys: TKeys;
-
-    FRoot: int32;
-    Stack: TListVec<int32>;
-    FMinSize: double;
-    FMinSize2x: double;
-    FMinSize10x: double;
-    FMinSize100x: double;
-    FNodes: int32;
-    FCount: int32;
-    FOnSplitDimension: TSplitDimensionNotify;
-    function GetDimensionItemDo(AParentDem: int32; ADimension: int32; AMin, AMax: double): int32; inline;
-    function GetDimensionItem(AParentDem: int32; ADimension: int32; AMin, AMax: double): int32; inline;
-    procedure SplitNode(ANode: int32; ADimension: int32; ABoundary: double);
-    { it is invoked only if AData fits into ANode; that is if ANode has children Dimensions
-      then not need to check them, because AData doesn't hit }
-    function Insert(ANode: int32; AData: Pointer; AVectorMinMax: PBoxMinMax; OldPosition: int32): int32; inline;
-    procedure Init;
-    procedure DoDelete(ADem: int32; AData: Pointer); inline;
-    function DoAdd(AData: Pointer; AVectorMinMax: PBoxMinMax; OldPosition: int32 = -1): int32; inline;
-  public
-    constructor Create(AMinSize: double; ADimension: TDimension = TDimension3D); overload;
-    constructor Create(ADimension: TDimension = TDimension3D); overload;
-    destructor Destroy; override;
-    procedure Clear; virtual;
-    function AddBB(AData: Pointer; AVectorMinMax: PBoxMinMax): int32; overload;
-    { and again; because delphi doesn't support templates (and mathematical operations in them)
-      we created overloaded methods for 3d float type }
-    function AddBB(AData: Pointer; const AVectorMinMax: TBox3f): int32; overload;
-    {$ifdef DEBUG_ST}
-    function GetNodeAttributes(ANode: int32; out ABox: PBoxMinMax; out ADimensionSplit: int32; out ABoundarySplit: double;
-      out ALeft, ARight: int32): boolean;
-    {$endif}
-    function UpdatePositionBB(AData: Pointer; VectorMinMax: PBoxMinMax; OldPosition: int32): int32; overload;
-    function UpdatePositionBB(AData: Pointer; const AVectorMinMax: TBox3f; OldPosition: int32): int32; overload;
-    procedure Remove(APosition: int32; AData: Pointer);
-    procedure Select(ABox: PBoxMinMax; AList: TListVec<Pointer>); overload;
-    procedure Select(const AVectorMinMax: TBox3f; AList: TListVec<Pointer>); overload;
-    { count of Dimensions: 1, 2, 3... }
-    property Dimension: TDimension read FDimension;
-    property MinSize: double read FMinSize;
-    property Nodes: int32 read FNodes;
-    property Count: int32 read FCount;
-    { for debug only }
-    {$ifdef DEBUG_ST}
-    property Root: int32 read FRoot;
-    property OnSplitDimension: TSplitDimensionNotify read FOnSplitDimension write FOnSplitDimension;
-    {$endif}
-  end;
+  TSplitDimensionNotify = procedure(ADem: int32; AVectorMinMax: PKDMinMax; ABoundary: double) of object;
 
   {
     TAreaMarker
@@ -315,7 +237,7 @@ type
     LastSelectedArea: TBox3d;
 
     procedure BreakNode(Node: PNodeSpaceTree; const Overlap: TBox3d);
-    { if BB will be absorbed with other areas then return true }
+    { if BB can be absorbed by other areas, return true }
     function UnionWithAreas(const BB: TBox3d; CancelArea: boolean; ExceptNode: PNodeSpaceTree): boolean;
     procedure SelectNodesInCurrentBox;
   protected
@@ -390,6 +312,7 @@ implementation
 
 uses
     Math
+  , bs.exceptions
   ;
 
 function PointBetween(const P00, P01, Point: TVec3f): boolean;
@@ -964,7 +887,7 @@ begin
   end;
 
   // Test intersection with the 2 planes perpendicular to the OBB's Y axis
-  // Exactly the same thing than above.
+  // Exactly the same thing as above.
 
   axis := vec3(0.0, 1.0, 0.0);
   d := VecDot(Ray.Direction, axis);
@@ -1449,7 +1372,7 @@ begin
   Node.Volume := Box3Volume(Node.BB);
   {$ifdef DEBUG_ST}
   if (Node.__PosInList = nil) then
-    begin
+  begin
     if Box3Collision(FViewPort, Node.BB) then
       begin
       //InVisibleList(Node);
@@ -1457,22 +1380,21 @@ begin
       if Assigned(FOnShowNoLeafNode) then
         FOnShowNoLeafNode(Node);
       end;
-    end else
+  end else
   if Box3Collision(FViewPort, Node.BB) then
-    begin
+  begin
     if Assigned(FOnChangeSizeNoLeafNode) then
       FOnChangeSizeNoLeafNode(Node);
-    end else
-    begin
+  end else
+  begin
     FVisibleNoLeafNodes.Remove(Node.__PosInList);
     if Assigned(FOnHideNoLeafNode) then
       FOnHideNoLeafNode(Node);
-    end;
+  end;
   {$endif}
 end;
 
-function TBlackSharkSpaceTree.PickNearesLeaf(const P0, P1, P2, P3: TVec3f;
-  out Distance: BSFloat): PNodeSpaceTree;
+function TBlackSharkSpaceTree.PickNearesLeaf(const P0, P1, P2, P3: TVec3f; out Distance: BSFloat): PNodeSpaceTree;
 {var
   tri1, tri2: TTriangle3f;
   b: TBox3d;
@@ -1670,29 +1592,29 @@ var
   n: PNodeSpaceTree;
 begin
   if List = nil then
-    begin
+  begin
     List := TmpList;
     TmpList.Count := 0;
-    end;
+  end;
   if (FRoot.Childs <> nil) and Box3Collision(FRoot.BB, BB) then
-    begin
+  begin
     Stack.Add(FRoot.Childs);
     while Stack.Count > 0 do
-      begin
+    begin
       n := Stack.Pop;
       while n <> nil do
-        begin
+      begin
         if Box3Collision(BB, n.BB) then
-          begin
+        begin
           if (n.CountChilds = 0) then
             List.Add(n);
           if n.Childs <> nil then
             Stack.Add(n.Childs);
-          end;
-        n := n.Next;
         end;
+        n := n.Next;
       end;
     end;
+  end;
 end;
 
 procedure TBlackSharkSpaceTree.ToCashNode(Node: PNodeSpaceTree);
@@ -2107,7 +2029,7 @@ var
   data: Pointer;
 begin
   if FSelecting then
-    raise Exception.Create('You can not update data position because at the time are selecting data by the Viewport method');
+    raise Exception.Create('You cannot update data position because data selection by the Viewport method is in progress');
   Result := OldPosition;
   Result.Volume := Box3Volume(NewBB);
   data := Result.BB.TagPtr;
@@ -2690,475 +2612,6 @@ begin
       ListNodesSelect.Add(b);
   end;
   ListNodesSelect.Sort;
-end;
-
-{ TBlackSharkKDTree }
-
-function TBlackSharkKDTree.AddBB(AData: Pointer; AVectorMinMax: PBoxMinMax): int32;
-begin
-  Result := DoAdd(AData, AVectorMinMax);
-end;
-
-function TBlackSharkKDTree.AddBB(AData: Pointer; const AVectorMinMax: TBox3f): int32;
-var
-  min_max: array[0..1] of TVec3d;
-begin
-  min_max[0] := AVectorMinMax.Min;
-  min_max[1] := AVectorMinMax.Max;
-  Result := DoAdd(AData, @min_max);
-end;
-
-procedure TBlackSharkKDTree.Clear;
-var
-  i, j: int32;
-begin
-  if FRoot >= 0 then
-    Stack.Add(FRoot);
-  while Stack.Count > 0 do
-  begin
-    i := Stack.Pop;
-    if FDimensionItems[i].Left >= 0 then
-      Stack.Add(FDimensionItems[i].Left);
-    if FDimensionItems[i].Right >= 0 then
-      Stack.Add(FDimensionItems[i].Right);
-    for j := 0 to FDimensionItems[i].Count - 1 do
-      DoDelete(i, FDimensionItems[i].Data[j]);
-  end;
-  Init;
-end;
-
-constructor TBlackSharkKDTree.Create(ADimension: TDimension = TDimension3D);
-begin
-  Create(1.0, ADimension);
-end;
-
-constructor TBlackSharkKDTree.Create(AMinSize: double; ADimension: TDimension = TDimension3D);
-var
-  i: int32;
-begin
-  FMinSize := AMinSize;
-  FMinSize2x := AMinSize*2;
-  FMinSize10x  := FMinSize*10;
-  FMinSize100x := FMinSize*100;
-  FDimension := ADimension;
-  FDimensionDouble := FDimension*2;
-  CashDimItems := TListVec<int32>.Create;
-  CashDimItems.Count := 100000;
-  SetLength(FDimensionItems, CashDimItems.Count);
-  for i := CashDimItems.Count - 1 downto 0 do
-  begin
-    CashDimItems.Items[CashDimItems.Count - 1 - i] := i;
-  end;
-  SetLength(FKeys, CashDimItems.Count*FDimension*2);
-  Stack := TListVec<int32>.Create;
-  FRoot := -1;
-  Init;
-end;
-
-destructor TBlackSharkKDTree.Destroy;
-begin
-  CashDimItems.Free;
-  Stack.Free;
-  inherited;
-end;
-
-function TBlackSharkKDTree.DoAdd(AData: Pointer; AVectorMinMax: PBoxMinMax; OldPosition: int32): int32;
-var
-  cur_node: int32;
-  mx, mn: double;
-begin
-  cur_node := FRoot;
-  while true do
-  begin
-
-    mn := bs.math.Max(FKeys[cur_node*FDimensionDouble+FDimensionItems[cur_node].Dimension],
-      AVectorMinMax^[FDimensionItems[cur_node].Dimension]);
-    mx := bs.math.Min(FKeys[cur_node*FDimensionDouble+FDimensionItems[cur_node].Dimension+FDimension],
-      AVectorMinMax^[FDimensionItems[cur_node].Dimension+FDimension]);
-
-    if (mx = AVectorMinMax^[FDimensionItems[cur_node].Dimension+FDimension]) and (mn = AVectorMinMax^[FDimensionItems[cur_node].Dimension]) then // it doesn't fit into cur_node
-    begin // inside
-      if (FDimensionItems[cur_node].Left > 0) and (FKeys[FDimensionItems[cur_node].Left*FDimensionDouble+FDimensionItems[FDimensionItems[cur_node].Left].Dimension+FDimension] >
-        AVectorMinMax^[FDimensionItems[FDimensionItems[cur_node].Left].Dimension]) then
-          cur_node := FDimensionItems[cur_node].Left
-      else
-      if (FDimensionItems[cur_node].Right > 0) then
-        cur_node := FDimensionItems[cur_node].Right
-      else
-      if OldPosition <> cur_node then
-      begin
-        Result := Insert(cur_node, AData, AVectorMinMax, OldPosition);
-        if (OldPosition >= 0) and (OldPosition <> Result) then
-          DoDelete(OldPosition, AData);
-        exit;
-      end else
-        exit(OldPosition);
-    end else
-    //if (mn >= mx) then // it condition is false for object which interset with boundary
-    begin
-      if OldPosition <> FDimensionItems[cur_node].ParentDem then
-      begin
-        Result := Insert(FDimensionItems[cur_node].ParentDem, AData, AVectorMinMax, OldPosition);
-        if (OldPosition >= 0) and (OldPosition <> Result) then
-          DoDelete(OldPosition, AData);
-        exit;
-      end else
-        exit(OldPosition);
-    end;
-  end;
-  //Result := -1;
-end;
-
-procedure TBlackSharkKDTree.DoDelete(ADem: int32; AData: Pointer);
-var
-  i: int32;
-  opposite: int32;
-  dem: int32;
-  {$ifdef DEBUG}
-  found: boolean;
-  {$endif}
-begin
-  {$ifdef DEBUG}
-  if FDimensionItems[ADem].Count = 0 then
-    raise Exception.Create('A logic error!');
-  {$endif}
-
-  {$ifdef DEBUG}
-  found := false;
-  {$endif}
-  for i := 0 to FDimensionItems[ADem].Count - 1 do
-  begin
-    if FDimensionItems[ADem].Data[i] = AData then
-    begin
-      {$ifdef DEBUG}
-      found := true;
-      {$endif}
-      if (i < FDimensionItems[ADem].Count - 1) then
-        FDimensionItems[ADem].Data[i] := FDimensionItems[ADem].Data[FDimensionItems[ADem].Count - 1];
-      break;
-    end;
-  end;
-
-  dec(FDimensionItems[ADem].Count);
-  dec(FCount);
-
-  {$ifdef DEBUG}
-  if not found then
-    raise Exception.Create('A logic error!');
-  {$endif}
-
-
-  if (FDimensionItems[ADem].Count = 0) then
-  begin
-    SetLength(FDimensionItems[ADem].Data, 0);
-    dem := ADem;
-    while (FDimensionItems[dem].ParentDem >= 0) do
-    begin
-      if (FDimensionItems[FDimensionItems[dem].ParentDem].Left <> dem) then
-        opposite := FDimensionItems[FDimensionItems[dem].ParentDem].Left
-      else
-        opposite := FDimensionItems[FDimensionItems[dem].ParentDem].Right;
-
-      {$ifdef DEBUG}
-      if dem = opposite then
-        raise Exception.Create('A logic error!');
-      {$endif}
-
-      if (FDimensionItems[opposite].Count = 0) and (FDimensionItems[dem].Count = 0) and
-        (FDimensionItems[opposite].Left < 0) and (FDimensionItems[opposite].Right < 0) and
-        (FDimensionItems[dem].Left < 0) and (FDimensionItems[dem].Right < 0) then
-      begin
-        FDimensionItems[FDimensionItems[dem].ParentDem].Left := -1;
-        FDimensionItems[FDimensionItems[dem].ParentDem].Right := -1;
-        CashDimItems.Add(dem);
-        CashDimItems.Add(opposite);
-        dem := FDimensionItems[dem].ParentDem;
-        dec(FNodes, 2);
-      end else
-        break;
-    end;
-  end;
-end;
-
-function TBlackSharkKDTree.GetDimensionItem(AParentDem: int32; ADimension: int32; AMin, AMax: double): int32;
-const
-  STEP = 8192;
-var
-  i: int32;
-  old: int32;
-begin
-  if CashDimItems.Count = 0 then
-  begin
-    old := length(FDimensionItems);
-    SetLength(FDimensionItems, old + STEP);
-    SetLength(FKeys, (old + STEP)*FDimension*2);
-    CashDimItems.Count := STEP;
-    for i := length(FDimensionItems) - 1 downto old do
-      CashDimItems.Items[length(FDimensionItems) - 1 - i] := i;
-  end;
-  Result := GetDimensionItemDo(AParentDem, ADimension, AMin, AMax);
-end;
-
-function TBlackSharkKDTree.GetDimensionItemDo(AParentDem, ADimension: int32; AMin, AMax: double): int32;
-begin
-  Result := CashDimItems.Pop;
-  FDimensionItems[Result].ParentDem := AParentDem;
-  FDimensionItems[Result].Left := -1;
-  FDimensionItems[Result].Right := -1;
-  FDimensionItems[Result].Count := 0;
-  FDimensionItems[Result].Dimension := ADimension;
-  FKeys[Result*FDimensionDouble+ADimension] := AMin;
-  FKeys[Result*FDimensionDouble+ADimension+FDimension] := AMax;
-  inc(FNodes);
-end;
-
-{$ifdef DEBUG_ST}
-function TBlackSharkKDTree.GetNodeAttributes(ANode: int32; out ABox: PBoxMinMax; out ADimensionSplit: int32;
-  out ABoundarySplit: double; out ALeft, ARight: int32): boolean;
-begin
-  if ANode < 0 then
-    exit(false);
-  Result := true;
-  ABox := @FKeys[ANode*FDimensionDouble];
-  ALeft := FDimensionItems[ANode].Left;
-  ARight := FDimensionItems[ANode].Right;
-  if (ALeft >= 0) and (ARight >= 0) then
-  begin
-    ADimensionSplit := FDimensionItems[ARight].Dimension;
-    ABoundarySplit := FKeys[ARight*FDimensionDouble + ADimensionSplit];
-  end;
-end;
-{$endif}
-
-procedure TBlackSharkKDTree.Init;
-var
-  i, j: int32;
-  c: int32;
-  nodes: array of integer;
-  root2: int32;
-begin
-  // endless root of the world
-  FRoot := GetDimensionItemDo(-1, 0, -MaxSingle+1.0, MaxSingle-1.0);
-  for i := 1 to FDimension - 1 do
-  begin
-    FKeys[FRoot*FDimensionDouble+i] := -MaxSingle+1.0;
-    FKeys[FRoot*FDimensionDouble+i+FDimension] := MaxSingle-1.0;
-  end;
-
-  // select center to FMinSize100x volume
-  root2 := GetDimensionItemDo(FRoot, 0, -FMinSize100x, FMinSize100x);
-  for i := 1 to FDimension - 1 do
-  begin
-    FKeys[root2*FDimensionDouble+i] := -FMinSize10x;
-    FKeys[root2*FDimensionDouble+i+FDimension] := FMinSize10x;
-  end;
-  Stack.Count := 0;
-  Stack.Add(root2);
-  SetLength(nodes, sqr(FDimension));
-  for i := 0 to FDimension - 1 do
-  begin
-    for j := 0 to Stack.Count - 1 do
-    begin
-      SplitNode(Stack.Items[j], i, 0.0);
-      nodes[j shl 1] := FDimensionItems[Stack.Items[j]].Left;
-      nodes[(j shl 1) + 1] := FDimensionItems[Stack.Items[j]].Right;
-    end;
-    c := Stack.Count shl 1;
-    Stack.Count := 0;
-    for j := 0 to c - 1 do
-      Stack.Add(nodes[j]);
-  end;
-  Stack.Count := 0;
-end;
-
-function TBlackSharkKDTree.Insert(ANode: int32; AData: Pointer; AVectorMinMax: PBoxMinMax; OldPosition: int32): int32;
-var
-  d: int32;
-  //mn: double;
-  aligned_min: double;
-  mx: double;
-  aligned_max: double;
-  width: double;
-  new_boundary: double;
-begin
-  Result := ANode;
-  // try to split the node
-  if (FDimensionItems[ANode].Left < 0) or (FDimensionItems[ANode].Right < 0) then
-  begin
-    for d := 0 to FDimension - 1 do
-    begin
-      if FMinSize <> 1.0 then
-      begin
-        aligned_min := floor(AVectorMinMax^[d] / FMinSize) * FMinSize;
-        aligned_max := ceil(AVectorMinMax^[d+FDimension] / FMinSize) * FMinSize;
-      end else
-      begin
-        aligned_min := floor(AVectorMinMax^[d]);
-        aligned_max := ceil(AVectorMinMax^[d+FDimension]);
-      end;
-
-      width := FKeys[Result*FDimensionDouble+FDimension+d] - FKeys[Result*FDimensionDouble+d];
-      if (FMinSize10x*2 < width) and (aligned_max - aligned_min <= FMinSize10x) then
-      begin
-        if FKeys[Result*FDimensionDouble+d] < 0 then
-        begin
-          new_boundary := FKeys[Result*FDimensionDouble+FDimension+d] - FMinSize10x;
-          if aligned_min < new_boundary then
-            new_boundary := aligned_min;
-          SplitNode(Result, d, new_boundary);
-          Result := FDimensionItems[Result].Right;
-        end else
-        begin
-          new_boundary := FKeys[Result*FDimensionDouble+d] + FMinSize10x;
-          if aligned_max > new_boundary then
-            new_boundary := aligned_max;
-          SplitNode(Result, d, new_boundary);
-          Result := FDimensionItems[Result].Left;
-        end;
-
-      end else
-      if (FMinSize100x*2 < width) and (aligned_max - aligned_min <= FMinSize100x) then
-      begin
-        if FKeys[Result*FDimensionDouble+d] < 0 then
-        begin
-          new_boundary := FKeys[Result*FDimensionDouble+FDimension+d] - FMinSize100x;
-          if aligned_min < new_boundary then
-            new_boundary := aligned_min;
-          SplitNode(Result, d, new_boundary);
-          Result := FDimensionItems[Result].Right;
-        end else
-        begin
-          new_boundary := FKeys[Result*FDimensionDouble+d] + FMinSize100x;
-          if aligned_max > new_boundary then
-            new_boundary := aligned_max;
-          SplitNode(Result, d, new_boundary);
-          Result := FDimensionItems[Result].Left;
-        end;
-        SplitNode(Result, d, new_boundary);
-        Result := FDimensionItems[Result].Left;
-      end;
-
-      {mn := aligned_min - FKeys[Result*FDimensionDouble+d];
-      if mn >= FMinSize2x then
-      begin
-        SplitNode(Result, d, aligned_min);
-        Result := FDimensionItems[Result].Right;
-      end;}
-      if FKeys[Result*FDimensionDouble+d] < 0 then
-      begin
-        mx := FKeys[Result*FDimensionDouble+FDimension+d] - aligned_min;
-        if mx >= FMinSize2x then
-        begin
-          SplitNode(Result, d, aligned_min-FMinSize);
-          Result := FDimensionItems[Result].Right;
-        end;
-      end else
-      begin
-        mx := FKeys[Result*FDimensionDouble+FDimension+d] - aligned_max;
-        if mx >= FMinSize2x then
-        begin
-          SplitNode(Result, d, aligned_max+FMinSize);
-          Result := FDimensionItems[Result].Left;
-        end;
-      end;
-    end;
-  end;
-
-  if OldPosition = Result then
-    exit;
-
-  if FDimensionItems[Result].Count = Length(FDimensionItems[Result].Data) then
-    SetLength(FDimensionItems[Result].Data, Length(FDimensionItems[Result].Data)+4);
-  FDimensionItems[Result].Data[FDimensionItems[Result].Count] := AData;
-  inc(FDimensionItems[Result].Count);
-  inc(FCount);
-end;
-
-procedure TBlackSharkKDTree.Remove(APosition: int32; AData: Pointer);
-begin
-  if APosition < 0 then
-    exit;
-  DoDelete(APosition, AData);
-end;
-
-procedure TBlackSharkKDTree.Select(ABox: PBoxMinMax; AList: TListVec<Pointer>);
-var
-  node: int32;
-  mn, mx: double;
-  i: Integer;
-begin
-  Stack.Add(FRoot);
-  while Stack.Count > 0 do
-  begin
-    node := Stack.Pop;
-    if node < 0 then
-      raise Exception.Create('A logic error!');
-    mn := bs.math.Max(FKeys[node*FDimensionDouble+FDimensionItems[node].Dimension],
-      ABox^[FDimensionItems[node].Dimension]);
-    mx := bs.math.Min(FKeys[node*FDimensionDouble+FDimensionItems[node].Dimension+FDimension],
-      ABox^[FDimensionItems[node].Dimension+FDimension]);
-
-    if (mn > mx) or ((mn = mx) and (ABox^[FDimensionItems[node].Dimension] <> ABox^[FDimensionItems[node].Dimension+FDimension])) then
-    //if (mn >= ABox^[FDimensionItems[node].Dimension+FDimension]) and (mx < ABox^[FDimensionItems[node].Dimension]) then // it doesn't fit into cur_node
-      continue;
-
-    for i := 0 to FDimensionItems[node].Count - 1 do
-      AList.Add(FDimensionItems[node].Data[i]);
-    if FDimensionItems[node].Left >= 0 then
-      Stack.Add(FDimensionItems[node].Left);
-    if FDimensionItems[node].Right >= 0 then
-      Stack.Add(FDimensionItems[node].Right);
-  end;
-end;
-
-procedure TBlackSharkKDTree.Select(const AVectorMinMax: TBox3f; AList: TListVec<Pointer>);
-var
-  min_max: array[0..1] of TVec3d;
-begin
-  min_max[0] := AVectorMinMax.Min;
-  min_max[1] := AVectorMinMax.Max;
-  Select(@min_max, AList);
-end;
-
-procedure TBlackSharkKDTree.SplitNode(ANode: int32; ADimension: int32; ABoundary: double);
-var
-  i: int32;
-  min, max: double;
-begin                                                                // min                                    // max
-  FDimensionItems[ANode].Left := GetDimensionItem(ANode, ADimension, FKeys[ANode*FDimensionDouble+ADimension], ABoundary);
-                                                                      // min     // max
-  FDimensionItems[ANode].Right := GetDimensionItem(ANode, ADimension, ABoundary, FKeys[ANode*FDimensionDouble+FDimension+ADimension]);
-
-  // take from parent other boundaries of Dimensions
-  for i := 0 to FDimension - 1 do
-  begin
-    if i = ADimension then
-      continue;
-    min := FKeys[ANode*FDimensionDouble+i];
-    max := FKeys[ANode*FDimensionDouble+FDimension+i];
-    FKeys[FDimensionItems[ANode].Left*FDimensionDouble+i] := min;
-    FKeys[FDimensionItems[ANode].Left*FDimensionDouble+FDimension+i] := max;
-    FKeys[FDimensionItems[ANode].Right*FDimensionDouble+i] := min;
-    FKeys[FDimensionItems[ANode].Right*FDimensionDouble+FDimension+i] := max;
-  end;
-  {$ifdef DEBUG_ST}
-  if Assigned(OnSplitDimension) then
-    OnSplitDimension(ADimension, @FKeys[ANode*FDimensionDouble], ABoundary);
-  {$endif}
-end;
-
-function TBlackSharkKDTree.UpdatePositionBB(AData: Pointer; const AVectorMinMax: TBox3f; OldPosition: int32): int32;
-var
-  min_max: array[0..1] of TVec3d;
-begin
-  min_max[0] := AVectorMinMax.Min;
-  min_max[1] := AVectorMinMax.Max;
-  Result := DoAdd(AData, @min_max, OldPosition);
-end;
-
-function TBlackSharkKDTree.UpdatePositionBB(AData: Pointer; VectorMinMax: PBoxMinMax; OldPosition: int32): int32;
-begin
-  Result := DoAdd(AData, VectorMinMax, OldPosition);
 end;
 
 end.

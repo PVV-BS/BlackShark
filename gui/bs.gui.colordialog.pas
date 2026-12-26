@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -203,7 +203,7 @@ begin
 
   SelectedColorRect.Position2d := vec2(BtnAccept.Position2d.x, FEditSaturation.Position2d.y + 4*ToHiDpiScale);
 
-  // parent is ColorRect, that is why left offset is setted to 0
+  // parent is ColorRect, that is why left offset is set to 0
   FTrackBarLightness.Position2d := vec2(0.0, (ColorRect.Height - FTrackBarLightness.Height) * 0.5);
 
 end;

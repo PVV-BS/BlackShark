@@ -13,7 +13,6 @@ uses
   , bs.mesh
   , bs.mesh.loaders
   , bs.mesh.primitives
-  , bs.shader
   , bs.animation
   , bs.events
   , bs.gui.buttons
@@ -93,9 +92,12 @@ uses
   , bs.thread
   , bs.texture
   , bs.graphics
+  , bs.shader.intf
+  , bs.shader.manager
   ;
 
 { TBSTestMesh }
+
 procedure TBSTestMesh.OnUpdateValueAngle(const Value: BSFloat);
 begin
   if not AniLaw.IsRun then
@@ -111,7 +113,7 @@ begin
   Obj.Mesh.TypePrimitive := tpTriangles;
   Obj.Texture := BSTextureManager.LoadTexture('Models/Obj/aquafish01.png');
   //Obj.Texture := Scene.TextureManager.UV(BS_CL_BLUE);
-  Obj.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  Obj.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   Obj.Position := Vec3(0.0, 0.0, -1.0);
   Obj.DragResolve := true;
   Obj.Interactive := true;
@@ -218,7 +220,7 @@ begin
   Earth := TTexturedVertexes.Create(Self, Empty , Renderer.Scene);
   TBlackSharkFactoryShapesPT.GenerateSphere(Earth.Mesh, 10, Renderer.ScreenSizeToScene(round(500)), true);
   Earth.Texture := BSTextureManager.LoadTexture('Pictures/earth/earthmap1k.png');
-  Earth.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  Earth.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   //Earth.Position := vec3(0.0, 0.0, -4.0);
   //Obj.Angle := vec3(0.0, 0.0, 0.0);
   Empty.Position := Vec3(0.0, 0.0, -4.0);
@@ -230,7 +232,7 @@ begin
   Clouds := TTexturedVertexes.Create(Self, Earth, Renderer.Scene);
   TBlackSharkFactoryShapesPT.GenerateSphere(Clouds.Mesh, 10, Renderer.ScreenSizeToScene(round(525)), true);
   Clouds.Texture := BSTextureManager.LoadTexture('Pictures/earth/earthcloudmapcolortrans.png');
-  Clouds.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  Clouds.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   Clouds.Interactive := false;
   //Clouds.Opacity := 0.6;
   Clouds.Caption := 'C';
@@ -240,7 +242,7 @@ begin
   TBlackSharkFactoryShapesPT.GenerateSphere(CloudsBack.Mesh, 10, Renderer.ScreenSizeToScene(round(525)), true);
   CloudsBack.Texture := BSTextureManager.LoadTexture('Pictures/earth/earthcloudmapcolortrans.png');
   //CloudsBack.Texture := Clouds.Texture;
-  CloudsBack.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  CloudsBack.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   CloudsBack.DrawAsTransparent := true;
   CloudsBack.Interactive := false;
   //CloudsBack.Opacity := 0.6;
@@ -250,7 +252,7 @@ begin
   Moon := TTexturedVertexes.Create(Self, EmptyMoonAngle , Renderer.Scene);
   TBlackSharkFactoryShapesPT.GenerateSphere(Moon.Mesh, 10, Renderer.ScreenSizeToScene(round(150)), true);
   Moon.Texture := BSTextureManager.LoadTexture('Pictures/earth/moonmap1k.png');
-  Moon.Shader := TBlackSharkTextureOutShader(BSShaderManager.Load('SimpleTexture', TBlackSharkTextureOutShader));
+  Moon.Shader := BSShaderManager.Load(SHADER_SimpleTexture);
   //Moon.DragResolve := false;
   //Moon.Interactive := false;
   Moon.DrawSides := dsFront;

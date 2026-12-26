@@ -1,4 +1,8 @@
-{.$define DEBUG_BS}
+{$define DEBUG_BS}
+
+{$ifdef DEBUG_BS}
+  {.$define PRF_ON}
+{$endif}
 
 {$ifdef ANDROID}
   {$define DBG_IO}
@@ -36,8 +40,3 @@
      {$define FMXX}
    {$endif}
 {$endif}
-
-//{$define GLES}
-//
-//{$define GLES20}  // basic
-//{.$define GLES30} // advanced

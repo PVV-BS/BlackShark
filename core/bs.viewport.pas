@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -72,8 +72,8 @@ type
   TBlackSharkViewPort = class({$ifdef FMX}TControl{$else}TCustomControl{$endif})
   {$ifdef FMXX}
   private
-    class var
-      FWindows: THashTable<TWindow, TBlackSharkViewPort>;
+    //class var
+      //FWindows: THashTable<TWindow, TBlackSharkViewPort>;
     class var
       FDisplay: PDisplay;
     class var
@@ -84,7 +84,7 @@ type
   {$endif}
   private
   {$ifdef FMXX}
-    FWindow: TWindow;
+    //FWindow: TWindow;
   {$endif}
     FRenderer: TBlackSharkRenderer;
     FOnMouseMove: TMouseMoveEvent;
@@ -102,7 +102,7 @@ type
     FCaption: string;
     ObserverCreateContext: IBEmptyEventObserver;
     {$ifndef FPC}
-    { a model events in delphi's an apps different from fpc, therefore explicitly
+    { a model events in delphi's apps different from fpc, therefore explicitly
       cast to common behavior by the variable }
     IsMouseDblClick: boolean;
     {$endif}
@@ -225,13 +225,17 @@ uses
     {$endif}
     {$ifdef FMX}
       FMX.Platform.Linux,
+      FMUX.Api,
+      bs.linux.gtk,
     {$endif}
   {$else}
     {$ifdef FMX}
       {$ifdef MSWINDOWS}
       FMX.Platform.Win,
-    {$endif}
+      {$endif}
 
+      {$ifdef LINUX}
+      {$endif}
 
     {$endif}
   {$endif}
@@ -295,9 +299,9 @@ var
 {$endif}
 begin
 {$ifdef FMX}
-  {$ifdef X}
-    Result := 0;
-      {$Message error 'For FMXLinux use pure Black Shark application instead it (see example in ".tests\delphi\BSApplication\")'}
+  {$ifdef X}     //gdk_window_xwindow
+    Result := 0; //FmuxGetWindowNativeHandle(FormToWnd(Application.MainForm)));
+      {.$Message error 'For FMXLinux use pure Black Shark application instead it (see example in ".tests\delphi\BSApplication\")'}
   {$else}
     Result := WindowHandleToPlatform(Application.MainForm.Handle).Wnd;
   {$endif}
@@ -781,12 +785,12 @@ begin
      if TheOwner.InheritsFrom(TControl) then
        Parent := TControl(TheOwner)
      else
-       raise Exception.Create('TheOwner MUST be only TControl or him a descendant');
+       raise Exception.Create('TheOwner MUST be only TControl or its descendant');
   {$else}
      if TheOwner.InheritsFrom(TWinControl) then
        Parent := TWinControl(TheOwner)
      else
-       raise Exception.Create('TheOwner MUST be only TWinControl or him a descendant');
+       raise Exception.Create('TheOwner MUST be only TWinControl or its descendant');
   {$endif}
 
   //DoubleBuffered := true;

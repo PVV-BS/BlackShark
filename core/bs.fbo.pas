@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -216,12 +216,12 @@ begin
   end;
   err := glCheckFramebufferStatus(GL_FRAMEBUFFER);
   case err of
-    GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT');
-    GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS');
-    GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT');
-    GL_FRAMEBUFFER_UNSUPPORTED: raise Exception.Create('Can not create FBO: GL_FRAMEBUFFER_UNSUPPORTED');
+    GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT');
+    GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS');
+    GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT');
+    GL_FRAMEBUFFER_UNSUPPORTED: raise Exception.Create('Cannot create FBO: GL_FRAMEBUFFER_UNSUPPORTED');
     GL_FRAMEBUFFER_COMPLETE:  else
-      raise Exception.Create('Can not create FBO, an unknown error occurred: $' + IntToHex(err, 4));
+      raise Exception.Create('Cannot create FBO, an unknown error occurred: $' + IntToHex(err, 4));
   end;
   {$ifdef DEBUG_BS}
   CheckErrorGL('TBlackSharkFBO.ReCreate', TTypeCheckError.tcFrameBuffer,  ID);

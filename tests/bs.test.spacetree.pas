@@ -17,10 +17,12 @@ uses
   , bs.canvas
   , bs.scene.objects
   , bs.geometry
+  , bs.geometry.kdtree
   , bs.gui.scrollbox
   , bs.gui.forms
   , bs.gui.buttons
   , bs.gui.checkbox
+  , bs.gui.hint
   , bs.graphics
   , bs.animation
   ;
@@ -52,7 +54,7 @@ type
         { a position in space tree; need only for update position in tree when
           the data change position in space }
         NodeInSpaceTree: PNodeSpaceTree;
-        { custom an user data }
+        { custom user data }
         SomeData: Pointer;
       end;
 
@@ -62,9 +64,9 @@ type
 
       TController = class
       private
-        { Cache for hided leaf nodes contaning the visualaiser for a user data }
+        { Cache for hidden leaf nodes containing the visualizer for user data }
         CacheWithCO: TListVec<PVisualData>;
-        { Cache for hided no leaf nodes }
+        { Cache for hidden no leaf nodes }
         Cache: TListVec<PVisualData>;
         FViewer: TBScrollBox;
         FModel: TModel;
@@ -122,13 +124,13 @@ type
   TBSTestSceneKDTree = class(TBSTest)
   private
     const
-      //COUNT_OBJECTS = 10;
-      //WORLD_BOUNDARY_MAX =  20;
-      //WORLD_BOUNDARY_MIN = -20;
-      COUNT_OBJECTS = 10000;
-      WORLD_BOUNDARY_MAX =  300;
-      WORLD_BOUNDARY_MIN = -300;
-
+//      COUNT_OBJECTS = 2;
+//      WORLD_BOUNDARY_MAX =  30;
+//      WORLD_BOUNDARY_MIN = -30;
+      COUNT_OBJECTS = 1000000;
+      WORLD_BOUNDARY_MAX =  600;
+      WORLD_BOUNDARY_MIN = -600;
+//
   private
     Billboard: TBCanvas;
     BillboardPanel: TRectangle;
@@ -136,6 +138,8 @@ type
     CountHideItems: TCanvasText;
     CountNodes: TCanvasText;
     CountAllItems: TCanvasText;
+    CountSelectIter: TCanvasText;
+    LastCountSelectedByKDTree: TCanvasText;
     ViewPortPos: TCanvasText;
     FPS: TCanvasText;
     EventUpdate: IBAnimationLinearFloat;
@@ -146,7 +150,7 @@ type
     chbDrawLines: TBCheckBox;
     chbMoveObjects: TBCheckBox;
     Directions: TListVec<TVec3f>;
-    Velosity: TListVec<BSFloat>;
+    Velocity: TListVec<BSFloat>;
     LastTime: Cardinal;
 
     procedure GenerateScene;
@@ -155,7 +159,7 @@ type
     {$endif}
     procedure OnUpdate(const AValue: BSFloat);
     procedure UpdateBillboard;
-    procedure OnSplitNode(ADem: int32; AVectorMinMax: PBoxMinMax; ABoundary: double);
+    procedure OnSplitNode(ADem: int32; ABox: PKDMinMax; ABoundary: double);
     procedure OnMoveObjectsClick(ASender: TObject);
     //procedure OnChangeMVP(const AData: BEmpty);
     procedure OnClickDrawLines(ASender: TObject);
@@ -171,11 +175,107 @@ type
     class function TestName: string; override;
   end;
 
+  { TBSTestKDTreeIn2d }
+
+  TBSTestKDTreeIn2d = class(TBSTest)
+  private
+    const
+      csCountPrimitives = 1000;
+      csCountStreenInMap = 10;
+  private
+    Tree2d: T2DTree<TCanvasObject>;
+    Canvas: TBCanvas;
+    ViewPort2d: TTrapeze;
+    ViewPortAnimRotate: IBAnimationLinearFloat;
+    ViewPortAnimRotateObserver: IBAnimationLinearFloatObsrv;
+    ViewPortAnimMove: IBAnimationLinearFloat;
+    ViewPortAnimMoveObserver: IBAnimationLinearFloatObsrv;
+    ViewPortMoveDir: TVec2f;
+    RootMapCanvasObject: TRectangle;
+
+    OriginalColors: THashTable<Pointer, TColor4f>;
+    Selected: TListvec<TCanvasObject>;
+    procedure GenerateScene;
+    procedure GenerateViewport;
+    procedure DoSetRenderViewPortPos;
+    procedure DoSetCanvasObjecPosition(ACanvasObject: TCanvasObject);
+    procedure SelectObjects;
+  protected
+    procedure OnResizeViewport({%H-}const Data: BResizeEventData); override;
+    procedure OnKeyDown({%H-}const Data: BKeyData); override;
+    procedure OnKeyUp({%H-}const Data: BKeyData); override;
+    procedure OnRotateViewPort(const AValue: BSFloat); virtual;
+    procedure OnMoveViewPort(const AValue: BSFloat); virtual;
+  public
+    constructor Create(ARenderer: TBlackSharkRenderer); override;
+    destructor Destroy; override;
+    function Run: boolean; override;
+    class function TestName: string; override;
+  end;
+
+  { TBSTestKDTreeIn1d }
+
+  TBSTestKDTreeIn1d = class(TBSTest)
+  private
+    type
+      T1dLine = class(TLine)
+      private
+        FV: TVec2d;
+
+      public
+        property V: TVec2d read FV write FV;
+
+      end;
+  private
+    const
+      csCountPrimitives = 5000;
+      csCountScreensInMap = 100;
+  private
+    Tree1d: TKDTree<T1dLine>;
+    Canvas: TBCanvas;
+    CanvasBillboard: TBCanvas;
+    FMap1d: TLine;
+    FViewPort1d: TLine;
+    ViewPortAnimMove: IBAnimationLinearFloat;
+    ViewPortAnimMoveObserver: IBAnimationLinearFloatObsrv;
+    ListResult: TListVec<T1dLine>;
+    OriginalColors: THashTable<Pointer, TColor4f>;
+    Hint: TBlackSharkHint;
+    HintPosViewport: TBlackSharkHint;
+    Selected: TCanvasText;
+
+    btnSelect: TBButton;
+
+    BtnSelectClickObserver: IBMouseEventObserver;
+    MObjectEnterGroup: BObserversGroup<BMouseData>;
+    MObjectLeaveGroup: BObserversGroup<BMouseData>;
+
+    procedure DoSetRenderViewPortPos;
+    function DoSetCanvasObjecPosition: TVec2f;
+    procedure OnMoveViewPort(const AValue: BSFloat);
+    procedure GenerateObjects;
+    procedure SelectObjects;
+    procedure UpdateViewportHint;
+    procedure OnMouseObjectEnter(const AData: BMouseData);
+    procedure OnMouseObjectLeave(const AData: BMouseData);
+    procedure OnClickButtonSelect(const AData: BMouseData);
+  protected
+    procedure OnKeyDown({%H-}const Data: BKeyData); override;
+    procedure OnKeyUp({%H-}const Data: BKeyData); override;
+  public
+    constructor Create(ARenderer: TBlackSharkRenderer); override;
+    destructor Destroy; override;
+    function Run: boolean; override;
+    class function TestName: string; override;
+  end;
+
+
 implementation
 
 uses
     SysUtils
   , math
+  , bs.align
   , bs.math
   , bs.config
   , bs.thread
@@ -413,7 +513,7 @@ begin
     no Leaf BB nodes, that is why in begining free him }
   VisualizerBB.Free;
   if OnDropObsrs.CountObservers > 0 then
-    raise Exception.Create('OnDropObsrs.CountObservers muse be 0!');
+    raise Exception.Create('OnDropObsrs.CountObservers must be 0!');
   OnDropObsrs.Free;
   FViewer.Destroy;
   Cache.Free;
@@ -581,15 +681,11 @@ var
   p_txt: TRectangle;
 begin
   inherited;
+  //ARenderer.Frustum.OrthogonalProjection := true;
   Allow3dManipulationByMouse := true;
   AllowMoveCameraByKeyboard := true;
-  ARenderer.Frustum.DistanceFarPlane := 90;
+  ARenderer.Frustum.DistanceFarPlane := 50;
   ARenderer.Frustum.Position := vec3(0.0, 0.0, 5.0);
-  chbDrawLines := TBCheckBox.Create(ARenderer);
-  chbDrawLines.Canvas.Font.SizeInPixels := 12;
-  chbDrawLines.OnCheck := OnClickDrawLines;
-  chbDrawLines.Text := 'Draw KD-tree';
-
   EventUpdate := CreateAniFloatLinear(GUIThread);
   EventUpdate.StartValue := 0.0;
   EventUpdate.StopValue := 1.0;
@@ -601,15 +697,16 @@ begin
   EventUpdateObserver := CreateAniFloatLivearObsrv(EventUpdate, OnUpdate);
 
   Axex := TGraphicObjectAxises.Create(Self, nil, Renderer.Scene);
-  Axex.AxelX.SceneSpaceTreeClient := true;
-  Axex.AxelY.SceneSpaceTreeClient := true;
-  Axex.AxelZ.SceneSpaceTreeClient := true;
+  //Axex.AxelX.SceneSpaceTreeClient := true;
+  //Axex.AxelY.SceneSpaceTreeClient := true;
+  //Axex.AxelZ.SceneSpaceTreeClient := true;
 
   Billboard := TBCanvas.Create(Renderer, Self);
+  Billboard.OrthogonalProjection := true;
   Billboard.Font.SizeInPixels := 10;
   BillboardPanel := TRectangle.Create(Billboard, nil);
   BillboardPanel.Fill := true;
-  BillboardPanel.Size := vec2(250, 122);
+  BillboardPanel.Size := vec2(250.0, 157.0);
   BillboardPanel.Color := BS_CL_MSVS_PANEL;
   BillboardPanel.Build;
   BillboardPanel.Position2d := vec2(10, 10);
@@ -623,12 +720,16 @@ begin
   Button.Caption := 'Run/Stop a moving';
   Button.Position2d := vec2(BillboardPanel.Position2d.x, BillboardPanel.Position2d.y + BillboardPanel.Height + 10);
   }
-  chbMoveObjects := TBCheckBox.Create(ARenderer);
+  chbMoveObjects := TBCheckBox.Create(Billboard);
   chbMoveObjects.Canvas.Font.SizeInPixels := 12;
   chbMoveObjects.Text := 'Motion of objects';
   chbMoveObjects.Position2d := vec2(BillboardPanel.Position2d.x, BillboardPanel.Position2d.y + BillboardPanel.Height + 10);
   chbMoveObjects.OnCheck := OnMoveObjectsClick;
 
+  chbDrawLines := TBCheckBox.Create(Billboard);
+  chbDrawLines.Canvas.Font.SizeInPixels := 12;
+  chbDrawLines.OnCheck := OnClickDrawLines;
+  chbDrawLines.Text := 'Draw KD-tree';
   chbDrawLines.Position2d := vec2(chbMoveObjects.Position2d.x, chbMoveObjects.Position2d.y + chbMoveObjects.Height + 5);
 
   p_txt := TRectangle.Create(Billboard, BillboardPanel);
@@ -654,10 +755,22 @@ begin
   CountNodes.Text := 'Count nodes: 0';
   CountNodes.Data.Interactive := false;
   CountNodes.Position2d := vec2(10, 61);
+  LastCountSelectedByKDTree := TCanvasText.Create(Billboard, p_txt);
+  LastCountSelectedByKDTree.Text := 'Count selected by tree: 0';
+  LastCountSelectedByKDTree.Data.Interactive := false;
+  LastCountSelectedByKDTree.Position2d := vec2(10, 78);
   FPS := TCanvasText.Create(Billboard, p_txt);
   FPS.Text := 'FPS: 0';
   FPS.Data.Interactive := false;
-  FPS.Position2d := vec2(10, 78);
+  FPS.Position2d := vec2(10, 95);
+  ViewPortPos := TCanvasText.Create(Billboard, p_txt);
+  ViewPortPos.Text := 'Camera: x:0; y:0; z:0;';
+  ViewPortPos.Position2d := vec2(10, 112);
+  CountSelectIter := TCanvasText.Create(Billboard, p_txt);
+  CountSelectIter.Text := 'Select iterations: 0';
+  CountSelectIter.Data.Interactive := false;
+  CountSelectIter.Position2d := vec2(10, 129);
+
 
   CountAllItems.Layer2d := 3;
   CountVisibleItems.Layer2d := 3;
@@ -667,17 +780,14 @@ begin
 
   Lines := TGraphicObjectLines.Create(Self, nil, Renderer.Scene);
   Lines.Caption := 'Lines';
-  Lines.SceneSpaceTreeClient := true;
+  //Lines.SceneSpaceTreeClient := true;
   Lines.Interactive := false;
   Lines.DrawAsTransparent := true;
 
-  ViewPortPos := TCanvasText.Create(Billboard, p_txt);
-  ViewPortPos.Text := 'Camera: x:0; y:0; z:0;';
-  ViewPortPos.Position2d := vec2(10, 95);
   CreateHelpPanel;
 
   Directions := TListVec<TVec3f>.Create;
-  Velosity := TListVec<BSFloat>.Create;
+  Velocity := TListVec<BSFloat>.Create;
 end;
 
 procedure TBSTestSceneKDTree.CreateHelpPanel;
@@ -750,37 +860,37 @@ begin
   Axex.Free;
   Lines.Free;
   Directions.Free;
-  Velosity.Free;
+  Velocity.Free;
   inherited;
 end;
 
 {$ifdef DEBUG_ST}
 procedure TBSTestSceneKDTree.DrawAlreadyExistNodes;
-var
-  Stack: TListVec<int32>;
-  node, left, right: int32;
-  box: PBoxMinMax;
-  dimension: int32;
-  boundary: double;
+//var
+//  Stack: TListVec<int32>;
+//  node, left, right: int32;
+//  box: PKDMinMax;
+//  dimension: int32;
+//  boundary: double;
 begin
   if not chbDrawLines.IsChecked then
     exit;
-  Stack := TListVec<int32>.Create;
-  Stack.Add(Renderer.Scene.Root);
+//  Stack := TListVec<int32>.Create;
+//  Stack.Add(Renderer.Scene.Root);
+//
+//  while Stack.Count > 0 do
+//  begin
+//    node := Stack.Pop;
+//    Renderer.Scene.GetNodeAttributes(node, box, dimension, boundary, left, right);
+//    if left >= 0 then
+//      Stack.Add(left);
+//    if right >= 0 then
+//      Stack.Add(right);
+//    if (left >= 0) and (right >= 0) then
+//      OnSplitNode(dimension, box, boundary);
+//  end;
 
-  while Stack.Count > 0 do
-  begin
-    node := Stack.Pop;
-    Renderer.Scene.GetNodeAttributes(node, box, dimension, boundary, left, right);
-    if left >= 0 then
-      Stack.Add(left);
-    if right >= 0 then
-      Stack.Add(right);
-    if (left >= 0) and (right >= 0) then
-      OnSplitNode(dimension, box, boundary);
-  end;
-
-  Stack.Free;
+//  Stack.Free;
 end;
 {$endif}
 
@@ -792,6 +902,7 @@ begin
   DrawAlreadyExistNodes;
   {$endif}
   Lines.EndUpdate(false);
+  Lines.Position := vec3(0.0, 0.0, 0.0);
 end;
 
 procedure TBSTestSceneKDTree.GenerateScene;
@@ -807,8 +918,8 @@ begin
   try
     {$ifdef DEBUG_ST}
     DrawAlreadyExistNodes;
-    if chbDrawLines.IsChecked then
-      Renderer.Scene.OnSplitDimension := OnSplitNode;
+//    if chbDrawLines.IsChecked then
+//      Renderer.Scene.OnSplitDimension := OnSplitNode;
     {$endif}
     Proto := TColoredVertexes.Create(Self, nil, Renderer.Scene);
     Proto.Color := BS_CL_ORANGE;
@@ -830,13 +941,13 @@ begin
       vel := 0;
       while vel = 0 do
         vel := (Random(1000)/1000)*0.2;
-      Velosity.Add(vel);
+      Velocity.Add(vel);
     end;
   finally
     if chbDrawLines.IsChecked then
       Lines.EndUpdate;
     {$ifdef DEBUG_ST}
-    Renderer.Scene.OnSplitDimension := nil;
+    //Renderer.Scene.OnSplitDimension := nil;
     {$endif}
   end;
 end;
@@ -873,7 +984,7 @@ begin
   UpdateBillboard;
 end;
 
-procedure TBSTestSceneKDTree.OnSplitNode(ADem: int32; AVectorMinMax: PBoxMinMax; ABoundary: double);
+procedure TBSTestSceneKDTree.OnSplitNode(ADem: int32; ABox: PKDMinMax; ABoundary: double);
 var
   min: TVec3f;
   max: TVec3f;
@@ -890,13 +1001,13 @@ begin
       IncCountLineContainers;
   end;  }
 
-  min.x := bs.math.Max(AVectorMinMax^[0], WORLD_BOUNDARY_MIN);
-  min.y := bs.math.Max(AVectorMinMax^[1], WORLD_BOUNDARY_MIN);
-  min.z := bs.math.Max(AVectorMinMax^[2], WORLD_BOUNDARY_MIN);
-  max.x := bs.math.Min(AVectorMinMax^[3], WORLD_BOUNDARY_MAX);
-  max.y := bs.math.Min(AVectorMinMax^[4], WORLD_BOUNDARY_MAX);
-  max.z := bs.math.Min(AVectorMinMax^[5], WORLD_BOUNDARY_MAX);
 
+  min.x := bs.math.Max(ABox^[0], WORLD_BOUNDARY_MIN);
+  min.y := bs.math.Max(ABox^[1], WORLD_BOUNDARY_MIN);
+  min.z := bs.math.Max(ABox^[2], WORLD_BOUNDARY_MIN);
+  max.x := bs.math.Min(ABox^[3], WORLD_BOUNDARY_MAX);
+  max.y := bs.math.Min(ABox^[4], WORLD_BOUNDARY_MAX);
+  max.z := bs.math.Min(ABox^[5], WORLD_BOUNDARY_MAX);
   if (max.x - min.x <= EPSILON) and (max.y - min.y <= EPSILON) and (max.z - min.z <= EPSILON) then
     exit;
 
@@ -920,6 +1031,20 @@ begin
       Lines.Line(vec3(min.x, min.y, ABoundary), vec3(min.x, max.y, ABoundary));
     end;
   end;
+//  case ADem of
+//    0: begin //x
+//      Lines.Line(vec3(ABoundary, bs.math.Max(ABox^[1], WORLD_BOUNDARY_MIN), bs.math.Max(ABox^[2], WORLD_BOUNDARY_MAX)),
+//        vec3(ABoundary, bs.math.Min(ABox^[4], WORLD_BOUNDARY_MAX), bs.math.Min(ABox^[5], WORLD_BOUNDARY_MAX)));
+//    end;
+//    1: begin //y
+//      Lines.Line(vec3(bs.math.Max(ABox^[0], WORLD_BOUNDARY_MIN), ABoundary, bs.math.Max(ABox^[2], WORLD_BOUNDARY_MAX)),
+//        vec3(bs.math.Min(ABox^[3], WORLD_BOUNDARY_MAX), ABoundary, bs.math.Min(ABox^[5], WORLD_BOUNDARY_MAX)));
+//    end;
+//    2: begin //z
+//      Lines.Line(vec3(bs.math.Max(ABox^[0], WORLD_BOUNDARY_MIN), bs.math.Max(ABox^[2], WORLD_BOUNDARY_MAX), ABoundary),
+//        vec3(bs.math.Min(ABox^[3], WORLD_BOUNDARY_MAX), bs.math.Min(ABox^[4], WORLD_BOUNDARY_MAX), ABoundary));
+//    end;
+//  end;
 end;
 
 procedure TBSTestSceneKDTree.OnUpdate(const AValue: BSFloat);
@@ -940,7 +1065,7 @@ begin
   begin
     Proto.Instances.Cursor := i;
     instance := Proto.Instances.UnderCursorItem.Item;
-    vel := Velosity.Items[i];
+    vel := Velocity.Items[i];
     dir := Directions.Items[i];
     pos := vec3(instance.Position.x + (vel * dir.x), instance.Position.y + (vel * dir.y), instance.Position.z + (vel * dir.z));
     changed_dir := false;
@@ -1019,15 +1144,498 @@ begin
   CountAllItems.Text := 'Count all items: ' + IntToStr(Renderer.Scene.Count);
   CountVisibleItems.Text := 'Count visible items: ' + IntToStr(Renderer.CountVisibleInstancesInSpaceTree);
   CountHideItems.Text := 'Count hide items: ' + IntToStr(Renderer.Scene.Count - Renderer.CountVisibleInstancesInSpaceTree);
-  CountNodes.Text := 'Count nodes: ' + IntToStr(Renderer.Scene.Nodes);
+  CountNodes.Text := 'Count nodes: ' + IntToStr(Renderer.Scene.Count);
+  LastCountSelectedByKDTree.Text := 'Count selected by tree: ' + IntToStr(Renderer.LastCountSelectedByTree);
   FPS.Text := 'FPS: ' + IntToStr(Renderer.FPS);
-  ViewPortPos.Text := 'Viewport pos: x:' + IntToStr(round(Renderer.Frustum.Position.x)) + '; y:' +
+  ViewPortPos.Text := 'Camera: x:' + IntToStr(round(Renderer.Frustum.Position.x)) + '; y:' +
     IntToStr(round(Renderer.Frustum.Position.y)) + '; z:' + IntToStr(round(Renderer.Frustum.Position.z)) + ';';
+  //CountSelectIter.Text := 'Select iterations: ' + IntToStr(Renderer.Scene.SelectIterations);
+end;
+
+{ TBSTestKDTreeIn2d }
+
+procedure TBSTestKDTreeIn2d.GenerateScene;
+
+  procedure CreateRectangle(IsFilled: boolean; const Color: TColor4f);
+  var
+    r: TRectangle;
+  begin
+    r := TRectangle.Create(Canvas, RootMapCanvasObject);
+    r.Size := vec2(max(10.0, random(50)), max(10.0, random(50)));
+    r.Fill := IsFilled;
+    r.Color := Color;
+    DoSetCanvasObjecPosition(r);
+    r.Angle := vec3(0.0, 0.0, random(360));
+    r.Build;
+    Tree2d.Add(r, r.BoundingBox);
+  end;
+
+  procedure CreateTrapeze(IsFilled: boolean; const Color: TColor4f);
+  var
+    t: TTrapeze;
+  begin
+    t := TTrapeze.Create(Canvas, RootMapCanvasObject);
+    t.LowerBase := max(30.0, random(70));
+    t.UpperBase := t.LowerBase - 20.0;
+    t.HeightBwBases := t.UpperBase;
+    t.Fill := IsFilled;
+    t.Color := Color;
+    DoSetCanvasObjecPosition(t);
+    t.Angle := vec3(0.0, 0.0, random(360));
+    t.Build;
+    Tree2d.Add(t, t.BoundingBox);
+  end;
+
+  procedure CreateCircule(IsFilled: boolean; const Color: TColor4f);
+  var
+    c: TCircle;
+  begin
+    c := TCircle.Create(Canvas, RootMapCanvasObject);
+    c.Radius := max(10.0, random(25));
+    c.Fill := IsFilled;
+    c.Color := Color;
+    DoSetCanvasObjecPosition(c);
+    c.Build;
+    Tree2d.Add(c, c.BoundingBox);
+  end;
+
+var
+  i: Int32;
+begin
+  RootMapCanvasObject := TRectangle.Create(Canvas, nil);
+  RootMapCanvasObject.Fill := True;
+  RootMapCanvasObject.Size := vec2(csCountStreenInMap * Canvas.Renderer.WindowWidth, csCountStreenInMap * Canvas.Renderer.WindowHeight);
+  RootMapCanvasObject.Color := BS_CL_AQUA;
+  RootMapCanvasObject.Data.Opacity := 0.5;
+  RootMapCanvasObject.Build;
+  RootMapCanvasObject.Position2d := RootMapCanvasObject.Size / -2.0;
+
+  GenerateViewport;
+
+  for i := 0 to csCountPrimitives - 1 do
+  begin
+    case Random(3) of
+      0: CreateRectangle(i mod 2 = 0, vec4(0, random(2), random(2), 1.0));
+      1: CreateTrapeze(i mod 2 = 0, vec4(0, random(2), random(2), 1.0));
+      2: CreateCircule(i mod 2 = 0, vec4(0, random(2), random(2), 1.0));
+    end;
+  end;
+
+  DoSetRenderViewPortPos;
+end;
+
+procedure TBSTestKDTreeIn2d.GenerateViewport;
+var
+  vpCopy: TTrapeze;
+begin
+  ViewPort2d := TTrapeze.Create(Canvas, RootMapCanvasObject);
+  ViewPort2d.LowerBase := 70;
+  ViewPort2d.UpperBase := 200;
+  ViewPort2d.HeightBwBases := 150;
+  ViewPort2d.Fill := true;
+  ViewPort2d.WidthLine := 3;
+  ViewPort2d.Color := BS_CL_WHITE;
+  ViewPort2d.Data.Opacity := 0.5;
+  //ViewPort2d.Angle := vec3(0.0, 0.0, random(360));
+  ViewPort2d.Anchors[TAnchor.aTop] := false;
+  ViewPort2d.Anchors[TAnchor.aLeft] := false;
+  ViewPort2d.Build;
+
+  vpCopy := TTrapeze.Create(Canvas, ViewPort2d);
+  vpCopy.LowerBase := ViewPort2d.LowerBase;
+  vpCopy.UpperBase := ViewPort2d.UpperBase;
+  vpCopy.HeightBwBases := ViewPort2d.HeightBwBases;
+  vpCopy.Fill := false;
+  vpCopy.WidthLine := 3;
+  vpCopy.Color := BS_CL_WHITE;
+  //ViewPort2d.Angle := vec3(0.0, 0.0, random(360));
+  vpCopy.Anchors[TAnchor.aTop] := false;
+  vpCopy.Anchors[TAnchor.aLeft] := false;
+  vpCopy.Build;
+
+
+  DoSetCanvasObjecPosition(ViewPort2d);
+
+  ViewPortAnimRotate := CreateAniFloatLinear;
+  ViewPortAnimRotate.Duration := 5000;
+  ViewPortAnimRotate.Loop := true;
+  //ViewPortAnimRotate.LoopInverse := true;
+  { for max FPS }
+  ViewPortAnimRotate.IntervalUpdate := 0;
+  ViewPortAnimRotateObserver := CreateAniFloatLivearObsrv(ViewPortAnimRotate, OnRotateViewPort);
+
+  ViewPortAnimMove := CreateAniFloatLinear;
+  ViewPortAnimMove.Duration := 5000;
+  ViewPortAnimMove.Loop := true;
+  { for max FPS }
+  ViewPortAnimMove.IntervalUpdate := 0;
+  ViewPortAnimMoveObserver := CreateAniFloatLivearObsrv(ViewPortAnimMove, OnMoveViewPort);
+
+  ViewPortMoveDir := vec2(BS_Sin(ViewPort2d.Angle.z), -BS_Cos(ViewPort2d.Angle.z));
+
+end;
+
+procedure TBSTestKDTreeIn2d.DoSetCanvasObjecPosition(ACanvasObject: TCanvasObject);
+begin
+  ACanvasObject.Position2d := vec2(random(trunc(RootMapCanvasObject.Width)), random(trunc(RootMapCanvasObject.Height)));
+end;
+
+procedure TBSTestKDTreeIn2d.DoSetRenderViewPortPos;
+var
+  pos: TVec3f;
+begin
+  pos := ViewPort2d.Data.AbsolutePosition;
+  Canvas.Renderer.Frustum.Position := vec3(pos.x, pos.y, Canvas.Renderer.Frustum.Position.z);
+  SelectObjects;
+end;
+
+procedure TBSTestKDTreeIn2d.OnResizeViewport(const Data: BResizeEventData);
+begin
+  inherited OnResizeViewport(Data);
+end;
+
+procedure TBSTestKDTreeIn2d.OnKeyDown(const Data: BKeyData);
+begin
+  inherited OnKeyDown(Data);
+  if not ViewPortAnimRotate.IsRun then
+  begin
+    if Data.Key = 37 then
+    begin
+      ViewPortAnimRotate.StartValue := 360 + ViewPort2d.Angle.z;
+      ViewPortAnimRotate.StopValue := ViewPort2d.Angle.z;
+      ViewPortAnimRotate.Run;
+    end else
+    if Data.Key = 39 then
+    begin
+      ViewPortAnimRotate.StartValue := ViewPort2d.Angle.z;
+      ViewPortAnimRotate.StopValue := 360 + ViewPortAnimRotate.StartValue;
+      ViewPortAnimRotate.Run;
+    end;
+  end;
+  if not ViewPortAnimMove.IsRun then
+  begin
+    if Data.Key in [38] then // forward
+    begin
+      ViewPortAnimMove.StartValue := 1.0;
+      ViewPortAnimMove.StopValue := 0;
+      ViewPortAnimMove.Run;
+    end else
+    if Data.Key in [40] then // backward
+    begin
+      ViewPortAnimMove.StartValue := -1.0;
+      ViewPortAnimMove.StopValue := 0;
+      ViewPortAnimMove.Run;
+    end;
+  end;
+end;
+
+procedure TBSTestKDTreeIn2d.OnKeyUp(const Data: BKeyData);
+begin
+  inherited OnKeyUp(Data);
+  if (Data.Key in [37, 39]) and ViewPortAnimRotate.IsRun then
+    ViewPortAnimRotate.Stop;
+  if (Data.Key in [38, 40]) and ViewPortAnimMove.IsRun then
+    ViewPortAnimMove.Stop;
+end;
+
+procedure TBSTestKDTreeIn2d.OnRotateViewPort(const AValue: BSFloat);
+begin
+  ViewPort2d.Angle := vec3(0.0, 0.0, AValue);
+  ViewPortMoveDir := vec2(BS_Sin(ViewPort2d.Angle.z), -BS_Cos(ViewPort2d.Angle.z));
+end;
+
+procedure TBSTestKDTreeIn2d.OnMoveViewPort(const AValue: BSFloat);
+const
+  SPEED = 10;
+begin
+  ViewPort2d.Position2d := ViewPort2d.Position2d + ViewPortMoveDir * ViewPortAnimMove.StartValue * SPEED;
+  DoSetRenderViewPortPos;
+end;
+
+constructor TBSTestKDTreeIn2d.Create(ARenderer: TBlackSharkRenderer);
+begin
+  inherited Create(ARenderer);
+  Canvas := TBCanvas.Create(Renderer, Self);
+  Canvas.StickOnScreen := false;
+  Tree2d := T2DTree<TCanvasObject>.Create;
+  OriginalColors := THashTable<Pointer, TColor4f>.Create;
+end;
+
+destructor TBSTestKDTreeIn2d.Destroy;
+begin
+  Tree2d.Free;
+  Canvas.Free;
+  OriginalColors.Free;
+  inherited Destroy;
+end;
+
+function TBSTestKDTreeIn2d.Run: boolean;
+begin
+  GenerateScene;
+  Result := true;
+end;
+
+procedure TBSTestKDTreeIn2d.SelectObjects;
+var
+  i: Integer;
+  co: TCanvasObject;
+begin
+  if Assigned(Selected) then
+  begin
+    for i := 0 to Selected.Count - 1 do
+    begin
+      co := Selected.Items[i];
+      if co.Color = BS_CL_RED then
+        co.Color := OriginalColors.Items[co];
+    end;
+  end;
+  OriginalColors.Clear();
+  Selected := Tree2d.Select(ViewPort2d.BoundingBox);
+  for i := 0 to Selected.Count - 1 do
+  begin
+    co := Selected.Items[i];
+    if ViewPort2d.Intersects(co) then
+    begin
+      OriginalColors.Items[co] := co.Color;
+      co.Color := BS_CL_RED;
+    end;
+  end;
+end;
+
+class function TBSTestKDTreeIn2d.TestName: string;
+begin
+  Result := 'KDTree test in 2d';
+end;
+
+{ TBSTestKDTreeIn1d }
+
+constructor TBSTestKDTreeIn1d.Create(ARenderer: TBlackSharkRenderer);
+begin
+  inherited Create(ARenderer);
+  Canvas := TBCanvas.Create(Renderer, Self);
+  Canvas.StickOnScreen := false;
+  CanvasBillboard := TBCanvas.Create(Renderer, Self);
+  Tree1d := T1DTree<T1dLine>.Create;
+  OriginalColors := THashTable<Pointer, TColor4f>.Create(GetHashBlackSharkPointer, PtrCmpBool);
+  MObjectEnterGroup := BObserversGroup<BMouseData>.Create(OnMouseObjectEnter);
+  MObjectLeaveGroup := BObserversGroup<BMouseData>.Create(OnMouseObjectLeave);
+  Hint := TBlackSharkHint.Create(Canvas);
+  Hint.Text := '';
+  HintPosViewport := TBlackSharkHint.Create(CanvasBillboard);
+  HintPosViewport.Position2d := vec2(10, 50.0);
+  Selected := TCanvasText.Create(CanvasBillboard, nil);
+  Selected.Position2d := vec2(10, 100);
+  btnSelect := TBButton.Create(CanvasBillboard);
+  btnSelect.Position2d := vec2(10, 170);
+  btnSelect.Caption := 'Select';
+  BtnSelectClickObserver := btnSelect.OnClickEvent.CreateObserver(OnClickButtonSelect);
+end;
+
+destructor TBSTestKDTreeIn1d.Destroy;
+begin
+  MObjectEnterGroup.Free;
+  MObjectLeaveGroup.Free;
+  Tree1d.Free;
+  Hint.Free;
+  HintPosViewport.Free;
+  btnSelect.Free;
+  Canvas.Free;
+  CanvasBillboard.Free;
+  OriginalColors.Free;
+  inherited Destroy;
+end;
+
+function TBSTestKDTreeIn1d.Run: boolean;
+begin
+  FMap1d := TLine.Create(Canvas, nil);
+  FMap1d.Color := BS_CL_AQUA;
+  FMap1d.Data.Opacity := 0.0;
+  FMap1d.Length := csCountScreensInMap * Canvas.Renderer.WindowHeight;
+  FMap1d.WidthLine := 5;
+  FMap1d.Build;
+  FMap1d.Position2d := vec2(Canvas.Renderer.WindowWidth / 2.0, -(FMap1d.Length - Canvas.Renderer.WindowHeight) / 2.0);
+  FViewPort1d := TLine.Create(Canvas, FMap1d);
+  FViewPort1d.Length := 200;
+  FViewPort1d.WidthLine := 30;
+  FViewPort1d.Data.Opacity := 0.2;
+  FViewPort1d.Color := BS_CL_RED;
+  FViewPort1d.Build;
+  FViewPort1d.Position2d := vec2(-(FViewPort1d.WidthLine - FMap1d.WidthLine) / 2.0, (FMap1d.Length - FViewPort1d.Length) / 2.0);
+
+  ViewPortAnimMove := CreateAniFloatLinear;
+  ViewPortAnimMove.Duration := 5000;
+  ViewPortAnimMove.Loop := true;
+  { for max FPS }
+  ViewPortAnimMove.IntervalUpdate := 0;
+  ViewPortAnimMoveObserver := CreateAniFloatLivearObsrv(ViewPortAnimMove, OnMoveViewPort);
+
+  //ViewPortMoveDir := vec2(BS_Sin(ViewPort2d.Angle.z), -BS_Cos(ViewPort2d.Angle.z));
+
+
+  //DoSetRenderViewPortPos;
+  GenerateObjects;
+  SelectObjects;
+  UpdateViewportHint;
+  Result := true;
+end;
+
+procedure TBSTestKDTreeIn1d.DoSetRenderViewPortPos;
+var
+  pos: TVec3f;
+begin
+  pos := FViewPort1d.Data.AbsolutePosition;
+  Canvas.Renderer.Frustum.Position := vec3(pos.x, pos.y, Canvas.Renderer.Frustum.Position.z);
+end;
+
+function TBSTestKDTreeIn1d.DoSetCanvasObjecPosition: TVec2f;
+begin
+  Result := vec2(0.0, random(trunc(FMap1d.Height)));
+end;
+
+procedure TBSTestKDTreeIn1d.OnMoveViewPort(const AValue: BSFloat);
+const
+  SPEED = 10;
+begin
+
+  FViewPort1d.Position2d := FViewPort1d.Position2d + vec2(0.0, ViewPortAnimMove.StartValue * SPEED);
+  DoSetRenderViewPortPos;
+  SelectObjects;
+  UpdateViewportHint;
+end;
+
+procedure TBSTestKDTreeIn1d.GenerateObjects;
+
+  procedure CreateLineObject2(len: bsfloat; const Pos: TVec2f; const Color: TColor4f);
+  var
+    l: T1dLine;
+  begin
+    l := T1dLine.Create(Canvas, FMap1d);
+    l.WidthLine := 3.0;
+    l.Length := len;
+    l.Color := Color;
+    l.Build;
+    l.Position2d := vec2(0.0, random(trunc(FMap1d.Height))); //Pos;
+    MObjectEnterGroup.CreateObserver(l.Data.EventMouseEnter);
+    MObjectLeaveGroup.CreateObserver(l.Data.EventMouseLeave);
+    l.Data.TagPtr := l;
+    l.V := vec2(l.Position2d.y, l.Position2d.y + l.Length);
+    Tree1d.Add(l, @l.V);
+  end;
+
+  procedure CreateLineObject(const Color: TColor4f);
+  begin
+    CreateLineObject2(max(10.0, random(70)), DoSetCanvasObjecPosition, Color);
+  end;
+
+var
+  i: int32;
+begin
+  Randomize;
+  for i := 0 to csCountPrimitives - 1 do
+  begin
+    CreateLineObject(vec4(random(2), random(2), random(2), 1.0));
+  end;
+end;
+
+procedure TBSTestKDTreeIn1d.SelectObjects;
+var
+  i: Integer;
+  co: T1dLine;
+  v: TVec2d;
+begin
+  if Assigned(ListResult) then
+    for i := 0 to ListResult.Count - 1 do
+    begin
+      co := ListResult.Items[i];
+      co.Color := OriginalColors.Items[co];
+    end;
+  OriginalColors.Clear();
+  v := vec2(FViewPort1d.Position2d.y, FViewPort1d.Position2d.y + FViewPort1d.Length);
+  ListResult := Tree1d.Select(@v);
+  Selected.Text := 'Selected: ' + IntToStr(ListResult.Count) + '; Iteration: ' + {$ifdef DEBUG}IntToStr(Tree1d.SelectIteration){$else} ', unknown, debug off' {$endif};
+  for i := 0 to ListResult.Count - 1 do
+  begin
+    co := ListResult.Items[i];
+    OriginalColors.Items[co] := co.Color;
+
+    co.Color := BS_CL_ORANGE_2;
+  end;
+end;
+
+procedure TBSTestKDTreeIn1d.UpdateViewportHint;
+begin
+  HintPosViewport.Position2d := vec2(10, 50.0);
+  HintPosViewport.Text := 'Objects: ' + IntToStr(Tree1d.Count) + '; VP pos: ' + IntToStr(trunc(FViewPort1d.Position2d.y)) + ', ' + IntToStr(trunc(FViewPort1d.Position2d.y + FViewPort1d.Height));
+end;
+
+procedure TBSTestKDTreeIn1d.OnMouseObjectEnter(const AData: BMouseData);
+var
+  l: TLine;
+  v: TVec2d;
+  List: TListVec<T1dLine>;
+begin
+  l := TLine(PRendererGraphicInstance(AData.BaseHeader.Instance).Instance.Owner.TagPtr);
+  v := vec2d(AData.Y, AData.Y);
+  List := Tree1d.Select(@V);
+  if (List.Count = 0) or (List.Items[0] <> l) then
+  begin
+    Hint.Text := 'Error: ';
+    Hint.Color := TGuiColors.Red;
+  end else
+  begin
+    Hint.Text := 'min = ' + inttostr(trunc(l.Position2d.y)) + ', max = ' + inttostr(trunc(l.Position2d.y + l.Length));
+    Hint.Color := TGuiColors.Green;
+  end;
+  Hint.Position2d := l.AbsolutePosition2d + vec2(10, 0.0);
+end;
+
+procedure TBSTestKDTreeIn1d.OnMouseObjectLeave(const AData: BMouseData);
+begin
+  //Hint.Visible := false;
+end;
+
+procedure TBSTestKDTreeIn1d.OnClickButtonSelect(const AData: BMouseData);
+begin
+  SelectObjects;
+end;
+
+procedure TBSTestKDTreeIn1d.OnKeyDown(const Data: BKeyData);
+begin
+  inherited OnKeyDown(Data);
+  if not ViewPortAnimMove.IsRun then
+  begin
+    if Data.Key in [38] then // forward
+    begin
+      ViewPortAnimMove.StartValue := -1.0;
+      ViewPortAnimMove.StopValue := 0;
+      ViewPortAnimMove.Run;
+    end else
+    if Data.Key in [40] then // backward
+    begin
+      ViewPortAnimMove.StartValue := 1.0;
+      ViewPortAnimMove.StopValue := 0;
+      ViewPortAnimMove.Run;
+    end;
+  end;
+end;
+
+procedure TBSTestKDTreeIn1d.OnKeyUp(const Data: BKeyData);
+begin
+  inherited OnKeyUp(Data);
+  if (Data.Key in [38, 40]) and ViewPortAnimMove.IsRun then
+    ViewPortAnimMove.Stop;
+end;
+
+class function TBSTestKDTreeIn1d.TestName: string;
+begin
+  Result := 'KDTree test in 1d';
 end;
 
 initialization
 
   RegisterTest(TBSTestScrollBoxSpaceTree);
   RegisterTest(TBSTestSceneKDTree);
+  RegisterTest(TBSTestKDTreeIn2d);
+  RegisterTest(TBSTestKDTreeIn1d);
 
 end.

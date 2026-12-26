@@ -1,4 +1,4 @@
-{
+﻿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -909,7 +909,7 @@ begin
 
     end else
     if Assigned(cell) then
-      UpdatePosition(cell, index) // update position on case of horizontal scrolling
+      UpdatePosition(cell, index) // update position in case of horizontal scrolling
     else
       DoCreateCell(index);
 
@@ -1235,7 +1235,7 @@ begin
   FBody.Fill := true;
   FBody.Data.DragResolve := false;
   FBody.Data.SelectResolve := false;
-  FBody.Data.BanDraw := true;
+  FBody.Data.PersistenceVisibility := pvAlwaysInvisible;
   FBody.Data.Opacity := 0.0;
   // set over grid
   FBody.Layer2d := 2;
@@ -1289,7 +1289,7 @@ begin
 
   //ChangeAniStopValues(false);
   AnimationEnter.Run;
-  FBody.Data.BanDraw := false;
+  FBody.Data.PersistenceVisibility := pvNone;
   if Assigned(FOnMouseEnter) then
     FOnMouseEnter(Self, AData);
 end;
@@ -1306,7 +1306,7 @@ begin
   AnimationEnter.StartValue := FBody.Data.Opacity;
   AnimationEnter.StopValue := int32(CellState)*0.2;
   AnimationEnter.Run;
-  FBody.Data.BanDraw := true;
+  FBody.Data.PersistenceVisibility := pvAlwaysInvisible;
   if Assigned(FOnMouseLeave) then
     FOnMouseLeave(Self, AData);
 end;

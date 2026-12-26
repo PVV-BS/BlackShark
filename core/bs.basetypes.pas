@@ -1,4 +1,4 @@
-{
+ï»¿{
 -- Begin License block --
   
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
@@ -7,7 +7,7 @@
 "Library" in the file "License(LGPL).txt" included in this distribution). 
 The Library is free software.
 
-  Last revised June, 2022
+  Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
 used, modified, and distributed under the terms of the project license 
@@ -214,6 +214,7 @@ type
     class operator Divide   (const v: TVec2i; const k: BSFloat): TVec2i; inline;
     class operator Equal    (const v1, v2: TVec2i): boolean; inline;
     class operator Implicit (const v: TVec2f): TVec2i; inline;
+    class operator Implicit (const v: TVec2i): TVec2d; inline;
     class operator Implicit (const v: TVec2i): TVec2f; inline;
     class operator Implicit (const v: TVec2i64): TVec2i; inline;
     case int8 of
@@ -281,6 +282,7 @@ type
   TPlane = TVec4f;
 
   PVec2f = ^TVec2f;
+  PVec2d = ^TVec2d;
   PVec3f = ^TVec3f;
   PVec4f = ^TVec4f;
   PVec2i = ^TVec2i;
@@ -430,6 +432,12 @@ type
 
   TDimension = Int8;
 
+  { for 1024 Dimensions }
+
+  TKDVector = array[0..1023] of double;
+  PKDVector = ^TKDVector;
+  PKDMinMax = PKDVector;
+
   TInterpolateSpline = (isNone, isBezier, isCubic, isCubicHermite);
 
   { TBox3f }
@@ -454,6 +462,7 @@ type
     IsPoint: boolean;
     TagPtr: Pointer;
     class operator Explicit (const B: TBox3d): TBox3f; inline;
+    class operator Implicit (const B: TBox3f): TBox3d; inline;
     case byte of
     0: (V0, V1, Middle: TVec3d);
     3: (x_min, y_min, z_min, x_max, y_max, z_max, x_mid, y_mid, z_mid: double);
@@ -466,6 +475,8 @@ type
     case byte of
     0: (Min, Max, Mid: TVec2d);
   end;
+
+  PBox2d = ^TBox2d;
 
   TCollisionObjects = (coInside, coOutside, coIntersect);
 
@@ -612,7 +623,7 @@ const
   BS_CL_MSVS_BORDER           : TColor4f = (x:45/255; y:45/255; z:45/255; a:1.0);
 
   { create array colors for allow enumerating;
-    delphi compiler do not alow to fill array defined above constants, therefor
+    the Delphi compiler does not allow to fill array defined above constants, therefore
     fills again by digits }
   TBSColorsSet: array[TBSColors] of TColor4f =
    ((x:0.0; y:0.0; z:0.0; a:1.0), // BS_CL_BLACK,
@@ -671,7 +682,7 @@ type
 
   { for simple types operators }
 
-  { so Delphi do not support templates, therefor define methods for math
+  { so Delphi does not support templates, therefore define methods for math
     operations }
 
   TComparatorFunc<T> = function (const Value1, Value2: T): int8;
@@ -873,7 +884,6 @@ type
   function Plane(const Triangle: TTriangle3f): TVec4f; overload; inline;
   { for calculate discance to plane need normalize }
   function PlaneNormalize(const p1, p2, p3: TVec3f): TVec4f; overload; inline;
-  //function PlaneNormalize(const Triangle: PTriangle3f): TVec4f; overload; inline;
   function PlaneCrossProduct(const Plane1, Plane2, Plane3: TVec4f; out Intersect: boolean): TVec3f; overload; inline;
   function PlaneCrossProduct(const Plane: TVec4f; const OriginVector: TVec3f;
     const DirNormal: TVec3f; out Intersect: boolean; out Distance: BSFloat): TVec3f; overload; inline;
@@ -908,7 +918,7 @@ type
   function Vec3(x, y, z: BSFloat): TVec3f; overload; inline;
   function Vec3(x, y, z: BSInt): TVec3i; overload; inline;
   function Vec3(x, y, z: byte): TVec3b; overload; inline;
-  { compiler do not see differnt b/w Vec3(x, y, z: BSFloat), therefor define
+  { compiler does not see difference between Vec3(x, y, z: BSFloat), therefore define
     an explicit method }
   function Vec3d(x, y, z: double): TVec3d; overload; inline;
   function Vec4(x, y, z, w: BSFloat): TVec4f; overload; inline;
@@ -921,6 +931,8 @@ type
   function Vec4d(x, y, z, w: Double): TVec4d; overload; inline;
 
   function Box2Collision(const Box1, Box2: TBox2d): boolean; overload; inline;
+  function Box2(const MinX, MinY, MaxX, MaxY: double): TBox2d; overload; inline;
+  function Box2(const Position: TVec2d; const Width, Height: double): TBox2d; overload; inline;
   function Box3(const MinV, MaxV: TVec3f): TBox3f; overload; inline;
   function Box3(const MinV, MaxV: TVec3d): TBox3d; overload; inline;
   function Box3(const Rect: TRectBSf): TBox3f; overload; inline;
@@ -1012,9 +1024,12 @@ const
   function ColorByteToFloat(const v: uint32; ResetAlpha: boolean = false): TColor4f; inline; overload;
   function Color4f(r, g, b, a: byte): TColor4f; overload; inline;
   function Color4f(r, g, b, a: BSFloat): TColor4f; overload; inline;
+  function ColorInc(const Color: TColor4f; K: BSFloat): TColor4f; inline;
+  function ColorDec(const Color: TColor4f; K: BSFloat): TColor4f; inline;
 
   function RectBS(Left, Top, Width, Height: BSFloat): TRectBSf; overload; inline;
-  function RectBSd(Left, Top, Width, Height: double): TRectBSd; inline;
+  function RectBSd(Left, Top, Width, Height: double): TRectBSd; overload; inline;
+  function RectBSd(const LeftTop, Size: TVec2d): TRectBSd; overload; inline;
   function RectBS(LeftTop: TVec2f; Width, Height: BSFloat): TRectBSf; overload; inline;
   function RectBS(LeftTop, Size: TVec2f): TRectBSf; overload; inline;
   function RectBS(Left, Top, Width, Height: int64): TRectBSi64; overload; inline;
@@ -1025,6 +1040,7 @@ const
   function RectIntersect(const Rect1, Rect2: TRectBSf): boolean; overload; inline;
   function RectIntersect(const Rect1, Rect2: TRectBSi64): boolean; overload; inline;
   function RectIntersect(const Rect1, Rect2: TRectBSd): boolean; overload; inline;
+  function RectIntersect(const Rect1: TRectBSf; const Rect2: TRectBSd): boolean; overload; inline;
   function RectContains(const RectContainsing, RectContainsed: TRectBSi): boolean; overload; inline;
   function RectContains(const RectContainsing, RectContainsed: TRectBSf): boolean; overload; inline;
   function RectContains(const RectContainsing: TRectBSf; Contained: TVec2f): boolean; overload; inline;
@@ -1063,7 +1079,7 @@ const
   function Vertex(const Point: TVec3f; const UV: TVec2f): TVertexPT; overload; inline;
 
   { Translate color RGB to HLS: hue, lightness (intensity), saturation;
-    òîí, ÿðêîñòü, íàñûùåííîñòü (êîíòðàñò) }
+    Ñ‚Ð¾Ð½, ÑÑ€ÐºÐ¾ÑÑ‚ÑŒ, Ð½Ð°ÑÑ‹Ñ‰ÐµÐ½Ð½Ð¾ÑÑ‚ÑŒ (ÐºÐ¾Ð½Ñ‚Ñ€Ð°ÑÑ‚) }
   function RGBtoHLS(const RGB: TVec3f): TVec3f;
   { Translate color HLS to RGB }
   function HLStoRGB(const HLS: TVec3f): TVec3f;
@@ -1352,6 +1368,22 @@ begin
   Result.a := a * ONE_OF_256;
 end;
 
+function ColorInc(const Color: TColor4f; K: BSFloat): TColor4f;
+begin
+  Result.r := bs.math.Min(1.0, Color.r + k);
+  Result.g := bs.math.Min(1.0, Color.g + k);
+  Result.b := bs.math.Min(1.0, Color.b + k);
+  Result.a := Color.a;
+end;
+
+function ColorDec(const Color: TColor4f; K: BSFloat): TColor4f;
+begin
+  Result.r := bs.math.Max(0.0, Color.r - k);
+  Result.g := bs.math.Max(0.0, Color.g - k);
+  Result.b := bs.math.Max(0.0, Color.b - k);
+  Result.a := Color.a;
+end;
+
 function Color4f(r, g, b, a: BSFloat): TColor4f;
 begin
   Result.r := r;
@@ -1509,6 +1541,12 @@ end;
 class operator TVec2i.Equal (const v1, v2: TVec2i): boolean;
 begin
   Result := (v1.x = v2.x) and (v1.y = v2.y);
+end;
+
+class operator TVec2i.Implicit(const v: TVec2i): TVec2d;
+begin
+  Result.x := v.x;
+  Result.y := v.y;
 end;
 
 class operator TVec2i.Implicit(const v: TVec2f): TVec2i;
@@ -2178,7 +2216,7 @@ begin
   Result.w := Round(v.w * Precition) / Precition;
 end;
 
-// Cross product/âåêòîðíîå ïðîèçâåäåíèå
+// Cross product/Ð²ÐµÐºÑ‚Ð¾Ñ€Ð½Ð¾Ðµ Ð¿Ñ€Ð¾Ð¸Ð·Ð²ÐµÐ´ÐµÐ½Ð¸Ðµ
 function VecCross(const u, v: TVec3f): TVec3f;
 begin
   Result.x := u.y*v.z - u.z*v.y;
@@ -2207,7 +2245,7 @@ begin
   Result := u.x * v.x + u.y * v.y;
 end;
 
-// dot product/ñêàëÿðíîå ïðîèçâåäåíèå
+// dot product/ÑÐºÐ°Ð»ÑÑ€Ð½Ð¾Ðµ Ð¿Ñ€Ð¾Ð¸Ð·Ð²ÐµÐ´ÐµÐ½Ð¸Ðµ
 function VecDot(const u, v: TVec3f): BSFloat;
 begin
   Result := u.x * v.x + u.y * v.y + u.z * v.z;
@@ -2537,12 +2575,10 @@ function PlaneCrossProduct(const Plane: TVec4f; const OriginVector: TVec3f;
   const DirNormal: TVec3f; out Intersect: boolean; out Distance: BSFloat
   ): TVec3f;
 var
-  v: TVec3f;
   cos, l: BSFloat;
 begin
-  v := TVec3f(Plane);
-  cos := VecDot(v, DirNormal);
-  Intersect := abs(cos) > EPSILON;
+  cos := VecDot(TVec3f(Plane), DirNormal);
+  Intersect := cos > EPSILON;
   if Intersect then
   begin
     Distance := PlaneDotProduct(Plane, OriginVector);
@@ -2915,6 +2951,12 @@ begin
   Result.Height := Height;
 end;
 
+function RectBSd(const LeftTop, Size: TVec2d): TRectBSd;
+begin
+  Result.Position := LeftTop;
+  Result.Size := Size;
+end;
+
 function RectBSd(Left, Top, Width, Height: double): TRectBSd;
 begin
   Result.Left := Left;
@@ -2997,6 +3039,13 @@ begin
 end;
 
 function RectIntersect(const Rect1, Rect2: TRectBSd): boolean;
+begin
+  Result :=
+    (not ((Rect1.x + Rect1.Width < Rect2.x) or (Rect2.x + Rect2.Width < Rect1.x))) and
+    (not ((Rect1.y + Rect1.Height < Rect2.y) or (Rect2.y + Rect2.Height < Rect1.y)));
+end;
+
+function RectIntersect(const Rect1: TRectBSf; const Rect2: TRectBSd): boolean;
 begin
   Result :=
     (not ((Rect1.x + Rect1.Width < Rect2.x) or (Rect2.x + Rect2.Width < Rect1.x))) and
@@ -4008,67 +4057,56 @@ begin
 end;
 
 function Box2Collision(const Box1, Box2: TBox2d): boolean;
-{var
-  _max, _min: double;  }
+var
+  _max, _min: double;
 begin
-  {_min := bs.math.Max(Box1.Min.x, Box2.Min.x);
+  _min := bs.math.Max(Box1.Min.x, Box2.Min.x);
   _max := bs.math.Min(Box1.Max.x, Box2.Max.x);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
   _min := bs.math.Max(Box1.Min.y, Box2.Min.y);
   _max := bs.math.Min(Box1.Max.y, Box2.Max.y);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
-  Result := true;  }
-  Result :=
-    (not ((Box1.Max.x < Box2.Min.x) or (Box2.Max.x < Box1.Min.x))) and
-    (not ((Box1.Max.y < Box2.Min.y) or (Box2.Max.y < Box1.Min.y)));
+  Result := true;
 end;
 
 function Box3Collision(const Box1, Box2: TBox3f): boolean;
-{var
-  _max, _min: double;}
+var
+  _max, _min: double;
 begin
-  {_min := bs.math.Max(Box1.Min.x, Box2.Min.x);
+  _min := bs.math.Max(Box1.Min.x, Box2.Min.x);
   _max := bs.math.Min(Box1.Max.x, Box2.Max.x);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
   _min := bs.math.Max(Box1.Min.y, Box2.Min.y);
   _max := bs.math.Min(Box1.Max.y, Box2.Max.y);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
   _min := bs.math.Max(Box1.Min.z, Box2.Min.z);
   _max := bs.math.Min(Box1.Max.z, Box2.Max.z);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
-  Result := true;   }
-  Result :=
-    (not ((Box1.x_max < Box2.x_min) or (Box2.x_max < Box1.x_min))) and
-    (not ((Box1.y_max < Box2.y_min) or (Box2.y_max < Box1.y_min))) and
-    (not ((Box1.z_max < Box2.z_min) or (Box2.z_max < Box1.z_min)));
+  Result := true;
 end;
 
 function Box3Collision(const Box1, Box2: TBox3d): boolean;
-{var
-  _max, _min: double;     }
+var
+  _max, _min: double;
 begin
-  {_min := bs.math.Max(Box1.Min.x, Box2.Min.x);
+  _min := bs.math.Max(Box1.Min.x, Box2.Min.x);
   _max := bs.math.Min(Box1.Max.x, Box2.Max.x);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
   _min := bs.math.Max(Box1.Min.y, Box2.Min.y);
   _max := bs.math.Min(Box1.Max.y, Box2.Max.y);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
   _min := bs.math.Max(Box1.Min.z, Box2.Min.z);
   _max := bs.math.Min(Box1.Max.z, Box2.Max.z);
-  if (_min >= _max) then
+  if (_min > _max) then
     exit(false);
-  Result := true;  }
-  Result :=
-    (not ((Box1.x_max < Box2.x_min) or (Box2.x_max < Box1.x_min))) and
-    (not ((Box1.y_max < Box2.y_min) or (Box2.y_max < Box1.y_min))) and
-    (not ((Box1.z_max < Box2.z_min) or (Box2.z_max < Box1.z_min)));
+  Result := true;
 end;
 
 function Box3Inside(const Box, BoxInside: TBox3f): boolean;
@@ -4536,6 +4574,19 @@ begin
     swap(Min.y, Max.y);
   if Min.z > Max.z then
     swap(Min.z, Max.z);
+end;
+
+function Box2(const MinX, MinY, MaxX, MaxY: double): TBox2d;
+begin
+  Result.Min := vec2(MinX, MinY);
+  Result.Max := vec2(MaxX, MaxY);
+  Result.Mid := vec2((MinX + MaxX)*0.5, (MinY + MaxY)*0.5);
+end;
+
+function Box2(const Position: TVec2d; const Width, Height: double): TBox2d;
+begin
+  Result.Min := Position;
+  Result.Max := vec2(Position.x + Width, Position.y + Height);
 end;
 
 function Box3(const MinV, MaxV: TVec3f): TBox3f;
@@ -5192,6 +5243,14 @@ begin
   Result.Max := TVec3f(B.Max);
   Result.Mid := TVec3f(B.Mid);
   Result.IsPoint := B.IsPoint;
+end;
+
+class operator TBox3d.Implicit(const B: TBox3f): TBox3d;
+begin
+  Result.IsPoint := B.IsPoint;
+  Result.Min := B.Min;
+  Result.Max := B.Max;
+  Result.Middle := B.Middle;
 end;
 
 { TColor4f }

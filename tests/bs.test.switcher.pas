@@ -11,6 +11,7 @@ implementation
 uses
     bs.test.canvas
   , bs.test.canvas.map
+  , bs.test.canvas.map.wide
   , bs.test.canvas.primitives
   , bs.test.font
   , bs.test.tesselator
@@ -25,7 +26,7 @@ uses
   ;
 
 initialization
-  { uncomment a need class test for available select in combobox }
+  { uncomment a need class test to register it }
 
   //RegisterTest(TBSTestResample);
 
@@ -61,7 +62,7 @@ initialization
   RegisterTest(TBSTestSelector);
   RegisterTest(TBSTestRotor);
   RegisterTest(TBSTestHint);
-  //RegisterTest(TBSTestMemo);
+  RegisterTest(TBSTestMemo);
   RegisterTest(TBSTestObjectInspector);
   RegisterTest(TBSTestWindows);
 
@@ -76,6 +77,8 @@ initialization
     RegisterTest(TBSTestTrueTypeFont);
     //RegisterTest(TBSTestTrueTypeSmiles);
     RegisterTest(TBSTestCanvasMap);
+    RegisterTest(TBSTest2dMap);
+    RegisterTest(TBSTest2dMapWide);
     RegisterTest(TBSTestCanvasLines);
 
   { Animation }
