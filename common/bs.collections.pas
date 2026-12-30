@@ -139,8 +139,8 @@ private
   function GetItemListFirst: PListItem;
   function GetItemListLast: PListItem;
   procedure SetCursor(const Value: int32);
-    function GetItem(Index: int32): T;
-    procedure SetItem(Index: int32; const Value: T);
+  function GetItem(Index: int32): T;
+  procedure SetItem(Index: int32; const Value: T);
 public
   destructor Destroy; override;
   procedure Clear;
@@ -148,7 +148,7 @@ public
   function PushToEnd(const Item: T): PListItem;
   function InsertAfter(const Item: T; After: PListItem): PListItem;
   function InsertBefor(const Item: T; Befor: PListItem): PListItem;
-  function Remove(var Item: PListItem; FreeItem: boolean = true): PListItem; //overload;
+  function Remove(var Item: PListItem): PListItem;
   function Pop: T;
   function PopBegin: T;
   { Reads a value from current position cursor }
@@ -635,6 +635,7 @@ public
   //function Delete(const Key: K): boolean; virtual; abstract;
   function Exists(const Key: K): boolean;
   function Find(const Key: K; out Value: V): boolean; overload;
+  procedure Select(Node: Pointer; out Key: K); overload;
   procedure Select(Node: Pointer; out Left, Right: Pointer; out Key: K; out Value: S; out Balance: int8); overload;
   procedure Select(Node: Pointer; out Left, Right: Pointer; out Key: K; out Value: S); overload;
   procedure Select(const KeyLeftBoundary, KeyRightBoundary: K; Values: TListVec<V>); overload;
@@ -1925,7 +1926,6 @@ begin
   end else
   begin
     new(Result);
-    //Result.Owner := self;
   end;
 end;
 
@@ -1995,7 +1995,8 @@ begin
   Result := GetFreeItem;
   Result.Item := Item;
   if FFirst.Next <> nil then
-    FFirst.Next^.Prev := Result else
+    FFirst.Next^.Prev := Result
+  else
     FLast := Result;
   Result^.Next := FFirst.Next;
   Result^.Prev := nil;
@@ -2028,7 +2029,7 @@ begin
   end;
 end;
 
-function TListDual<T>.Remove(var Item: PListItem; FreeItem: boolean): PListItem;
+function TListDual<T>.Remove(var Item: PListItem): PListItem;
 begin
   if (Item = nil) or (FCount = 0) then
     exit(nil);
@@ -2050,11 +2051,8 @@ begin
   { useful if save managed types }
   Item.Item := DefaultT;
 
-  if FreeItem then
-  begin
-    Item.Next := FreeItems;
-    FreeItems := Item;
-  end;
+  Item.Next := FreeItems;
+  FreeItems := Item;
 
   Item := nil;
 end;
@@ -3717,6 +3715,11 @@ begin
     Value := node.Value;
 end;
 
+procedure TAvlTree<K, V, S>.Select(Node: Pointer; out Key: K);
+begin
+  Key := TAvlTree<K, V, S>.PAvlTreeNode(Node).Key;
+end;
+
 procedure TAvlTree<K, V, S>.Select(Node: Pointer; out Left, Right: Pointer; out Key: K; out Value: S; out Balance: int8);
 var
   n: TAvlTree<K, V, S>.PAvlTreeNode;
@@ -3820,7 +3823,6 @@ begin
   begin
     DoOnDeleteValue(node.Value);
     DoDelete(node, FStackSearch);
-    dec(FCount);
   end;
 end;
 
