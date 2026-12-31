@@ -150,7 +150,6 @@ type
   protected
     function GetOwner: TGUIProperties; override;
     procedure MouseDown(const AData: BMouseData); virtual;
-    // it is assigned if Visible is true only
   public
     constructor Create(AOwner: IColumnPresentor; AParent: TCanvasObject);
     destructor Destroy; override;

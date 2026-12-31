@@ -26,7 +26,7 @@ uses
   ;
 
 initialization
-  { uncomment a need class test to register it }
+  { uncomment the required test class to register it }
 
   //RegisterTest(TBSTestResample);
 

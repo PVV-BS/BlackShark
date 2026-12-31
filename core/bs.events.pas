@@ -45,7 +45,7 @@ uses
 type
 
   BData = record
-    Instance: Pointer; // it is usually a source of event (PGraphicInstance, PRendererGraphicInstance, TGraphicObject...)
+    Instance: Pointer; // it is usually a source of the event TGraphicObject
   end;
 
   TBSShiftState = TShiftState;
@@ -329,7 +329,7 @@ type
   public
     constructor Create(ThreadContext: TBThread);
     { when task destroy it checks if is it runnded and stop if so,
-      how but despite you must youself stop task in your threadcontext }
+      how but despite you must yourself stop task in your threadcontext }
     destructor Destroy; override;
     procedure Run; virtual;
     procedure Stop; virtual;

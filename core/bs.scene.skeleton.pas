@@ -594,7 +594,7 @@ begin
     FSkinShaderAnim := FSkin.Shader;
     if not Assigned(FSkinShaderAnim) then
       exit;
-    FSkin.DrawInstance := FSkinDrawInstanceMethod;
+    FSkin.Draw := FSkinDrawInstanceMethod;
     FSkin.Shader := FSkinShaderAnim;
     FSkinShaderAnim := nil;
     FSkin.Mesh.DeleteComponent(vcWeights);
@@ -697,7 +697,7 @@ begin
   FSkin := Value;
   if Assigned(FSkin) then
   begin
-    FSkinDrawInstanceMethod := FSkin.DrawInstance;
+    FSkinDrawInstanceMethod := FSkin.Draw;
     FSkinCenterOffset := FSkin.Position;
     FSkin.Position := FPosition;
     FSkin.Owner := Self;
@@ -789,11 +789,11 @@ begin
 
   FGraphicObject.DrawAsTransparent := true;
 
-  // vertexes
+  // vertices
   FGraphicObject.Mesh.AddVertex(vec3(0.0, len, 0.0)); // top             0
   FGraphicObject.Mesh.AddVertex(vec3(0.0, 0.0, 0.0)); // bottom          1
 
-  // vertexes bevel level
+  // vertices bevel level
   FGraphicObject.Mesh.AddVertex(vec3( wide_half, bevel,  wide_half)); // 2
   FGraphicObject.Mesh.AddVertex(vec3(-wide_half, bevel,  wide_half)); // 3
   FGraphicObject.Mesh.AddVertex(vec3(-wide_half, bevel, -wide_half)); // 4

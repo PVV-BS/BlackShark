@@ -101,7 +101,7 @@ begin
   AnimLabel.Position2d := vec2(AnimationsCombo.Position2d.x, AnimationsCombo.Position2d.y-AnimLabel.Height-3);
   ARenderer.Frustum.DistanceFarPlane := 500;
 
-  ObsrvInstanceSelect := Renderer.Scene.EventInstanceSelect.CreateObserver(EventInstanceSelect);
+  ObsrvInstanceSelect := Renderer.EventInstanceSelect.CreateObserver(EventInstanceSelect);
 
   cbShowBones := TBCheckBox.Create(Canvas);
   cbShowBones.Text := 'Show skeleton';
@@ -151,19 +151,19 @@ end;
 
 procedure TBSTestCollada.EventInstanceSelect(const AData: BData);
 begin
-  if PGraphicInstance(AData.Instance).Owner.Owner is TBone then
+  if TGraphicObject(AData.Instance).Owner is TBone then
   begin
-    TxtPosition.Text := 'Position: ' + VecToStr(TVec3f(TBone(PGraphicInstance(AData.Instance).Owner.Owner).Transform.M3));
-    TxtTail.Text := 'Tip: ' + VecToStr(TBone(PGraphicInstance(AData.Instance).Owner.Owner).Tip);
+    TxtPosition.Text := 'Position: ' + VecToStr(TVec3f(TBone(TGraphicObject(AData.Instance).Owner).Transform.M3));
+    TxtTail.Text := 'Tip: ' + VecToStr(TBone(TGraphicObject(AData.Instance).Owner).Tip);
     TxtName.Data.Hidden := false;
-    TxtName.Text := 'Name: ' + TBone(PGraphicInstance(AData.Instance).Owner.Owner).Caption;
+    TxtName.Text := 'Name: ' + TBone(TGraphicObject(AData.Instance).Owner).Caption;
     TxtPoint.Position2d := vec2(TxtName.Position2d.x, TxtName.Position2d.y + TxtName.Height + 5.0*ToHiDpiScale);
   end else
-  if PGraphicInstance(AData.Instance).Owner.Owner is TSkeleton then
+  if TGraphicObject(AData.Instance).Owner is TSkeleton then
   begin
-    TxtPosition.Text := 'Skeleton position: ' + VecToStr(TSkeleton(PGraphicInstance(AData.Instance).Owner.Owner).Position);
+    TxtPosition.Text := 'Skeleton position: ' + VecToStr(TSkeleton(TGraphicObject(AData.Instance).Owner).Position);
     TxtName.Data.Hidden := true;
-    TxtTail.Text := 'Mesh position: ' + VecToStr(TSkeleton(PGraphicInstance(AData.Instance).Owner.Owner).Skin.Position);
+    TxtTail.Text := 'Mesh position: ' + VecToStr(TSkeleton(TGraphicObject(AData.Instance).Owner).Skin.Position);
     TxtPoint.Position2d := TxtName.Position2d;
   end;
 end;
@@ -214,7 +214,7 @@ begin
   begin
     origin := mesh.ReadPoint(i);
 
-    p := Renderer.ScenePositionToScreenf(Skeleton.Skin.BaseInstance.ProdStackModelMatrix * origin);
+    p := Renderer.ScenePositionToScreenf(Skeleton.Skin.ProdStackModelMatrix * origin);
     dist := VecLen(vec2(AData.X, AData.Y)-p);
     if dist < dist_min then
     begin

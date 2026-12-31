@@ -46,7 +46,7 @@ type
 
   function MeshLoadObj(const FileName: string; Scale: BSFloat = 1.0): TMesh; overload;
   function MeshLoadObj(const FileName: string; LoadTo: TMesh; Scale: BSFloat = 1.0): TMesh; overload;
-  // retuns one of loaded skeleton
+  // Returns one of the loaded skeletons
   function MeshLoadCollada(const FileName: string; ARenderer: TBlackSharkRenderer; AEventLoadGraphicObjectProc: TEventLoadGraphicObjectProc = nil; AEventLoadSkeleton: TEventLoadSkeleton = nil): TSkeleton;
 
 implementation
@@ -195,7 +195,7 @@ const
 var
   xml: TheXmlWriter;
   vertexes: TListVec3f;
-  // indexes vertexes map and points mesh in section: library_geometries/geometry/mesh/source/float_array::id="...mesh-positions-array"
+  // indexes vertices map and points mesh in section: library_geometries/geometry/mesh/source/float_array::id="...mesh-positions-array"
   map_vertex_points: TListVec<TIntArray>;
   colors: TListVec4f;
   normals: TListVec3f;
@@ -313,7 +313,7 @@ var
             if Assigned(n) and (n.StrData <> '') then
             begin
               effect.InitFrom := WideToString(n.StrData);
-              // maybe in future will need other params, but while no
+              // Other parameters may be needed in the future, but not for now
               Result := true;
               break;
             end;
@@ -857,7 +857,7 @@ var
 
           ReadStrValues(WideToString(n.StrData), count, 1, values_s);
         end else
-        if id_source = id + '-bind_poses' then  // matrixes of bones
+        if id_source = id + '-bind_poses' then  // matrices of bones
         begin
 
         end else
@@ -952,7 +952,7 @@ var
     if length(values_i) <> vertexes.Count then
       exit;
 
-    // link bones influence (weight) to virtexes with
+    // link bones influence (weight) to vertices with
     i := 0;
     j := 0;
     while i < length(values_i) do
@@ -1005,7 +1005,7 @@ var
       end else
       if s_id = id + '-output' then
       begin
-        // matrixes
+        // matrices
         nn := ASource.FindChildNode('float_array');
         if not Assigned(nn) then
           exit;

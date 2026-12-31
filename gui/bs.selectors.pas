@@ -48,11 +48,11 @@ type
 
   { TBlackSharkSelectorInstances }
 
-  TTreeGraphicItems =  TAvlTree<PRendererGraphicInstance, Pointer>;
-  { can return any user association (Pointer) with instance; when coming a event deselect this
+  TTreeGraphicItems =  TAvlTree<TGraphicObject, Pointer>;
+  { can return any user association (Pointer) with instance; when an event arrives deselect this
     association will send as parameter in TBlackSharkSelectorInstances.OnUnSelectObjectProc }
-  TOnSelectObjectProc = function (Instance: PRendererGraphicInstance): Pointer of object;
-  TOnUnSelectObjectProc = procedure (Instance: PRendererGraphicInstance; Associate: Pointer) of object;
+  TOnSelectObjectProc = function (Instance: TGraphicObject): Pointer of object;
+  TOnUnSelectObjectProc = procedure (Instance: TGraphicObject; Associate: Pointer) of object;
 
   TBlackSharkSelectorInstances = class
   private
@@ -91,9 +91,9 @@ type
       can recover them again by this method }
     procedure RecoverySelected;
     { delete from selected a list without invoke OnUnSelectInstance if Silent = true }
-    procedure UnSelect(Silent: boolean; Instance: PRendererGraphicInstance);
-    procedure Select(Instance: PRendererGraphicInstance; Associate: Pointer);
-    function InstanceIsSelected(Instance: PRendererGraphicInstance): boolean;
+    procedure UnSelect(Silent: boolean; Instance: TGraphicObject);
+    procedure Select(Instance: TGraphicObject; Associate: Pointer);
+    function InstanceIsSelected(Instance: TGraphicObject): boolean;
     property OnSelectInstance: TOnSelectObjectProc read FOnSelectInstance write FOnSelectInstance;
     property OnUnSelectInstance: TOnUnSelectObjectProc read FOnUnSelectInstance write FOnUnSelectInstance;
     property Selected: TTreeGraphicItems read FSelectedTree;
@@ -111,25 +111,25 @@ type
     ObsrvChngMVP: IBChangeMVPEventObserver;
     procedure OnChangeMVP({%H-}const {%H-}Value: BTransformData);
   protected
-    FSelectItem: PRendererGraphicInstance;
+    FSelectItem: TGraphicObject;
     BBDefault: TBox3f;
     LimitsShape: TVec3f;
     FRoot: TCanvasObject;
     FCanvas: TBCanvas;
-    procedure SetSelectItem(AValue: PRendererGraphicInstance); virtual;
+    procedure SetSelectItem(AValue: TGraphicObject); virtual;
     procedure OnChangeMVPDo; virtual; abstract;
   public
     constructor Create(ACanvas: TBCanvas);
     destructor Destroy; override;
-    property SelectItem: PRendererGraphicInstance read FSelectItem write SetSelectItem;
+    property SelectItem: TGraphicObject read FSelectItem write SetSelectItem;
     property Canvas: TBCanvas read FCanvas;
     property Root: TCanvasObject read FRoot;
   end;
 
-  TOnResizeGraphicObjectInstance = procedure (Instance: PGraphicInstance;
+  TOnResizeGraphicObjectInstance = procedure (Instance: TGraphicObject;
     const Scale: TVec3f; const Point: TBBLimitPoint) of object;
 
-  TOnDropResize = procedure (Instance: PGraphicInstance) of object;
+  TOnDropResize = procedure (Instance: TGraphicObject) of object;
 
   { TBlackSharkSelectorBB }
 
@@ -205,7 +205,7 @@ type
     procedure SetAllowDrag(const Value: boolean);
   protected
     procedure OnChangeMVPDo; override;
-    procedure SetSelectItem(AValue: PRendererGraphicInstance); override;
+    procedure SetSelectItem(AValue: TGraphicObject); override;
   public
     constructor Create(ACanvas: TBCanvas);
     destructor Destroy; override;
@@ -218,7 +218,7 @@ type
     property MinimalSize: TVec3f read FMinimalSize write SetMinimalSize;
     property AllowDrag: boolean read FAllowDrag write SetAllowDrag;
     { you can to assign the property for himself to change a size instance; otherwise,
-      the mesh of instance will be changed by scale a position vertexses the mesh }
+      the mesh of instance will be changed by scale a position vertices the mesh }
     property OnResizeGraphicObjectInstance: TOnResizeGraphicObjectInstance read FOnResizeGraphicObjectInstance write FOnResizeGraphicObjectInstance;
     property OnBeginResize: TOnDropResize read FOnBeginResize write FOnBeginResize;
     property OnDropResize: TOnDropResize read FOnDropResize write FOnDropResize;
@@ -255,7 +255,7 @@ type
     procedure ShowAxisDo;
   protected
     procedure OnChangeMVPDo; override;
-    procedure SetSelectItem(AValue: PRendererGraphicInstance); override;
+    procedure SetSelectItem(AValue: TGraphicObject); override;
     //procedure SetVisible(const AValue: boolean); override;
   public
     constructor Create(ACanvas: TBCanvas);
@@ -295,8 +295,8 @@ begin
   if (Canvas.Renderer.SelectedItemsCount > 0) then
   begin
     if (Data.BaseHeader.Instance <> nil) and
-       	(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Interactive)
-          and PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.SelectResolve then
+       	(TGraphicObject(Data.BaseHeader.Instance).Interactive)
+          and TGraphicObject(Data.BaseHeader.Instance).SelectResolve then
       if not FSelectedTree.Find(Data.BaseHeader.Instance, associate) then
       begin
         if (FSelectedTree.Count > 0) and not (Canvas.Renderer.Keyboard[Canvas.Renderer.KeyMultiSelectAllows]) then
@@ -342,14 +342,14 @@ end;
 
 procedure TBlackSharkSelectorInstances.RecoverySelected;
 var
-  k: PRendererGraphicInstance;
+  k: TGraphicObject;
   associate: Pointer;
   no_eof: boolean;
 begin
   no_eof := FSelectedTree.IterateFirst(k, associate);
   while no_eof do
   begin
-    Canvas.Renderer.Scene.InstanceSetSelected(k.Instance, true);
+    Canvas.Renderer.SetSelectedInstance(k, true);
     no_eof := FSelectedTree.IterateNext(k, associate);
   end;
 end;
@@ -361,7 +361,6 @@ var
   d: TVec2f;
 begin
 
-  //Canvas.Root.Position2d := vec2(0.0, 0.0);
   if Delta.x = 0 then
     d.x := 1
   else
@@ -402,32 +401,29 @@ end;
 
 procedure TBlackSharkSelectorInstances.ResetSelected(Silent: boolean);
 var
-  k: PRendererGraphicInstance;
+  k: TGraphicObject;
   associate: Pointer;
-  no_eof: boolean;
 begin
-  no_eof := FSelectedTree.IterateFirst(k, associate);
-  while no_eof do
-  begin
-    Canvas.Renderer.Scene.InstanceSetSelected(k.Instance, false);
+  if FSelectedTree.IterateFirst(k, associate) then
+  repeat
+    Canvas.Renderer.SetSelectedInstance(k, false);
     if not Silent and Assigned(FOnUnSelectInstance) then
       FOnUnSelectInstance(k, associate);
-    no_eof := FSelectedTree.IterateNext(k, associate);
-  end;
+  until not FSelectedTree.IterateNext(k, associate);
   FSelectedTree.Clear;
 end;
 
-procedure TBlackSharkSelectorInstances.Select(Instance: PRendererGraphicInstance; Associate: Pointer);
+procedure TBlackSharkSelectorInstances.Select(Instance: TGraphicObject; Associate: Pointer);
 var
   tmp: Pointer;
 begin
   if FSelectedTree.Find(Instance, tmp) then
     exit;
   FSelectedTree.Add(Instance, Associate);
-  Canvas.Renderer.Scene.InstanceSetSelected(Instance.Instance, true);
+  Canvas.Renderer.SetSelectedInstance(Instance, true);
 end;
 
-procedure TBlackSharkSelectorInstances.UnSelect(Silent: boolean; Instance: PRendererGraphicInstance);
+procedure TBlackSharkSelectorInstances.UnSelect(Silent: boolean; Instance: TGraphicObject);
 var
   tmp: Pointer;
 begin
@@ -439,12 +435,12 @@ begin
     end;
   end;
   FSelectedTree.Delete(Instance);
-  Canvas.Renderer.Scene.InstanceSetSelected(Instance.Instance, false);
+  Canvas.Renderer.SetSelectedInstance(Instance, false);
 end;
 
 procedure TBlackSharkSelectorInstances.ReselectAll;
 var
-  pairs: TArray<TAvlTreePair<PRendererGraphicInstance, Pointer>>;
+  pairs: TArray<TAvlTreePair<TGraphicObject, Pointer>>;
   i: Integer;
 begin
   pairs := FSelectedTree.Pairs;
@@ -474,8 +470,8 @@ end;
 
 procedure TBlackSharkSelectorInstances.CheckHitToRect;
 var
-  it: TListRendererInstances.PListItem;
-  gi: PRendererGraphicInstance;
+  it: TListDualGraphicObjects.PListItem;
+  gi: TGraphicObject;
   tmp: Pointer;
   hit: boolean;
   r: TRectBSf;
@@ -489,13 +485,13 @@ begin
   while Assigned(it) do
   begin
 
-    gi := it.Item;
+    gi := it.Item.GraphicObject;
     it := it.Prev;
 
-    if (not gi.Instance.SelectResolve) or not (gi.Instance.Interactive) then
+    if (not gi.SelectResolve) or not (gi.Interactive) then
       continue;
 
-    hit := Canvas.Renderer.Intersects(gi.Instance, r, true);
+    hit := Canvas.Renderer.Intersects(gi, r, true);
     if (not hit) then
     begin
       if Assigned(FOnUnSelectInstance) then
@@ -520,7 +516,7 @@ begin
     //if not FSelectedTree.Find(gi, tmp) then
     begin
       FSelectedTree.Add(gi, tmp);
-      Canvas.Renderer.Scene.InstanceSetSelected(gi.Instance, true);
+      Canvas.Renderer.SetSelectedInstance(gi, true);
     end;
 
   end;
@@ -549,7 +545,7 @@ begin
   Rect.Data.Interactive := false;
   Rect.BanScalableMode := true;
   //Rect.Data.DrawAsTransparent := true;
-  { I think that for four vertexes to create VBO too expensive; that is why switch
+  { I think that for four vertices to create VBO too expensive; that is why switch
     off this property }
   Rect.Data.StaticObject := false;
   Border := TRectangle.Create(Canvas, Rect);
@@ -588,7 +584,7 @@ begin
   inherited Destroy;
 end;
 
-function TBlackSharkSelectorInstances.InstanceIsSelected(Instance: PRendererGraphicInstance): boolean;
+function TBlackSharkSelectorInstances.InstanceIsSelected(Instance: TGraphicObject): boolean;
 var
   tmp: Pointer;
 begin
@@ -597,22 +593,22 @@ end;
 
 { TBlackSharkSelector }
 
-procedure TBlackSharkSelector.SetSelectItem(AValue: PRendererGraphicInstance);
+procedure TBlackSharkSelector.SetSelectItem(AValue: TGraphicObject);
 begin
   if AValue = FSelectItem then
     exit;
   if Assigned(FSelectItem) then
   begin
     ObsrvChngMVP := nil;
-    FSelectItem.Instance.Owner.Mesh.MinSize := LimitsShape;
+    FSelectItem.Mesh.MinSize := LimitsShape;
   end;
   FSelectItem := AValue;
   if Assigned(FSelectItem) then
   begin
-    LimitsShape := FSelectItem.Instance.Owner.Mesh.MinSize;
-    ObsrvChngMVP := FSelectItem.Instance.Owner.EventChangeMVP.CreateObserver(GUIThread, OnChangeMVP);
-    BBDefault := FSelectItem.Instance.Owner.Mesh.FBoundingBox;
-    FRoot.Data.ModalLevel := FSelectItem.Instance.Owner.ModalLevel;
+    LimitsShape := FSelectItem.Mesh.MinSize;
+    ObsrvChngMVP := FSelectItem.EventChangeMVP.CreateObserver(GUIThread, OnChangeMVP);
+    BBDefault := FSelectItem.Mesh.FBoundingBox;
+    FRoot.Data.ModalLevel := FSelectItem.ModalLevel;
   end else
     FillChar(BBDefault, SizeOf(TBox3f), 0);
 end;
@@ -685,7 +681,7 @@ begin
   Lines.Opacity := 0.2;
   Lines.Interactive := false;
   FMinimalSize := vec3(BSConfig.VoxelSize*10, BSConfig.VoxelSize*10, BSConfig.VoxelSize*10);
-  { for avoid exeption in beginnig check exists a file for texture }
+  { for avoid exception in beginning check exists a file for texture }
   f_tex := GetFilePath('Pictures/sel_point.png');
   if FileExists(f_tex) then
     texture := BSTextureManager.LoadTexture(f_tex, true, true)
@@ -755,9 +751,9 @@ begin
   if not intersect then
     exit;
 
-  bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;
+  bb := @FSelectItem.Mesh.FBoundingBox;
   p := TBBPoints(SelectedPoint.Data.TagInt);
-  OriginPos := FSelectItem.Instance.ProdStackModelMatrix * vec3(
+  OriginPos := FSelectItem.ProdStackModelMatrix * vec3(
     bb^.Named[APROPRIATE_BB_POINTS[p, 0]],
     bb^.Named[APROPRIATE_BB_POINTS[p, 1]],
     bb^.Named[APROPRIATE_BB_POINTS[p, 2]]);
@@ -788,9 +784,9 @@ begin
   proj := PlaneCrossProduct(pl, BBMiddle, Direction, d, intersect);
   if not intersect then
     exit;
-  bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;
+  bb := @FSelectItem.Mesh.FBoundingBox;
   p := TBoxPlanes(SelectedMidPoint.Data.TagInt);
-  OriginPos := FSelectItem.Instance.ProdStackModelMatrix * vec3(
+  OriginPos := FSelectItem.ProdStackModelMatrix * vec3(
     bb^.Named[APROPRIATE_MID[p, 0]],
       bb^.Named[APROPRIATE_MID[p, 1]],
         bb^.Named[APROPRIATE_MID[p, 2]]);
@@ -850,22 +846,22 @@ begin
   Lines.Clear;
   Lines.BeginUpdate;
 
-  bb.Max := FSelectItem.Instance.Owner.Mesh.FBoundingBox.Max +   BSConfig.VoxelSize;
-  bb.Min := FSelectItem.Instance.Owner.Mesh.FBoundingBox.Min + (-BSConfig.VoxelSize);
+  bb.Max := FSelectItem.Mesh.FBoundingBox.Max +   BSConfig.VoxelSize;
+  bb.Min := FSelectItem.Mesh.FBoundingBox.Min + (-BSConfig.VoxelSize);
 
-  if FSelectItem.Instance.Owner.Mesh.FBoundingBox.z_max = 0 then
+  if FSelectItem.Mesh.FBoundingBox.z_max = 0 then
   begin
     bb.Max.z := 0.0;
     bb.Min.z := 0.0;
   end;
 
-  if FSelectItem.Instance.Owner.Mesh.FBoundingBox.y_max = 0 then
+  if FSelectItem.Mesh.FBoundingBox.y_max = 0 then
   begin
     bb.Max.y := 0.0;
     bb.Min.y := 0.0;
   end;
 
-  if FSelectItem.Instance.Owner.Mesh.FBoundingBox.x_max = 0 then
+  if FSelectItem.Mesh.FBoundingBox.x_max = 0 then
   begin
     bb.Max.x := 0.0;
     bb.Min.x := 0.0;
@@ -876,7 +872,7 @@ begin
     FillZMin;
   FillZ;
   Lines.EndUpdate;
-  Lines.Position := FSelectItem.Instance.Position;
+  Lines.Position := FSelectItem.Position;
 end;
 
 procedure TBlackSharkSelectorBB.HideDragArea;
@@ -917,16 +913,16 @@ var
 begin
   if FShowLines then
     FillLines;
-  bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;
+  bb := @FSelectItem.Mesh.FBoundingBox;
   for p := low(TBBPoints) to high(TBBPoints) do //pXminYmaxZmax high(TBBPoints)
   begin
-    if FPointsBB[p].Data.BaseInstance.IsDrag or
+    if Canvas.Renderer.IsInstanceDrag(FPointsBB[p].Data) or
        ((bb^.x_min = 0) and (APROPRIATE_BB_POINTS[p, 0] = xMin)) or
        ((bb^.y_min = 0) and (APROPRIATE_BB_POINTS[p, 1] = yMin)) or
        ((bb^.z_min = 0) and (APROPRIATE_BB_POINTS[p, 2] = zMin)) then
           continue;
     FPointsBB[p].Position2d := Canvas.Renderer.ScenePositionToScreenf(
-      FSelectItem.Instance.ProdStackModelMatrix * vec3(  //
+      FSelectItem.ProdStackModelMatrix * vec3(  //
       bb^.Named[APROPRIATE_BB_POINTS[p, 0]],
       bb^.Named[APROPRIATE_BB_POINTS[p, 1]],
       bb^.Named[APROPRIATE_BB_POINTS[p, 2]])
@@ -936,13 +932,13 @@ begin
   if FShowMiddlePoints then
     for pl := Low(TBoxPlanes) to High(TBoxPlanes) do
     begin
-      if FPointsMid[pl].Data.BaseInstance.IsDrag or
+      if Canvas.Renderer.IsInstanceDrag(FPointsMid[pl].Data) or
          ((bb^.x_min = 0) and ((APROPRIATE_MID[pl, 0] = xMin) or (APROPRIATE_MID[pl, 0] = xMax))) or
          ((bb^.y_min = 0) and ((APROPRIATE_MID[pl, 1] = yMin) or (APROPRIATE_MID[pl, 1] = yMax))) or
          ((bb^.z_min = 0) and ((APROPRIATE_MID[pl, 2] = zMin) or (APROPRIATE_MID[pl, 2] = zMax))) then
             continue;
       FPointsMid[pl].Position2d := Canvas.Renderer.ScenePositionToScreenf(
-        FSelectItem.Instance.ProdStackModelMatrix * vec3( //
+        FSelectItem.ProdStackModelMatrix * vec3( //
         bb^.Named[APROPRIATE_MID[pl, 0]],
         bb^.Named[APROPRIATE_MID[pl, 1]],
         bb^.Named[APROPRIATE_MID[pl, 2]])
@@ -958,17 +954,17 @@ begin
   if not FAllowResize then
   	exit;
   BeginResizeSend := false;
-  SelectedMidPoint := TCanvasObject(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.Owner);
+  SelectedMidPoint := TCanvasObject(TGraphicObject(Data.BaseHeader.Instance).Owner);
   if Assigned(SelectedMidPoint) then
   begin
-    if FSelectItem.Instance.IsDrag then
-      Canvas.Renderer.DropDragInstance(FSelectItem);
-    DragResolve := FSelectItem.Instance.DragResolve;
-    FSelectItem.Instance.DragResolve := false;
-    bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;
+    if Canvas.Renderer.IsInstanceDrag(FSelectItem) then
+      Canvas.Renderer.DropInstance(FSelectItem);
+    DragResolve := FSelectItem.DragResolve;
+    FSelectItem.DragResolve := false;
+    bb := @FSelectItem.Mesh.FBoundingBox;
     pl := TBoxPlanes(SelectedMidPoint.Data.TagInt);
-    BBMiddle := TVec3f(FSelectItem.Instance.ProdStackModelMatrix.M3);
-    OriginPos := (FSelectItem.Instance.ProdStackModelMatrix) * vec3(
+    BBMiddle := TVec3f(FSelectItem.ProdStackModelMatrix.M3);
+    OriginPos := (FSelectItem.ProdStackModelMatrix) * vec3(
       bb^.Named[APROPRIATE_MID[pl, 0]],
         bb^.Named[APROPRIATE_MID[pl, 1]],
           bb^.Named[APROPRIATE_MID[pl, 2]]);
@@ -976,7 +972,7 @@ begin
     Direction := VecNormalize(OriginPos - BBMiddle);
     LastDistance := VecLen(OriginPos - BBMiddle);
     FStretching := true;
-    ProdStackInv := FSelectItem.Instance.ProdStackModelMatrix;
+    ProdStackInv := FSelectItem.ProdStackModelMatrix;
     MatrixInvert(ProdStackInv);
   end;
 end;
@@ -990,17 +986,17 @@ begin
   if not FAllowResize then
   	exit;
   BeginResizeSend := false;
-  SelectedPoint := TCanvasObject(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.Owner);
+  SelectedPoint := TCanvasObject(TGraphicObject(Data.BaseHeader.Instance).Owner);
   if Assigned(SelectedPoint) then
   begin
-    if Assigned(FSelectItem.Drag) then
-      Canvas.Renderer.DropDragInstance(FSelectItem);
-    DragResolve := FSelectItem.Instance.DragResolve;
-    FSelectItem.Instance.DragResolve := false;
-    bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;
+    if Canvas.Renderer.IsInstanceDrag(FSelectItem) then
+      Canvas.Renderer.DropInstance(FSelectItem);
+    DragResolve := FSelectItem.DragResolve;
+    FSelectItem.DragResolve := false;
+    bb := @FSelectItem.Mesh.FBoundingBox;
     p := TBBPoints(SelectedPoint.Data.TagInt);
-    BBMiddle := TVec3f(FSelectItem.Instance.ProdStackModelMatrix.M3); // * bb^.Middle;
-    OriginPos := FSelectItem.Instance.ProdStackModelMatrix * vec3(
+    BBMiddle := TVec3f(FSelectItem.ProdStackModelMatrix.M3); // * bb^.Middle;
+    OriginPos := FSelectItem.ProdStackModelMatrix * vec3(
       bb^.Named[APROPRIATE_BB_POINTS[p, 0]],
         bb^.Named[APROPRIATE_BB_POINTS[p, 1]],
           bb^.Named[APROPRIATE_BB_POINTS[p, 2]]);
@@ -1008,7 +1004,7 @@ begin
     Direction := VecNormalize(OriginPos - BBMiddle);
     LastDistance := VecLen(OriginPos - BBMiddle);
     FStretching := true;
-    ProdStackInv := FSelectItem.Instance.ProdStackModelMatrix;
+    ProdStackInv := FSelectItem.ProdStackModelMatrix;
     MatrixInvert(ProdStackInv);
   end;
 end;
@@ -1029,17 +1025,17 @@ begin
   if Data.BaseHeader.Instance = nil then
     exit;
   if Assigned(FSelectItem) then
-    FSelectItem.Instance.DragResolve := DragResolve;
+    FSelectItem.DragResolve := DragResolve;
   if (Assigned(SelectedPoint) or Assigned(SelectedMidPoint)) then
   begin
     if not OverPoint then
-      PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.ScaleSimple := 1.0;
+      TGraphicObject(Data.BaseHeader.Instance).ScaleSimple := 1.0;
     if Assigned(FSelectItem) and Assigned(FOnDropResize) then
-      FOnDropResize(FSelectItem.Instance);
-    if Assigned(SelectedPoint) and (SelectedPoint.Data.IsSelected) then
-      SelectedPoint.Data.IsSelected := false;
-    if Assigned(SelectedMidPoint) and (SelectedMidPoint.Data.IsSelected) then
-      SelectedMidPoint.Data.IsSelected := false;
+      FOnDropResize(FSelectItem);
+    if Assigned(SelectedPoint) and Canvas.Renderer.IsInstanceSelected(SelectedPoint.Data) then
+      Canvas.Renderer.SetSelectedInstance(SelectedPoint.Data, false);
+    if Assigned(SelectedMidPoint) and Canvas.Renderer.IsInstanceSelected(SelectedMidPoint.Data) then
+      Canvas.Renderer.SetSelectedInstance(SelectedMidPoint.Data, false);
   end;
   SelectedPoint := nil;
   SelectedMidPoint := nil;
@@ -1049,14 +1045,14 @@ end;
 procedure TBlackSharkSelectorBB.OnMouseDown(const Data: BMouseData);
 begin
   if (FSelectItem <> nil) and not FStretching then
-    DragResolve := FSelectItem.Instance.DragResolve;
+    DragResolve := FSelectItem.DragResolve;
 end;
 
 procedure TBlackSharkSelectorBB.OnMouseEnter(const Data: BMouseData);
 begin
   if not FAllowResize then
   	exit;
-  PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.ScaleSimple := 1.2;
+  TGraphicObject(Data.BaseHeader.Instance).ScaleSimple := 1.2;
   OverPoint := true;
 end;
 
@@ -1065,7 +1061,7 @@ begin
   if not FAllowResize then
   	exit;
   if (SelectedPoint = nil) and (SelectedMidPoint = nil) then
-    PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.ScaleSimple := 1.0;
+    TGraphicObject(Data.BaseHeader.Instance).ScaleSimple := 1.0;
   OverPoint := false;
 end;
 
@@ -1126,19 +1122,19 @@ begin
     FMinimalSize.z := s;
 end;
 
-procedure TBlackSharkSelectorBB.SetSelectItem(AValue: PRendererGraphicInstance);
+procedure TBlackSharkSelectorBB.SetSelectItem(AValue: TGraphicObject);
 begin
   if FSelectItem = AValue then
     exit;
   if Assigned(FSelectItem) then
   begin
-    FSelectItem.Instance.DragResolve := DragResolve;
+    FSelectItem.DragResolve := DragResolve;
     HidePoints;
   end;
   inherited;
   if Assigned(FSelectItem) then
   begin
-    DragResolve := FSelectItem.Instance.DragResolve;
+    DragResolve := FSelectItem.DragResolve;
     ShowPointsDo;
   end;
 end;
@@ -1153,7 +1149,7 @@ begin
     if Assigned(FSelectItem) then
     begin
     	FillLines;
-      Lines.Parent := FSelectItem.Instance.Owner;
+      Lines.Parent := FSelectItem;
     end;
   end else
     Lines.Parent := nil;
@@ -1181,17 +1177,17 @@ var
 begin
   if FSelectItem = nil then
     exit;
-  bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;// ;
+  bb := @FSelectItem.Mesh.FBoundingBox;// ;
   for pl := Low(TBoxPlanes) to High(TBoxPlanes) do
   begin
-    if FPointsMid[pl].Data.BaseInstance.IsDrag or
+    if Canvas.Renderer.IsInstanceDrag(FPointsMid[pl].Data) or
        ((bb^.x_min = 0) and ((APROPRIATE_MID[pl, 0] = xMin) or (APROPRIATE_MID[pl, 0] = xMax))) or
        ((bb^.y_min = 0) and ((APROPRIATE_MID[pl, 1] = yMin) or (APROPRIATE_MID[pl, 1] = yMax))) or
        ((bb^.z_min = 0) and ((APROPRIATE_MID[pl, 2] = zMin) or (APROPRIATE_MID[pl, 2] = zMax))) then
           continue;
-    FPointsMid[pl].Layer2d := FSelectItem.Instance.Owner.CountParents + 10;
+    FPointsMid[pl].Layer2d := FSelectItem.CountParents + 10;
     FPointsMid[pl].Position2d := Canvas.Renderer.ScenePositionToScreenf(
-      FSelectItem.Instance.ProdStackModelMatrix * vec3( //
+      FSelectItem.ProdStackModelMatrix * vec3( //
       bb^.Named[APROPRIATE_MID[pl, 0]],
       bb^.Named[APROPRIATE_MID[pl, 1]],
       bb^.Named[APROPRIATE_MID[pl, 2]])
@@ -1207,16 +1203,16 @@ var
 begin
   if FSelectItem = nil then
     exit;
-  bb := @FSelectItem.Instance.Owner.Mesh.FBoundingBox;
+  bb := @FSelectItem.Mesh.FBoundingBox;
   for p := low(TBBPoints) to high(TBBPoints) do //pXminYmaxZmax
   begin
     if (bb^.x_min = 0) and (APROPRIATE_BB_POINTS[p, 0] = xMin) or
        (bb^.y_min = 0) and (APROPRIATE_BB_POINTS[p, 1] = yMin) or
        (bb^.z_min = 0) and (APROPRIATE_BB_POINTS[p, 2] = zMin) then
           continue;
-    FPointsBB[p].Layer2d := FSelectItem.Instance.Owner.CountParents + 10;
+    FPointsBB[p].Layer2d := FSelectItem.CountParents + 10;
     FPointsBB[p].Position2d := Canvas.Renderer.ScenePositionToScreenf(
-      FSelectItem.Instance.ProdStackModelMatrix * vec3(  //
+      FSelectItem.ProdStackModelMatrix * vec3(  //
       bb^.Named[APROPRIATE_BB_POINTS[p, 0]],
       bb^.Named[APROPRIATE_BB_POINTS[p, 1]],
       bb^.Named[APROPRIATE_BB_POINTS[p, 2]])) +
@@ -1227,7 +1223,7 @@ begin
   if FShowLines then
   begin
     FillLines;
-    Lines.Parent := FSelectItem.Instance.Owner;
+    Lines.Parent := FSelectItem;
     Lines.Hidden := false;
   end;
   if FShowMiddlePoints then
@@ -1262,44 +1258,44 @@ begin
   begin
     BeginResizeSend := true;
     if Assigned(FOnBeginResize) then
-      FOnBeginResize(FSelectItem.Instance);
+      FOnBeginResize(FSelectItem);
   end;
 
   d := 0.5;
 
-  if (Delta.X < 0.0) and (abs(Delta.X) * d > FSelectItem.Instance.Owner.Mesh.FBoundingBox.x_max) then
+  if (Delta.X < 0.0) and (abs(Delta.X) * d > FSelectItem.Mesh.FBoundingBox.x_max) then
     Delta.X := 0;
-  if (Delta.Y < 0.0) and (abs(Delta.Y) * d > FSelectItem.Instance.Owner.Mesh.FBoundingBox.y_max) then
+  if (Delta.Y < 0.0) and (abs(Delta.Y) * d > FSelectItem.Mesh.FBoundingBox.y_max) then
     Delta.Y := 0;
-  if (Delta.Z < 0.0) and (abs(Delta.Z) * d > FSelectItem.Instance.Owner.Mesh.FBoundingBox.z_max) then
+  if (Delta.Z < 0.0) and (abs(Delta.Z) * d > FSelectItem.Mesh.FBoundingBox.z_max) then
     Delta.Z := 0;
 
-  if FSelectItem.Instance.Owner.Mesh.FBoundingBox.x_max > EPSILON then
-    s.x := abs((FSelectItem.Instance.Owner.Mesh.FBoundingBox.x_max + Delta.X*d) / FSelectItem.Instance.Owner.Mesh.FBoundingBox.x_max)
+  if FSelectItem.Mesh.FBoundingBox.x_max > EPSILON then
+    s.x := abs((FSelectItem.Mesh.FBoundingBox.x_max + Delta.X*d) / FSelectItem.Mesh.FBoundingBox.x_max)
   else
     s.x := 1.0;
-  if FSelectItem.Instance.Owner.Mesh.FBoundingBox.y_max > EPSILON then
-    s.y := abs((FSelectItem.Instance.Owner.Mesh.FBoundingBox.y_max + Delta.Y*d) / FSelectItem.Instance.Owner.Mesh.FBoundingBox.y_max)
+  if FSelectItem.Mesh.FBoundingBox.y_max > EPSILON then
+    s.y := abs((FSelectItem.Mesh.FBoundingBox.y_max + Delta.Y*d) / FSelectItem.Mesh.FBoundingBox.y_max)
   else
     s.y := 1.0;
-  if FSelectItem.Instance.Owner.Mesh.FBoundingBox.z_max > EPSILON then
-    s.z := abs((FSelectItem.Instance.Owner.Mesh.FBoundingBox.z_max + Delta.Z*d) / FSelectItem.Instance.Owner.Mesh.FBoundingBox.z_max)
+  if FSelectItem.Mesh.FBoundingBox.z_max > EPSILON then
+    s.z := abs((FSelectItem.Mesh.FBoundingBox.z_max + Delta.Z*d) / FSelectItem.Mesh.FBoundingBox.z_max)
   else
     s.z := 1.0;
 
   //if Reduce then
   begin
-    if FSelectItem.Instance.Owner.Mesh.FBoundingBox.x_max * s.x < FMinimalSize.x then
+    if FSelectItem.Mesh.FBoundingBox.x_max * s.x < FMinimalSize.x then
     begin
       s.x := 1.0;
       Delta.x := 0.0;
     end;
-    if FSelectItem.Instance.Owner.Mesh.FBoundingBox.y_max * s.y < FMinimalSize.y then
+    if FSelectItem.Mesh.FBoundingBox.y_max * s.y < FMinimalSize.y then
     begin
       s.y := 1.0;
       Delta.y := 0.0;
     end;
-    if FSelectItem.Instance.Owner.Mesh.FBoundingBox.z_max * s.z < FMinimalSize.z then
+    if FSelectItem.Mesh.FBoundingBox.z_max * s.z < FMinimalSize.z then
     begin
       s.z := 1.0;
       Delta.z := 0.0;
@@ -1308,29 +1304,29 @@ begin
 
   if Assigned(FOnResizeGraphicObjectInstance) then
   begin
-    FOnResizeGraphicObjectInstance(FSelectItem.Instance, vec3(abs(s.x), abs(s.y), abs(s.z)), Point);
+    FOnResizeGraphicObjectInstance(FSelectItem, vec3(abs(s.x), abs(s.y), abs(s.z)), Point);
   end else
   begin
     if FFixOppositeSideWhenResize then
     begin
       s := vec3(abs(s.x), abs(s.y), abs(s.z));
       s := vec3(1.0, 1.0, 1.0) + (vec3(abs(s.x), abs(s.y), abs(s.z))-vec3(1.0, 1.0, 1.0))*0.5;
-      delta_size := FSelectItem.Instance.BoundingBox.Max - FSelectItem.Instance.BoundingBox.Min;
-      FSelectItem.Instance.Owner.Mesh.TransformScale(s);
-      FSelectItem.Instance.Owner.ChangedMesh;
-      delta_size := (FSelectItem.Instance.BoundingBox.Max - FSelectItem.Instance.BoundingBox.Min) - delta_size;
+      delta_size := FSelectItem.BoundingBox.Max - FSelectItem.BoundingBox.Min;
+      FSelectItem.Mesh.TransformScale(s);
+      FSelectItem.ChangedMesh;
+      delta_size := (FSelectItem.BoundingBox.Max - FSelectItem.BoundingBox.Min) - delta_size;
       delta_size.x := -delta_size.x;
-      FSelectItem.Instance.Owner.Position := FSelectItem.Instance.Owner.Position - delta_size*0.5;
+      FSelectItem.Position := FSelectItem.Position - delta_size*0.5;
     end else
     begin
-      FSelectItem.Instance.Owner.Mesh.TransformScale(Delta.x, Delta.y, Delta.z);
-      FSelectItem.Instance.Owner.ChangedMesh;
+      FSelectItem.Mesh.TransformScale(Delta.x, Delta.y, Delta.z);
+      FSelectItem.ChangedMesh;
     end;
 
   end;
   FillLines;
   LastDistance := NewDistance;
-  BBMiddle := TVec3f(FSelectItem.Instance.ProdStackModelMatrix.M3);
+  BBMiddle := TVec3f(FSelectItem.ProdStackModelMatrix.M3);
 end;
 
 { TBlackSharkRotor3D }
@@ -1428,7 +1424,7 @@ procedure TBlackSharkRotor3D.OnChangeDegreeX(Sender: TBRadialSlider);
 begin
   Rotating := true;
   try
-    FSelectItem.Instance.Owner.AngleX := StartAngle.x - Sender.Degree;
+    FSelectItem.AngleX := StartAngle.x - Sender.Degree;
   finally
     Rotating := false;
   end;
@@ -1438,7 +1434,7 @@ procedure TBlackSharkRotor3D.OnChangeDegreeY(Sender: TBRadialSlider);
 begin
   Rotating := true;
   try
-    FSelectItem.Instance.Owner.AngleY := StartAngle.y - Sender.Degree;
+    FSelectItem.AngleY := StartAngle.y - Sender.Degree;
   finally
     Rotating := false;
   end;
@@ -1448,7 +1444,7 @@ procedure TBlackSharkRotor3D.OnChangeDegreeZ(Sender: TBRadialSlider);
 begin
   Rotating := true;
   try
-    FSelectItem.Instance.Owner.AngleZ := StartAngle.z - Sender.Degree;
+    FSelectItem.AngleZ := StartAngle.z - Sender.Degree;
   finally
     Rotating := false;
   end;
@@ -1462,7 +1458,7 @@ var
 begin
   if Rotating then
     exit;
-  bb := @FSelectItem.Instance.BoundingBox;
+  bb := @FSelectItem.BoundingBox;
   pos := Canvas.Renderer.ScenePositionToScreenf(vec3(
       bb^.Named[xMax],
       bb^.Named[yMin],
@@ -1481,7 +1477,7 @@ begin
     begin
     Rotating := true;
     try
-      FSelectItem.Instance.Owner.SetAngleInstance(FSelectItem.Instance, vec3(0.0, 0.0, 0.0));
+      FSelectItem.Angle := vec3(0.0, 0.0, 0.0);
       RotorX.Degree := 0.0;
       RotorY.Degree := 0.0;
       RotorZ.Degree := 0.0;
@@ -1493,7 +1489,7 @@ end;
 
 procedure TBlackSharkRotor3D.OnMouseDownOnRotor(const Data: BMouseData);
 begin
-  StartAngle := FSelectItem.Instance.Angle;
+  StartAngle := FSelectItem.Angle;
 end;
 
 procedure TBlackSharkRotor3D.SetReduceOpacity(const Value: boolean);
@@ -1502,15 +1498,15 @@ begin
   if FSelectItem <> nil then
     begin
     if FReduceOpacity then
-      FSelectItem.Instance.Owner.Opacity := 0.3 else
-      FSelectItem.Instance.Owner.Opacity := StartOpacity;
+      FSelectItem.Opacity := 0.3 else
+      FSelectItem.Opacity := StartOpacity;
     end;
 end;
 
-procedure TBlackSharkRotor3D.SetSelectItem(AValue: PRendererGraphicInstance);
+procedure TBlackSharkRotor3D.SetSelectItem(AValue: TGraphicObject);
 begin
   if Assigned(FSelectItem) then
-    FSelectItem.Instance.Owner.Opacity := StartOpacity;
+    FSelectItem.Opacity := StartOpacity;
   inherited;
   RotorX.Visible := Assigned(FSelectItem);
   RotorY.Visible := Assigned(FSelectItem);
@@ -1520,13 +1516,13 @@ begin
   begin
     if FShowAxis then
       ShowAxisDo;
-    StartOpacity := FSelectItem.Instance.Owner.Opacity;
+    StartOpacity := FSelectItem.Opacity;
     if FReduceOpacity then
-      FSelectItem.Instance.Owner.Opacity := 0.3;
-    RotorX.MainBody.Layer2d := FSelectItem.Instance.Owner.CountParents + 2;
-    RotorY.MainBody.Layer2d := FSelectItem.Instance.Owner.CountParents + 2;
-    RotorZ.MainBody.Layer2d := FSelectItem.Instance.Owner.CountParents + 2;
-    Reset.MainBody.Layer2d := FSelectItem.Instance.Owner.CountParents + 2;
+      FSelectItem.Opacity := 0.3;
+    RotorX.MainBody.Layer2d := FSelectItem.CountParents + 2;
+    RotorY.MainBody.Layer2d := FSelectItem.CountParents + 2;
+    RotorZ.MainBody.Layer2d := FSelectItem.CountParents + 2;
+    Reset.MainBody.Layer2d := FSelectItem.CountParents + 2;
     OnChangeMVPDo;
   end else
   if Axises <> nil then
@@ -1560,7 +1556,7 @@ begin
   w := Axises.Size;
   if w = 0 then
     exit;
-  shape_size := FSelectItem.Instance.Owner.Mesh.FBoundingBox.Max*2;
+  shape_size := FSelectItem.Mesh.FBoundingBox.Max*2;
   s := shape_size / vec3(w, w, w) + 0.2;
   if shape_size.x = 0 then
   begin
@@ -1585,7 +1581,7 @@ begin
   end;
   max_s := bs.math.max(s.x, bs.math.max(s.y, s.z));
   Axises.Hidden := false;
-  Axises.Parent := FSelectItem.Instance.Owner;
+  Axises.Parent := FSelectItem;
   Axises.AxelX.Scale := vec3(s.x, max_s, max_s);
   Axises.AxelY.Scale := vec3(max_s, s.y, max_s);
   Axises.AxelZ.Scale := vec3(max_s, max_s, s.z);

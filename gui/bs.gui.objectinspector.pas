@@ -262,7 +262,7 @@ type
     procedure ClearSubprops;
     function Draw(var Index: int32; const RectInspector: TRect;
       SplitterPos: int32): boolean;
-    { RectOut - area for out value; RectOut offsets to next area if value drawed
+    { RectOut - area for out value; RectOut offsets to next area if value drawn
       successful }
     procedure DrawValue(var RectOut: TRect);
     //procedure EnterSelectedValue;
@@ -313,6 +313,7 @@ type
     FColorPropsName: TGuiColor;
     FColorBrushPropsName: TGuiColor;
     CountPainting: int32;
+    FMainBodyDefaultDrawMethod: TDrawInstanceMethod;
 
     FOnChangePropBefor: TOnChangePropNotify;
     FOnChangePropAfter: TOnChangePropNotify;
@@ -335,7 +336,7 @@ type
 
     procedure LoadDefaultLightScheme;
     //procedure LoadDefaultDarkScheme;
-    procedure DrawClipArea(Instance: PRendererGraphicInstance);
+    procedure DrawClipArea(const MVP: TMatrix4f);
   protected
     procedure ChangePropBefor(Group: TObjectPropGroup; Editor: TPropEditor); virtual;
     procedure ChangePropAfter(Group: TObjectPropGroup; Editor: TPropEditor); virtual;
@@ -804,7 +805,7 @@ begin
       PlusMinusFoldUnfold.ToParentCenter;
     end;
 
-    { is need draw chevron? }
+    { Is it necessary to draw the chevron? }
     if (FSelected) and ((not FHasChildren) or (FLevel > 1)) then
     begin
 
@@ -852,7 +853,7 @@ begin
     PropEditor.Draw(RectOut);
   end else
   begin
-    { draw frame arround value }
+    { draw frame around value }
     if FSelected then
     begin
       if not Assigned(FValueRect) then
@@ -1090,7 +1091,8 @@ begin
   TRectangle(FMainBody).Size := DefaultSize;
   TRectangle(FMainBody).Fill := true;
   FMainBody.Data.AsStencil := true;
-  FMainBody.Data.DrawInstance := DrawClipArea;
+  FMainBodyDefaultDrawMethod := FMainBody.Data.Draw;
+  FMainBody.Data.Draw := DrawClipArea;
   FMainBody.Color := ColorByteToFloat(FColor, true);
   FMainBody.Data.DragResolve := false;
 
@@ -1246,16 +1248,16 @@ begin
   inherited Destroy;
 end;
 
-procedure TObjectInspector.DrawClipArea(Instance: PRendererGraphicInstance);
+procedure TObjectInspector.DrawClipArea(const MVP: TMatrix4f);
 begin
   { fill shape FClipObject as the stencil for ban draw outside him }
   glClear ( GL_STENCIL_BUFFER_BIT );
   glClearStencil ( 0 );
   glStencilFunc(GL_ALWAYS, 1, $FF);
   glStencilOp(GL_ZERO, GL_ZERO, GL_REPLACE);
-  TObjectVertexes(Instance.Instance.Owner).DrawVertexs(Instance);
+  FMainBodyDefaultDrawMethod(MVP);
   glStencilFunc(GL_EQUAL, 1, $FF);
-  TObjectVertexes(Instance.Instance.Owner).DrawVertexs(Instance);
+  FMainBodyDefaultDrawMethod(MVP);
 end;
 
 procedure TObjectInspector.MouseDownBody(const Event: BMouseData);

@@ -29,8 +29,8 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
     - it has own loader of TrueType fonts with accomplish of triangulation and
     rasterization (without the use of external tools);
     - characters output only by a mesh (allows to get good quality of big symbols);
-    - characters output from a texture (allows to get relative good quality of
-    small symbols) beforehand prepared by the rasterizator; the texture consists
+    - characters output from a texture (provides relatively good quality of
+    small symbols) beforehand prepared by the rasterizer; the texture consists
     only of alpha (GL_ALPHA), that is why a font can reserve very large textures;
     - supports mixed mode (with the use a special class TTrueTypeRasterFont)
     allowing automatically for a size of font a smaller threshold to display from
@@ -52,12 +52,12 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
   (see below TTrueTypeRasterFont.Triangulate(...) FRasterizator.Canvas.Resample),
   but it do not gives a desirable quality, that is why the challenge remains
   opened. Any ideas? (I hear about a hinting and Free Type library, but I want a
-  silver bulet, at least, a little time and a little profit) :)
+  silver bullet, at least, a little time and a little profit) :)
 
     Add an option adjusting of contrast.
 
-    It need to process of a table 'kern' in True type specification, appropriately
-  need to add a kerning.
+    It is necessary to process the table 'kern' in True type specification, appropriately
+  kerning needs to be added.
 
  }
 
@@ -84,7 +84,7 @@ uses
   ;
 
 const
-  { digital standart for a size one point = 1/72 english inch (25.4 mm),
+  { digital standard for a size one point = 1/72 english inch (25.4 mm),
     that is 0.352777 equal one point in mm }
   TYPOGRAPHY_POINT_EURO = 0.352777;
 
@@ -600,7 +600,7 @@ type
     procedure CheckKeyRect(Key: PKeyInfo);
     procedure CopyContours(ASource, ADest: PKeyInfo; AScaleToSelf: boolean);
   public
-    // raw glyph data containig loaded point contours
+    // raw glyph data containing loaded point contours
     RawGlyphs: TListGlyphs;
   public
     constructor Create(const AName: string); override;
@@ -683,7 +683,7 @@ type
 
   { TBlackSharkRasterFont }
 
-  { It allows to present internal Black Shark Engine font format }
+  { It represents the internal Black Shark Engine font format }
 
   TBlackSharkRasterFont = class(TBlackSharkCustomFont)
   private
@@ -739,7 +739,7 @@ type
     class destructor Destroy;
   public
     class function AnsiToUTF16(Code: uint8; CodePage: TCodePage): int32;
-    { create new font; font vecotrs (raw data) and texture find in already loaded
+    { create new font; font vectors (raw data) and texture find in already loaded
       by name or load and link to new loaded font; in any case incremented a count
       references on the font }
     class function GetFont(const Name: string): IBlackSharkFont; overload; static;
@@ -747,7 +747,7 @@ type
     class function AddFont(const FileName: string): IBlackSharkFont; overload;
     { create default font equally AddFont }
     class function CreateDefaultFont: IBlackSharkFont; virtual;
-    { getting a font by name with incremets count refecence }
+    { getting a font by name with increments count reference }
     class property Font[const Name: string]: IBlackSharkFont read GetFont;
     class property Fonts: TListVec<string> read GetFonts;
     { accept reference on default a font; !!! remember, this property add count
@@ -1081,7 +1081,7 @@ var
 
   procedure CreateEdges;
   var
-    befor: PEdge;
+    before: PEdge;
     first: PEdge;
     i, j: int32;
 
@@ -1097,26 +1097,26 @@ var
       if rendered_data.Glyph.Contours.Items[i].CountPoints < 2 then
         continue;
 
-      new(befor);
+      new(before);
       v0 := TVec2f(rendered_data.Glyph.Points.Items[rendered_data.Glyph.Contours.Items[i].PointIndexBegin + rendered_data.Glyph.Contours.Items[i].CountPoints - 1]);
-      //befor.Point.x := (v0.x - rendered_data^.Glyph^.xMin)*FScale;
-      //befor.Point.y := FRasterizator.Height - ((v0.y - rendered_data^.Glyph^.yMin)*FScale + SIZE_BORDER*2);
-      befor.Point.x := ToSubpixels(v0.x - rendered_data^.Glyph^.xMin);
-      befor.Point.y := ToSubpixels(rendered_data^.Rect.Height - (v0.y - rendered_data^.Glyph^.yMin));
+      //before.Point.x := (v0.x - rendered_data^.Glyph^.xMin)*FScale;
+      //before.Point.y := FRasterizator.Height - ((v0.y - rendered_data^.Glyph^.yMin)*FScale + SIZE_BORDER*2);
+      before.Point.x := ToSubpixels(v0.x - rendered_data^.Glyph^.xMin);
+      before.Point.y := ToSubpixels(rendered_data^.Rect.Height - (v0.y - rendered_data^.Glyph^.yMin));
       {$ifdef DEBUG_FONT}
-      befor.OriginalPoint := v0;
+      before.OriginalPoint := v0;
       {$endif}
-      befor.Clockwise := rendered_data.Glyph.Contours.Items[i].AsClockArr;
-      befor.EdgeType := etStem;
-      //befor.Contour := i;
-      first := befor;
-      ed := befor;
+      before.Clockwise := rendered_data.Glyph.Contours.Items[i].AsClockArr;
+      before.EdgeType := etStem;
+      //before.Contour := i;
+      first := before;
+      ed := before;
       Edges.Add(ed);
       for j := rendered_data.Glyph.Contours.Items[i].PointIndexBegin to
         rendered_data.Glyph.Contours.Items[i].PointIndexBegin + rendered_data.Glyph.Contours.Items[i].CountPoints - 1 do
       begin
         v1 := TVec2f(rendered_data.Glyph.Points.Items[j]);
-        if (abs(v1.x - befor.point.x) < EPSILON) and (abs(v1.y - befor.point.y) < EPSILON) then
+        if (abs(v1.x - before.point.x) < EPSILON) and (abs(v1.y - before.point.y) < EPSILON) then
           continue;
 
         new(ed);
@@ -1127,25 +1127,25 @@ var
         {$endif}
         ed.EdgeType := etStem;
         //ed.Contour := i;
-        befor.Next := ed;
-        befor.Tang := 0; //arctan2(ed.Point.y - befor.Point.y, ed.Point.x - befor.Point.x);
+        before.Next := ed;
+        before.Tang := 0; //arctan2(ed.Point.y - before.Point.y, ed.Point.x - before.Point.x);
         ed.Clockwise := rendered_data.Glyph.Contours.Items[i].AsClockArr;
         Edges.Add(ed);
-        befor := ed;
+        before := ed;
         v0f := v1f;
       end;
 
-      if (abs(ed.Point.x - befor.point.x) < EPSILON) and (abs(ed.Point.y - befor.point.y) < EPSILON) then
+      if (abs(ed.Point.x - before.point.x) < EPSILON) and (abs(ed.Point.y - before.point.y) < EPSILON) then
       begin
         Edges.Remove(ed, otFromEnd);
-        befor := Edges.Items[Edges.Count - 1];
+        before := Edges.Items[Edges.Count - 1];
 
-        befor.Next := first;
-        befor.Tang := 0; //arctan2(first.Point.y - befor.Point.y, first.Point.x - befor.Point.x);
+        before.Next := first;
+        before.Tang := 0; //arctan2(first.Point.y - before.Point.y, first.Point.x - before.Point.x);
         dispose(ed);
       end else
       begin
-        befor.Next := ed;
+        before.Next := ed;
         ed.Next := first;
         ed.Tang := arctan2(first.Point.y - ed.Point.y, first.Point.x - ed.Point.x);
       end;
@@ -1270,7 +1270,7 @@ var
         and (abs(ed.Tang - ed.Next.Next.Tang) < EPS)
         and ((abs(ed.Point.x - ed.Next.Next.Point.x) <= 1) and (abs(ed.Point.y - ed.Next.Next.Point.y) <= 1)) then
       begin
-        // make stright
+        // make straight
         ed.Next.EdgeType := etDead;
         ed.Next := ed.Next.Next;
         ed.Tang := arctan2(round(ed.Next.Point.y) - (ed.Point.y), round(ed.Next.Point.x) - (ed.Point.x));
@@ -1444,7 +1444,7 @@ var
   copy_rendered_glyph: TGlyph;
 begin
 
-  inherited Triangulate(Key); // triangulate TrueType contours to carrent size
+  inherited Triangulate(Key); // triangulate TrueType contours to current size
 
   if RawDataFont = nil then
     exit;
@@ -2253,7 +2253,7 @@ var
       comp_flags := ReadUInt16(GlyphPointsTable, off, true);
       comp_index := ReadUInt16(GlyphPointsTable, off, true);
 
-      // further read arguments in dependence from compflags
+      // further read arguments depending on compflags
       if (comp_flags and ARG_1_AND_2_ARE_WORDS <> 0) then
       begin // words
         arg1 := ReadInt16(GlyphPointsTable, off, true);
@@ -2448,7 +2448,7 @@ begin
     offset := htons(hdr10^.GlyphClassDef);
     frm_tbl2 := PClassDefFormat2(pByte(hdr10) + offset);
     count := htons(frm_tbl2^.ClassRangeCount);
-    // not need to do this ??? FreeType is not doing
+    // no need to do this ??? FreeType is not doing
     for i := 0 to count - 1 do
     begin
 
@@ -3937,7 +3937,7 @@ begin
           p0p1p2[1] := glyph_raw.Points.items[indexes[1]];
           p0p1p2[2] := (p0p1p2[1] + glyph_raw.Points.items[indexes[2]]) * 0.5;
         end;
-        3: begin // 110 - 0, 1 points - on the curve - direct line, not used for calculate curve
+        3: begin // 110 - 0, 1 points - on the curve - direct line, not used to calculate the curve
           AddPoint(glyph_raw.Points.items[indexes[0]]*FScale);
           trig := trig shr 1;
           c_curve := 2;
@@ -3955,7 +3955,7 @@ begin
           p0p1p2[1] := glyph_raw.Points.items[indexes[1]];
           p0p1p2[2] := glyph_raw.Points.items[indexes[2]];
         end;
-        7: begin // 111 0, 1, 2 - on the curve - two direct line, not used for calculate curve
+        7: begin // 111 0, 1, 2 - on the curve - two direct line, not used to calculate the curve
           AddPoint(glyph_raw.Points.items[indexes[0]]*FScale);
           AddPoint(glyph_raw.Points.items[indexes[1]]*FScale);
           trig := trig shr 2;
@@ -4178,7 +4178,7 @@ begin
 
   if Key^.GlyphIndex = 2118 then
     Key^.GlyphIndex := Key^.GlyphIndex;
-  // calculate contours only for raw font is sourses of data
+  // calculate contours only for raw font is sources of data
   if (RawDataFont = nil) and (Key^.Glyph^.Points.Count = 0) then
   begin
     CalculateContour(Key);

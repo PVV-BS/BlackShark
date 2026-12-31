@@ -63,7 +63,7 @@ type
       end;
 
   private
-    /////////////////////// parser methods and varables ////////////////////////
+    /////////////////////// parser methods and variables ////////////////////////
     FParser: TAvlTree<AnsiString, PFildHandler>;
     FShader: TBlackSharkShader;
     NowReadLocations: TShaderTypeLocations;
@@ -396,7 +396,7 @@ type
     property Color: PShaderParametr read FColor;
   end;
 
-  { The shader fills all vertexes a single color }
+  { The shader fills all vertices a single color }
 
   TBlackSharkVectorToSingleColorShaderBase = class(TBlackSharkVertexOutShader)
   protected
@@ -504,8 +504,8 @@ type
   TBlackSharkAutoBuildShader = class abstract (TBlackSharkShader)
   public
     constructor Create(const AName: string; const DataVertex, DataFragment: PAnsiChar; AMVPasUniform: Boolean); override;
-    // build shader text; in case success return true, else Send error message to Log File
-    // evry descendant must do self operation for main function shader and place to TShaderParametr.Microprogramm
+    // build shader text; on success, return true, else Send error message to Log File
+    // every descendant must do self operation for main function shader and place to TShaderParametr.Microprogramm
     function Build: boolean; virtual;
     function SaveToFile(FileName: WideString): boolean;
   end;
@@ -582,7 +582,7 @@ function TShaderParser.ReadFildName(PtrBegin: PAnsiChar): AnsiString;
 var
   pos_name, pos_end: int32;
 begin
-  pos_name := 0; // lenght("uniform ")
+  pos_name := 0; // length("uniform ")
   while PtrBegin[pos_name] = ' ' do
     inc(pos_name);
   pos_end := pos_name;
@@ -616,13 +616,13 @@ end;
 
 function TShaderParser.OnUniformFind(Ptr: PAnsiChar): int32;
 begin
-  Result := 8; // lenght("uniform ")
+  Result := 8; // length("uniform ")
   NowReadLocations := TShaderTypeLocations.slUniform;
 end;
 
 function TShaderParser.OnAttributeFind(Ptr: PAnsiChar): int32;
 begin
-  Result := 10; // lenght("attribute ")
+  Result := 10; // length("attribute ")
   NowReadLocations := TShaderTypeLocations.slVertexAttribute;
   //ReadedNameLocations := ReadFildName(@Ptr[Result]);
   //inc(Result, Length(ReadedNameLocations));
@@ -630,7 +630,7 @@ end;
 
 function TShaderParser.OnVariableFind(Ptr: PAnsiChar): int32;
 begin
-  Result := 8; // lenght("varying ")
+  Result := 8; // length("varying ")
   NowReadLocations := TShaderTypeLocations.slVarying;
   //ReadedNameLocations := ReadFildName(@Ptr[Result]);
   //inc(Result, Length(ReadedNameLocations));
@@ -1345,7 +1345,7 @@ begin
     FShader[ts] := FShader[ts] + '// uniforms ' + #$0d + #$0a;
 
     main[ts] := #$0d + #$0a + 'void main()  ' + #$0d + #$0a + '{' + #$0d + #$0a;
-    // geherate header programms
+    // generate header programms
     for i := 0 to FUniforms[ts].Count - 1 do
     begin
       FShader[ts] := FShader[ts] + 'uniform ' + SHADER_BASE_TYPES_SYNTAX[FUniforms[ts].Items[i].ParametrType] +

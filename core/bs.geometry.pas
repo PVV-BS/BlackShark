@@ -52,7 +52,7 @@ type
     __PosInList: TBiDiListNodes.PListItem;
   public
     Volume: BSFloat;
-    { further variables need for support the tree }
+    { the following variables are needed to support the tree }
     Parent: PNodeSpaceTree;
     { relative self position in the Parent.Childs }
     Next: PNodeSpaceTree;
@@ -60,7 +60,7 @@ type
 
     Childs: PNodeSpaceTree;
     CountChilds: int32;
-    { it is bounding box of the node; besides, it is a container for data of user }
+    { it is the bounding box of the node; besides, it is a container for data of user }
     BB: TBox3d; //record end; //TBoxTmpl3<T>;
   end;
 
@@ -79,7 +79,7 @@ type
     models in a dynamic scene }
 
   {
-    a directive DEBUG_ST defines a debug mode which allows to include set propertes:
+    a directive DEBUG_ST defines a debug mode which allows to include set properties:
       - events on show/hide of service nodes
       - event on changes a size of service nodes
       - event on updates a position of service nodes when change a view port
@@ -143,7 +143,7 @@ type
     procedure SelectData(X, Y, Width, Height: double; var List: TListNodes); overload;
     procedure SelectData(const BB: TBox3d; var List: TListNodes); overload;
     { additions a Data to spatial tree; Node declared as "out" (not Result function)
-      for possibility to assign to him out a value befor invoked events OnShowUserData/OnHideUserData }
+      for possibility to assign to him out a value before invoked events OnShowUserData/OnHideUserData }
     procedure Add(Data: Pointer; const BB: TBox3d; out Node: PNodeSpaceTree); overload; virtual; abstract;
     { wrapper for adding in 2d }
     procedure Add(Data: Pointer; X, Y, Width, Height: double; out Node: PNodeSpaceTree); overload;
@@ -155,7 +155,7 @@ type
     function UpdatePosition(OldPosition: PNodeSpaceTree; const Position, Size: TVec2d): PNodeSpaceTree; overload;
     { deletes Data from the space tree }
     procedure Remove(Position: PNodeSpaceTree); virtual;
-    { Node is contaning a list user's BB? }
+    { Node is containing a list user's BB? }
     function IsLeaf(Node: PNodeSpaceTree): boolean; inline;
     { !!!DO NOT TESTED!!! Find first Leaf on way Normal from Origin point - pick with Ray(Origin, Normal) }
     function PickNearesLeaf(const Origin: TVec3f; const Normal: TVec3f; out Distance: BSFloat): PNodeSpaceTree; overload;
@@ -212,7 +212,7 @@ type
   {
     TAreaMarker
 
-    The class allows to mark space with BB; if a some point in space hit into
+    The class allows to mark space with BB; if a point in space falls within
     BB-marker then it marker is unique in this point, because when you throw
     markers they analysed on intersects and divided on not intersected areas
     with deleting one of two intersected part; it allows uniquely define
@@ -855,7 +855,7 @@ begin
   begin
 		t1 := ( t + Box^.x_min - Box^.Middle.x ) / d; // Intersection with the "left" plane
 		t2 := ( t + Box^.x_max - Box^.Middle.y ) / d; // Intersection with the "right" plane
-		// t1 and t2 now contain distances betwen ray origin and ray-plane intersections
+		// t1 and t2 now contain distances between ray origin and ray-plane intersections
 		// We want t1 to represent the nearest intersection,
 		// so if it's not the case, invert t1 and t2
 		if (t1 > t2)  then
@@ -960,7 +960,7 @@ begin
   d := VecDot(Ray.Direction, n_plane);
 
   if (abs(d) < EPSILON) then
-    exit(false); // Determine if ray paralle to a plane.
+    exit(false); // Determine if ray parallel to a plane.
 
   Distance := -VecDot(n_plane, Ray.Position - A) / d;
 
@@ -997,7 +997,7 @@ begin
   d := VecDot(Ray.Direction, n_plane);
 
   if (abs(d) < EPSILON) then
-    exit(false); // Determine if ray paralle to a plane.
+    exit(false); // Determine if ray parallel to a plane.
 
   Distance := -VecDot(n_plane, Ray.Position - Triangle.A) / d;
 
@@ -1661,7 +1661,7 @@ begin
         //if FRoot.__PosInList.Owner <> ListHidingNoLeafNodes then
         //  FRoot.__PosInList := FRoot.__PosInList;
         ListHidingNoLeafNodes.Remove(FRoot.__PosInList);
-        { don't notifyes if a user data already visible }
+        { don't notifies if a user data already visible }
         FRoot.__PosInList := FVisibleNoLeafNodes.PushToEnd(FRoot);
         { notify about changing a position in a "viewport" }
         if Assigned(FOnUpdatePositionNoLeafNode) then
@@ -2025,7 +2025,7 @@ end;
 function TBlackSharkRTree.UpdatePosition(OldPosition: PNodeSpaceTree; const NewBB: TBox3d): PNodeSpaceTree;
 var
   new_pos, parent: PNodeSpaceTree;
-  //splitted: boolean;
+  //split: boolean;
   data: Pointer;
 begin
   if FSelecting then
@@ -2547,7 +2547,7 @@ begin
       exit;
   end;
 
-  { use redused area for exclude touched area on y axle }
+  { use reduced area for exclude touched area on y axle }
   CurrentForSelectBox.Min := vec3d(CurrentBox.Min.x, CurrentBox.Min.y + GranularitySelY*0.5, CurrentBox.Min.z);
   CurrentForSelectBox.Max := vec3d(CurrentBox.Max.x, CurrentBox.Max.y - GranularitySelY*0.5, CurrentBox.Max.z);
 

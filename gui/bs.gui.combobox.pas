@@ -244,7 +244,7 @@ begin
   Curtain.Data.Interactive := false;
   Curtain.Color := BS_CL_RED;
   Curtain.Fill := true;
-  Curtain.Data.DrawInstance := FGrid.DrawClipArea;
+  Curtain.Data.Draw := FGrid.DrawClipArea;
   Curtain.Data.AsStencil := true;
   Curtain.Layer2d := 5; // over caption and cursor
   {$ifdef DEBUG_BS}
@@ -253,7 +253,7 @@ begin
   //Curtain.Parent := nil;
 
   FGrid.MainBody.Parent := Curtain;
-  FGrid.ClipObject.Data.DrawInstance := TObjectVertexes(FGrid.ClipObject.Data).DrawVertexs;
+  FGrid.ClipObject.Data.Draw := TObjectVertexes(FGrid.ClipObject.Data).DrawVertexs;
   FGrid.MainBody.Data.SetStensilTestRecursive(true);
   //FGrid.ScrollBarVert.MainBody.Data.SetStensilTestRecursive(true);
   //FGrid.ScrollBarHor.MainBody.Data.SetStensilTestRecursive(true);

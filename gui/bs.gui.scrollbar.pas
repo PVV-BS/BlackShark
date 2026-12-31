@@ -204,7 +204,7 @@ procedure TBScrollBar.OnSliderMouseUp(const Data: BMouseData);
 begin
   FIsMouseDownOnSlider := false;
   FCanvas.Renderer.BanResetSelected := false;
-  PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.IsSelected := false;
+  FCanvas.Renderer.SetSelectedInstance(TGraphicObject(Data.BaseHeader.Instance), false);
 end;
 
 procedure TBScrollBar.OnWaitTime(const AValue: BSFloat);
@@ -245,9 +245,9 @@ begin
   if (FStep = 0) or (Slider.Data.Hidden) then
     exit;
   page_size := round(FBody.Height / FStep)*round(FStep);
-  Canvas.Renderer.HitTestInstance(Data.x, Data.y, PRendererGraphicInstance(Data.BaseHeader.Instance).Instance, p_inters);
-  abs_pos := TVec3f(Slider.Data.BaseInstance.ProdStackModelMatrix.M3 - BtnUpLeft.Data.BaseInstance.ProdStackModelMatrix.M3);
-  if VecLen(abs_pos) < VecLen(p_inters - BtnUpLeft.Data.BaseInstance.ProdStackModelMatrix.M3) then
+  Canvas.Renderer.HitTestInstance(Data.x, Data.y, TGraphicObject(Data.BaseHeader.Instance), p_inters);
+  abs_pos := TVec3f(Slider.Data.ProdStackModelMatrix.M3 - BtnUpLeft.Data.ProdStackModelMatrix.M3);
+  if VecLen(abs_pos) < VecLen(p_inters - BtnUpLeft.Data.ProdStackModelMatrix.M3) then
     Position := FPosition + page_size
   else
     Position := FPosition - page_size;
@@ -438,6 +438,14 @@ begin
   WaitTimer.IntervalUpdate := 50;
   WaitTimer.Loop := true;
   WaitTimerObsrv := CreateAniFloatLivearObsrv(WaitTimer, OnWaitTime);
+
+  FMainBody.Data.Caption := 'scrollBar.mainBody';
+  FBody.Data.Caption := 'scrollBar.body';
+  BtnUpLeft.Data.Caption := 'scrollBar.btnUpLeft';
+  BtnDownRight.Data.Caption := 'scrollBar.btnDownRight';
+  TriUp.Data.Caption := 'scrollBar.triUp';
+  TriDown.Data.Caption := 'scrollBar.triDown';
+  Slider.Data.Caption := 'scrollBar.slider';
 end;
 
 function TBScrollBar.DefaultSize: TVec2f;

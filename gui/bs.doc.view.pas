@@ -442,7 +442,7 @@ procedure TDocViewer.OnDropRectangle(const Value: BDragDropData);
 var
   data: TDocItemRectangle;
 begin
-  data := PGraphicInstance(Value.BaseHeader.Instance).Owner.TagPtr;
+  data := TGraphicObject(Value.BaseHeader.Instance).TagPtr;
   data.FRect.Position := TCanvasObject(data._VisualData).Position2d;
   FSpaceTree.UpdatePosition(data.FNodeInSpaceTree, Box3(vec3d(data.FRect.X, data.FRect.Y, 0.0),
     vec3d((data.FRect.X + data.FRect.Width), (data.FRect.Y + data.FRect.Height), 0.0)));

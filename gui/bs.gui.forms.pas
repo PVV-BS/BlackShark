@@ -55,7 +55,7 @@ type
   TOnChangePositionNotify = procedure (Sender: TBScrolledWindowCustom; const NewPosition: TVec2d) of object;
 
   { TBScrolledWindowCustom
-    It is contaiter for scrolling graphical items in 2d spaces (see examples in
+    This is a container for scrolling graphical items in 2D spaces (see examples in
     bs.mesh.presents) and out to a property ClipObject; scrolled an area defined
     by a property ScrolledArea; for simple situation you can create primitives
     or drop controls by a DropControl; but, if you want draw many an objects on
@@ -104,6 +104,7 @@ type
     ObsrvOnKeyPress: IBKeyEventObserver;
     FIsMouseDown: boolean;
     WidthScrollBars: BSFloat;
+    FDefaultClipObjectDrawMethod: TDrawInstanceMethod;
     function GetScrolledArea: TVec2i64;
     procedure SetAutoResizeScrollingArea(AValue: boolean);
     procedure SetPosition(const Value: TVec2i64);
@@ -128,7 +129,7 @@ type
     procedure CheckSizeScrollBars;
     procedure UpdateScrolledSpaceSize;
   protected
-    // paddings in FClipObject for scrolbars
+    // paddings in FClipObject for scrollbars
     FScrollBarsPaddingLeft: BSFloat;
     FScrollBarsPaddingTop: BSFloat;
     FScrollBarsPaddingRight: BSFloat;
@@ -167,8 +168,8 @@ type
     procedure BeginUpdate; virtual;
     procedure EndUpdate; virtual;
     procedure BuildView; override;
-    procedure DrawClipArea(Instance: PRendererGraphicInstance);
-    { seting a position under data, pixels  }
+    procedure DrawClipArea(const MVP: TMatrix4f);
+    { setting a position under data, pixels  }
     procedure ScrollTo(X, Y: Int64);
     procedure Resize(AWidth, AHeight: BSFloat); override;
     procedure DropControl(Control: TBControl; {%H-}Parent: TCanvasObject); overload; override;
@@ -190,16 +191,16 @@ type
     { background root window - "viewport" for out containing visible data }
     property ClipObject: TRectangle read FClipObject;
     property Border: TRectangle read FBorder;
-    { parent object for all droped controls and simple canvas objects }
+    { parent object for all dropped controls and simple canvas objects }
     property OwnerInstances: TCanvasObject read FOwnerInstances;
     property AutoResizeScrollingArea: boolean read FAutoResizeScrollingArea write SetAutoResizeScrollingArea;
     { the property allows to implement MVC template; memorize, in SaceTree stores
       only a data model; for this you can to add self data to SpaceTree and visualize
       only those which visible; visibility defines through events
-      TBlackSharkSpaceTree.OnHide.../OnShow; note, a size viweport for this class
+      TBlackSharkSpaceTree.OnHide.../OnShow; note, a size viewport for this class
       (TBScrolledWindowCustom) translates from 2d to 3d (scene), that is why
       in time add self data you must to translate in scene size (Position and  Rect);
-      the SpaceTree initializes in BuildGui, in order to befor you can assign
+      the SpaceTree initializes in BuildGui, in order to before you can assign
       in you own a descendant own kind of a space tree }
     property SpaceTree: TBlackSharkSpaceTree read FSpaceTree;
     { if to change the property then SpaceTree will be recreated and ReloadSpaceTree invoked }
@@ -374,7 +375,8 @@ begin
   FClipObject.Data.EventKeyDown;
   FClipObject.Data.EventKeyUp;
   FClipObject.Data.EventKeyPress;
-  FClipObject.Data.DrawInstance := DrawClipArea;
+  FDefaultClipObjectDrawMethod := FClipObject.Data.Draw;
+  FClipObject.Data.Draw := DrawClipArea;
   FClipObject.Data.AsStencil := true;
   FClipObject.Color := TColor4f(FColor);
   FClipObject.Position2d := vec2(0.0, 0.0);
@@ -752,7 +754,7 @@ begin
   end;
 end;
 
-procedure TBScrolledWindowCustom.DrawClipArea(Instance: PRendererGraphicInstance);
+procedure TBScrolledWindowCustom.DrawClipArea(const MVP: TMatrix4f);
 begin
   { fill shape FClipObject as the stencil for ban draw outside him }
   glClear ( GL_STENCIL_BUFFER_BIT );
@@ -760,11 +762,11 @@ begin
   glStencilFunc(GL_ALWAYS, 1, $FF);
   glStencilOp(GL_ZERO, GL_ZERO, GL_REPLACE);
   //glColorMask(0,0,0,0);
-  TObjectVertexes(Instance.Instance.Owner).DrawVertexs(Instance);
+  FDefaultClipObjectDrawMethod(MVP);
   glStencilFunc(GL_EQUAL, 1, $FF);
   //glColorMask(1,1,1,1);
   //glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-  TObjectVertexes(Instance.Instance.Owner).DrawVertexs(Instance);
+  FDefaultClipObjectDrawMethod(MVP);
 end;
 
 procedure TBScrolledWindowCustom.DropControl(Control: TBControl; Parent: TCanvasObject);
@@ -1025,7 +1027,7 @@ end;
 
 procedure TBScrolledWindowCustom.OnDropInstance(const Data: BDragDropData);
 begin
-  if FAutoResizeScrollingArea and (PGraphicInstance(Data.BaseHeader.Instance).Owner.TagInt <> ckGUI) then
+  if FAutoResizeScrollingArea and (TGraphicObject(Data.BaseHeader.Instance).TagInt <> ckGUI) then
     CheckScrollingArea;
 end;
 
@@ -1066,7 +1068,7 @@ var
   delta: TVec2d;
   d: BSFloat;
 begin
-  if FCanvas.Renderer.HitTestInstance(Data.X, Data.Y, FClipObject.Data.BaseInstance, d) then
+  if FCanvas.Renderer.HitTestInstance(Data.X, Data.Y, FClipObject.Data, d) then
   begin
     if ssCtrl in Data.ShiftState then
       delta := vec2(-Data.DeltaWeel, 0.0)
@@ -1113,7 +1115,7 @@ begin
   begin
     level := high(int32) - FCanvas.Renderer.ModalLevel;
     { the mouse clicked on the form or him a child component? }
-    if PGraphicInstance(Data.BaseHeader.Instance).Owner.IsAncestor(FClipObject.Data, true) then
+    if TGraphicObject(Data.BaseHeader.Instance).IsAncestor(FClipObject.Data, true) then
     begin
       if FClipObject.Data.ModalLevel <> level then
       begin

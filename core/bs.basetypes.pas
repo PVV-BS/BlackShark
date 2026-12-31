@@ -653,7 +653,7 @@ const
    (x:0.1764; y:0.1764; z:0.1764; a:1.0)  //BS_CL_DARK
   );
 
-  { the associative array allows to enumerate throwgh TBBPoints and to get
+  { the associative array allows to enumerate through TBBPoints and to get
   an access in appropriate a corner points BB }
 
   APROPRIATE_BB_POINTS: array[TBBPoints] of TBBLimitPoint = (
@@ -661,7 +661,7 @@ const
     (xMin, yMin, zMin), (xMin, yMax, zMin), (xMax, yMax, zMin), (xMax, yMin, zMin)
   );
 
-  { the associative array allows to enumerate throwgh TAxis3D and to get
+  { the associative array allows to enumerate through TAxis3D and to get
   an access in appropriate an axis line segment }
 
   ADAPTER_AXIS_TO_BB_SEGMENT: array[TAxis3D, 0..1] of TBBLimits = (
@@ -697,7 +697,7 @@ type
   TLowHighFunc<T> = function: T;
   TToString<T> = function(const Value: T): string;
 
-  { define as record contains static methods (not virtual, it peforms a bit
+  { define as record contains static methods (not virtual, it performs a bit
     faster than virtual) }
 
   TOperators<T> = record
@@ -765,7 +765,7 @@ type
     class function ToStringInt(const Value: TDate): string; static;
   end;
 
-  { there is not all methods are actural }
+  { there is not all methods are actual }
 
   TOperatorsDateTime = class
   public
@@ -882,14 +882,14 @@ type
   function Plane(const p1, p2, p3: TVec3f): TVec4f; overload; inline;
   function Plane(const Normal, Origin: TVec3f): TVec4f; overload; inline;
   function Plane(const Triangle: TTriangle3f): TVec4f; overload; inline;
-  { for calculate discance to plane need normalize }
+  { To calculate the distance to the plane, normalization is required }
   function PlaneNormalize(const p1, p2, p3: TVec3f): TVec4f; overload; inline;
   function PlaneCrossProduct(const Plane1, Plane2, Plane3: TVec4f; out Intersect: boolean): TVec3f; overload; inline;
   function PlaneCrossProduct(const Plane: TVec4f; const OriginVector: TVec3f;
     const DirNormal: TVec3f; out Intersect: boolean; out Distance: BSFloat): TVec3f; overload; inline;
   { Calcs a point intersect a vector with a plane; the Plane MUST NOT be normalized }
   function PlaneCrossProduct(const Plane: TVec4f; const OriginVector: TVec3f; const DirNormal: TVec3f; out Distance: BSFloat; out Intersect: boolean): TVec3f; overload; inline;
-  { if you want to get exactly Distance you need to give normalized Plane }
+  { To obtain the exact Distance, you need to provide a normalized Plane }
   function PlanePointProjection(const Plane: TVec4f; const OriginVector: TVec3f; out Distance: BSFloat): TVec3f; overload; inline;
   function PlaneDotProduct(const Plane: TVec4f; const V: TVec3f): BSFloat; inline;
   function PlaneMinDistanceToBB(const Plane: TVec4f; const BB: PBox3f): BSFloat; inline;
@@ -927,7 +927,7 @@ type
   function Vec4(v: TVec3f; w: BSFloat): TVec4f; overload; inline;
   function Vec4(v: TVec3b; w: byte): TVec4b; overload; inline;
   function Vec4(const V1, V2: TVec2f): TVec4f; overload; inline;
-  { see a describtion above to Vec2d }
+  { see a description above to Vec2d }
   function Vec4d(x, y, z, w: Double): TVec4d; overload; inline;
 
   function Box2Collision(const Box1, Box2: TBox2d): boolean; overload; inline;
@@ -987,7 +987,7 @@ type
   function QuaternionY(const Angle: BSFloat): TQuaternion; inline; // pitch
   function QuaternionZ(const Angle: BSFloat): TQuaternion; inline; // roll
 
-	/// Returns a SLERP interpolated quaternion of q1 and q2 according a.
+	/// Returns a SLERP interpolated quaternion of q1 and q2 according to a.
   function QuaternionSLERP(const q1, q2: TQuaternion; a: BSFloat): TQuaternion; inline;
   function QuaternionNLERP(const q1, q2: TQuaternion; a: BSFloat): TQuaternion; inline;
 
@@ -2816,7 +2816,7 @@ begin
   
   m2 := m mod SizeOf(TPage1024);
 	for i := 0 to m2 div SizeOf(NativeInt) - 1 do //
-  begin //copy reamainder from 1024 by word
+  begin //copy remainder from 1024 by word
     PNativeInt(d_l)^ := PNativeInt(s_l)^;
     inc(PNativeInt(s_l));
     inc(PNativeInt(d_l));
@@ -3323,7 +3323,7 @@ begin
   end;
 end;
 
-// build atrix rotate
+// build matrix rotate
 procedure MatrixRotateCreate(var Matrix: TMatrix4f; Angle: TVec3f); overload; inline;
 var
   A,B,C,D,E,F,AD,BD: BSFloat;
@@ -3342,7 +3342,7 @@ begin
   Matrix.V[12] :=  0;               Matrix.V[13] :=  0;               Matrix.V[14] :=  0;      Matrix.V[15] := 1;
 end;
 
-// translate quaternion to mantrix
+// translate quaternion to matrix
 procedure QuaternionToMatrix(var Matrix: TMatrix4f; const Quaternion: TQuaternion);
 var
   wx, wy, wz, xx, yy, yz, xy, xz, zz, x2, y2, z2: BSFloat;

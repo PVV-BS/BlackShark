@@ -26,7 +26,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 {
   <summary>
 
-  It implementaions of a builder and a parser of SIMPLE XML struct
+  This unit implements a builder and parser for a simple XML structure
 
   </summary>
 }
@@ -155,7 +155,7 @@ type
     procedure SetURL(AValue: string);
     procedure OnDeleteNodeNotify(Node: TheXmlNode);
     function FindFirstEntryNameNodeFromPath(Parent: TheXmlNode; Path: WideString): TheXmlNode;
-    // return last valid node included to Path
+    // Return the last valid node included in Path
     function FindLastEntryNameNodeFromPath(Path: WideString): TheXmlNode;
   public
     constructor Create(const AURL: string; Load: boolean = false);
@@ -176,9 +176,9 @@ type
       // at the first level, search for an attribute with value 1a, at the second 1a\2a, at the third 1a\2a\3a, etc.
       // false - values are separated for each level, i.e. search for value 1a at the first level, 2a - at the second, 3a - at the third, etc.
       SignLenInc: boolean): boolean;
-    // finds a node by a path of concatenated node names separated by slash
+    // finds a node by a path of concatenated node names separated by slashes
     function FindNodeFromPath(const Path: WideString): TheXmlNode;
-    // finds a node by a path of concatenated attribute values separated by slash
+    // finds a node by a path of concatenated attribute values separated by slashes
     function FindNodeFromPathArrtib(const Path: WideString; const AttribName: WideString;
       // true - the value of each next level is concatenated from previous values, i.e. from string 1a\2a\3a\4a\
       // at the first level, search for an attribute with value 1a, at the second 1a\2a, at the third 1a\2a\3a, etc.
@@ -188,7 +188,7 @@ type
     function ForceAddNodeFromPath(const Path: WideString): TheXmlNode;
 
     property Root: TheXmlNode read FRoot;
-    // you can change Encoding before save
+    // You can change Encoding before saving
     property Encoding: TTypeChar read FEncoding write SetEncoding;
     property InsertLineSeparator: boolean read FInsertLineSeparator write FInsertLineSeparator;
     property URL: string read FURL write SetURL;
@@ -1091,7 +1091,7 @@ begin
     // shift pos via header
     inc(pos, FindMem(Ptr, SizeBuf, S_MORE_BRACKET, SizeChar));
     CheckPos;
-    // read encoding seted in header
+    // read encoding set in header
     tmp := FindMem(Ptr, pos, PAnsiChar('g="'), 3);
     if tmp < 0 then
     begin

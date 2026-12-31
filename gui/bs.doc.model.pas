@@ -75,7 +75,7 @@ type
     function ParentClassExists(ParentClass: TDocItemClass): boolean;
     function ParentClass(ParentClass: TDocItemClass): TDocItem;
   public
-    { retuns self a pointer on a visual data which presents the ItemData in viewport }
+    { returns self a pointer on a visual data which presents the ItemData in viewport }
     function Show(const ViewPort: TRectBSf): Pointer; virtual;
     procedure Hide; virtual;
     procedure UpdatePosition(const ViewPort: TRectBSf); virtual; abstract;

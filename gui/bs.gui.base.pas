@@ -452,7 +452,7 @@ begin
 
   FFocused := Value;
   if Assigned(FMainBody) then
-    FEventFocusChanged.Send(FMainBody.Data.BaseInstance, Self, FFocused, FCanvas.ModalLevel);
+    FEventFocusChanged.Send(FMainBody.Data, Self, FFocused, FCanvas.ModalLevel);
   if FFocused then
   begin
     ObsrvFocus := CreateFocusObserver(FEventFocusChanged, OnCaptureFocusByOtherControl);
@@ -460,7 +460,7 @@ begin
   begin
     ObsrvFocus := nil;
   end;
-  FEventFocusLeaveEnter.Send(FMainBody.Data.BaseInstance, Self, FFocused, FCanvas.ModalLevel);
+  FEventFocusLeaveEnter.Send(FMainBody.Data, Self, FFocused, FCanvas.ModalLevel);
 end;
 
 procedure TBControl.SetFontName(const Value: string);
@@ -525,7 +525,7 @@ begin
   try
     { load published properties }
     inherited AfterConstruction;
-    { now we ready to form of a need shape }
+    { Now we are ready to form the required shape }
     BuildView;
   finally
     FControlState := FControlState - [csInitializing];
@@ -1162,7 +1162,7 @@ begin
       if IsPublishedProp(Self, string(props[i].Name)) then
       begin
         prop_astr := StringToAnsi(string(props[i].Name));
-        { has the porperty in the group of style }
+        { has the property in the group of style }
         style_prop := Properties.FindStyleItem(prop_astr);
         if not Assigned(style_prop) then
         begin

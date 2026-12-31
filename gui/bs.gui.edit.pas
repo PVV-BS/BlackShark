@@ -92,6 +92,7 @@ type
     FReadOnly: Boolean;
     FLeftMargin: BSFloat;
     FFilterChars: string;
+    FDefaultBackDrawMethod: TDrawInstanceMethod;
 
     procedure CreateCursor;
     procedure FreeCursor;
@@ -103,7 +104,7 @@ type
     procedure DecCursor;
     procedure InsertSymbol(Symbol: WideChar);
     function GetText: string;
-    procedure DrawBack(Instance: PRendererGraphicInstance);
+    procedure DrawBack(const MVP: TMatrix4f);
     procedure SetTextViewPosition;
     { remove all selected symbols or in the left from the cursor position }
     procedure DeleteSymbol;
@@ -126,7 +127,7 @@ type
     TextRect: TRectangle;
     FTextoutWidth: BSFloat;
     procedure SetFocused(Value: boolean); override;
-    { return in pixels offset of a symbol in Index position }
+    { Return the offset in pixels of the character at Index }
     function FindOffsetOfSymbol(Index: int32; Start: int32 = 1): int32;
     { create entities are needed for the visual represent of a control }
     procedure DoKeyPress(const Data: BKeyData); virtual;
@@ -322,7 +323,8 @@ begin
 
   Back := TRectangle.Create(FCanvas, TextRect);
   Back.Fill := true;
-  Back.Data.DrawInstance := DrawBack;
+  FDefaultBackDrawMethod := Back.Data.Draw;
+  Back.Data.Draw := DrawBack;
   Back.Data.Interactive := false;
   Back.Data.Opacity := 0.0;
   Back.Data.AsStencil := true;
@@ -557,16 +559,16 @@ begin
     DrawSelector;
 end;
 
-procedure TBCustomEdit.DrawBack(Instance: PRendererGraphicInstance);
+procedure TBCustomEdit.DrawBack(const MVP: TMatrix4f);
 begin
   { fill the shape Back as the stencil for ban draw outside him }
   //glClear ( GL_STENCIL_BUFFER_BIT );
   glClearStencil ( 0 );
   glStencilFunc(GL_ALWAYS, 1, $FF);
   glStencilOp(GL_ZERO, GL_ZERO, GL_REPLACE);
-  TObjectVertexes(Instance.Instance.Owner).DrawVertexs(Instance);
+  FDefaultBackDrawMethod(MVP);
   glStencilFunc(GL_EQUAL, 1, $FF);
-  TObjectVertexes(Instance.Instance.Owner).DrawVertexs(Instance);
+  FDefaultBackDrawMethod(MVP);
 end;
 
 procedure TBCustomEdit.DrawSelector;
@@ -912,7 +914,7 @@ begin
       PosCursorPixels := FindOffsetOfSymbol(FStartSelected);
     UpdateCursorPos;
     // for accept key events
-    TextRect.Data.IsSelected := true;
+    Canvas.Renderer.SetSelectedInstance(TextRect.Data, true);
     {$ifdef ANDROID}
     if not ReadOnly then
        ControlEvents.Send(TextRect.Data.BaseInstance, GUI_SHOW_KEYBOARD);
@@ -923,7 +925,7 @@ begin
     ObsrvOnKeyPress := nil;
     ObsrvOnKeyDown := nil;
     FreeCursor;
-    TextRect.Data.IsSelected := false;
+    Canvas.Renderer.SetSelectedInstance(TextRect.Data, false);
     {$ifdef ANDROID}
     ControlEvents.Send(TextRect.Data.BaseInstance, GUI_HIDE_KEYBOARD);
     {$endif}
@@ -1076,7 +1078,7 @@ begin
     Value := FMaxValue
   else
   if (Length(Text) > 0) and (Text[1] = '0') then
-    Value := StrToInt(Text); // cut 0 in begining
+    Value := StrToInt(Text); // cut 0 in beginning
 end;
 
 constructor TBCustomSpinEdit.Create(ACanvas: TBCanvas);

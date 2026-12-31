@@ -1325,7 +1325,7 @@ var
 
   XOpenIM: function(para1: PDisplay; para2: PXrmHashBucketRec; para3: PAnsichar; para4: PAnsiChar): PXIM; cdecl;
   //XCreateIC: function(para1: PXIM; const para2: array of const): PXIC; cdecl;
-  // method was adobted for need fix count attributes from C syntaxis: XIC XCreateIC(XIM im, ...);
+  // method was adopted for need fix count attributes from C syntaxis: XIC XCreateIC(XIM im, ...);
   XCreateIC: function(para1: PXIM; para2: pAnsiChar; param3: cint; param4: cint): PXIC; cdecl;
   XDestroyIC: procedure(ic: PXIC); cdecl;
   XCloseIM: function(im: PXIM): TStatus; cdecl;
@@ -1435,7 +1435,7 @@ implementation
 uses
     SysUtils
   {$ifdef FPC}
-  , cwstring // include the unit otherwise get excepion on LoadLibrary(X11)
+  , cwstring // include the unit otherwise get exception on LoadLibrary(X11)
   , math
   {$endif}
   , bs.events.keyboard

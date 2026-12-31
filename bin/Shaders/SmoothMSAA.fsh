@@ -1,4 +1,4 @@
-// Multi sampling antialiasing. Provides small blur effect in depended from bias arround v_texCoord  
+// Multi sampling antialiasing. Provides small blur effect in depended from bias around v_texCoord  
 precision mediump float;
 uniform sampler2D Texture;
 uniform float RatioResol; // the ratio screen resolution with size near frustum plain

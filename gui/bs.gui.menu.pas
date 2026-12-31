@@ -204,7 +204,7 @@ begin
   Lines.Interactive := false;
   Lines.Color := BS_CL_SILVER;
   Lines.Opacity := 0.1;
-  { for avoid exeption first check exists whether a file for texture }
+  { for avoid exception first check exists whether a file for texture }
   f_tex := GetFilePath('Pictures/rot_point.png');
   if FileExists(f_tex) then
     texture := BSTextureManager.LoadTexture(f_tex, true, true)
@@ -245,7 +245,7 @@ end;
 
 function TBRadialSlider.DefaultSize: TVec2f;
 begin
-  { return radius as size }
+  { Return the radius as the size }
   if FCanvas.Scalable then
   begin
     Result := vec2(6, 6)*ToHiDpiScale;

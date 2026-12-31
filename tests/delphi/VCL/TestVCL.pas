@@ -20,14 +20,10 @@ type
     LblX: TLabel;
     LblY: TLabel;
     cbMaxFPS: TCheckBox;
-    cbMSAAByKernel: TCheckBox;
     cbMSAA: TCheckBox;
     ActionList: TActionList;
     ActnEsc: TAction;
-    cbFXAA: TCheckBox;
     GroupBox1: TGroupBox;
-    cbKernels: TComboBox;
-    lblKernel: TLabel;
     GroupBox2: TGroupBox;
     lblSizeInstance: TLabel;
     lblPos3d: TLabel;
@@ -36,7 +32,6 @@ type
     lblPos2dLU: TLabel;
     Timer: TTimer;
     btnStart: TBitBtn;
-    cbPSSAA: TCheckBox;
     MemoEvents: TMemo;
     BtnOutEvents: TBitBtn;
     Splitter1: TSplitter;
@@ -53,15 +48,10 @@ type
     procedure FormShow(Sender: TObject);
     procedure PanelScreenMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure cbAvailableTestsChange(Sender: TObject);
-    procedure cbMaxFPSClick(Sender: TObject);
     procedure cbMSAAClick(Sender: TObject);
-    procedure cbMSAAByKernelClick(Sender: TObject);
     procedure ActnEscExecute(Sender: TObject);
-    procedure cbFXAAClick(Sender: TObject);
-    procedure cbKernelsChange(Sender: TObject);
     procedure btnStartClick(Sender: TObject);
     procedure TimerTimer(Sender: TObject);
-    procedure cbPSSAAClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure BtnOutEventsClick(Sender: TObject);
     procedure TimerUpdateTimer(Sender: TObject);
@@ -185,36 +175,9 @@ begin
   end;
 end;
 
-procedure TfrmMain.cbFXAAClick(Sender: TObject);
-begin
-//  ViewPort.Renderer.SmoothFXAA := cbFXAA.Checked;
-end;
-
-procedure TfrmMain.cbKernelsChange(Sender: TObject);
-begin
-  ViewPort.Renderer.KernelSSAA := TSamplingKernel(cbKernels.ItemIndex);
-end;
-
-procedure TfrmMain.cbMaxFPSClick(Sender: TObject);
-begin
-  //ViewPort.MaxFPS := cbMaxFPS.Checked;
-end;
-
 procedure TfrmMain.cbMSAAClick(Sender: TObject);
 begin
   ViewPort.Renderer.SmoothMSAA := cbMSAA.Checked;
-end;
-
-procedure TfrmMain.cbPSSAAClick(Sender: TObject);
-begin
-//  ViewPort.Renderer.SmoothSharkSSAA := cbPSSAA.Checked;
-end;
-
-procedure TfrmMain.cbMSAAByKernelClick(Sender: TObject);
-begin
-//  ViewPort.Renderer.SmoothByKernelMSAA := cbMSAAByKernel.Checked;
-  lblKernel.Enabled := cbMSAAByKernel.Checked;
-  cbKernels.Enabled := cbMSAAByKernel.Checked;
 end;
 
 procedure TfrmMain.CheckLeaks;
@@ -232,12 +195,12 @@ begin
       {box := ViewPort.Renderer.BVH.GetFirst;
       while box <> nil do
       begin
-        if Assigned(PGraphicInstance(box.TagPtr).Owner.Owner) then
+        if Assigned(TGraphicObject(box.TagPtr).Owner.Owner) then
         begin
           if s <> '' then
-            s := s + ', ' + PGraphicInstance(box.TagPtr).Owner.Owner.ClassName
+            s := s + ', ' + TGraphicObject(box.TagPtr).Owner.Owner.ClassName
           else
-            s := PGraphicInstance(box.TagPtr).Owner.Owner.ClassName;
+            s := TGraphicObject(box.TagPtr).Owner.Owner.ClassName;
         end;
         box := ViewPort.Renderer.BVH.GetNext;
       end;  }
@@ -286,8 +249,6 @@ begin
 end;
 
 procedure TfrmMain.FormShow(Sender: TObject);
-var
-  sk: TSamplingKernel;
 begin
   BSConfig.MaxFps := true;
   ViewPort := TBlackSharkViewPort.Create(PanelScreen);
@@ -296,15 +257,6 @@ begin
   ViewPort.Align := alClient;
   ViewPort.OnPaint := OnPaintMainViewport;
   FrmSecondContext.OnShow := OnSecondFormShow;
-  if Assigned(ViewPort.Renderer) then
-  begin
-    //ViewPort.Renderer.SmoothByKernelMSAA := cbMSAAByKernel.Checked;
-    //ViewPort.Renderer.SmoothMSAA := cbMSAA.Checked;
-  end;
-  for sk := Low(TSamplingKernel) to High(TSamplingKernel) do
-    cbKernels.Items.Add(TRttiEnumerationType.GetName(sk));
-  if Assigned(ViewPort.Renderer) then
-    cbKernels.ItemIndex := int32(ViewPort.Renderer.KernelSSAA);
   ViewPort.SetFocus;
 end;
 
@@ -354,7 +306,7 @@ end;
 procedure TfrmMain.PanelScreenMouseMove(Sender: TObject; Shift: TShiftState; X,
   Y: Integer);
 var
-  inst: PRendererGraphicInstance;
+  inst: TRendererWrapperGraphicObject;
   size_inst: TVec3f;
   size_2d: TVec2f;
   pos_3d: TVec3f;
@@ -370,22 +322,22 @@ begin
   inst := ViewPort.Renderer.CurrentUnderMouseInstance;
   if Assigned(inst) then
   begin
-    size_inst.x := inst.Instance.Owner.ServiceScale*inst.Instance.Owner.Mesh.FBoundingBox.x_max*2;
-    size_inst.y := inst.Instance.Owner.ServiceScale*inst.Instance.Owner.Mesh.FBoundingBox.y_max*2;
-    size_inst.z := inst.Instance.Owner.ServiceScale*inst.Instance.Owner.Mesh.FBoundingBox.z_max*2;
+    size_inst.x := inst.GraphicObject.ServiceScale*inst.GraphicObject.Mesh.FBoundingBox.x_max*2;
+    size_inst.y := inst.GraphicObject.ServiceScale*inst.GraphicObject.Mesh.FBoundingBox.y_max*2;
+    size_inst.z := inst.GraphicObject.ServiceScale*inst.GraphicObject.Mesh.FBoundingBox.z_max*2;
     lblSizeInstance.Caption := 'Size 3d: (' + Format('%f; %f; %f)', [size_inst.x, size_inst.y, size_inst.z]);
     size_2d := ViewPort.Renderer.SceneSizeToScreen(vec2(size_inst.x, size_inst.y));
     vblSize2d.Caption := 'Size 2d: (' + Format('%d; %d)', [round(size_2d.x), round(size_2d.y)]);
-    pos_3d := TVec3f(inst.Instance.ProdStackModelMatrix.M3);
+    pos_3d := TVec3f(inst.GraphicObject.ProdStackModelMatrix.M3);
     lblPos3d.Caption := 'Position 3d: ' + FloatToStrF(pos_3d.x, TFloatFormat.ffGeneral, 4, 6) +
       ', ' + FloatToStrF(pos_3d.y, TFloatFormat.ffGeneral, 4, 6) +
       ', ' + FloatToStrF(pos_3d.z, TFloatFormat.ffGeneral, 4, 6);
-    pos_3d := pos_3d*inst.Instance.Owner.ServiceScale;
+    pos_3d := pos_3d*inst.GraphicObject.ServiceScale;
     pos := ViewPort.Renderer.ScenePositionToScreenf(pos_3d);
     lblPos2d.Caption := 'Position 2d (center): (' + Format('%d; %d)', [pos.x, pos.y]);
     lblPos2dLU.Caption := 'Position 2d (left,up): (' + Format('%d; %d)', [pos.x - round(size_2d.x/2), pos.y - round(size_2d.y/2)]);
     LblDistance.Caption := 'Distance to camera: ' + FloatToStr(inst.DistanceToScreen);
-    lblName.Caption := 'Name: ' + inst.Instance.Owner.Caption;
+    lblName.Caption := 'Name: ' + inst.GraphicObject.Caption;
   end else
   begin
     lblSizeInstance.Caption := 'Size 3d: (0; 0)';

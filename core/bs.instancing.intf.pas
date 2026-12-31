@@ -55,7 +55,7 @@ type
     property ParticleBox: TGraphicObject read GetParticlePrototype;
     property CountParticle: int32 read GetCountParticle write SetCountParticle;
     property Capacity: int32 read GetCapacity write SetCapacity;
-    { The source of images for particles; assigned from out ! The calss doesn't
+    { The source of images for particles; assigned from out ! The class doesn't
       watch for the time of live ! }
     property Texture: PTextureArea read GetTexture write SetTexture;
     { properties every a particle }

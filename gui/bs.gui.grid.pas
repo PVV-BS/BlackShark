@@ -99,11 +99,11 @@ type
     property IntervalSize: int32 read FIntervalSize write SetIntervalSize;
     { <summary>offset from begin of data, bits, must be in range 0..6</summary> }
     property OffsetBegin: int8 read FOffsetBegin write FOffsetBegin;
-    { <summary>iterval size, bytes<summary/> }
+    { <summary>interval size, bytes<summary/> }
     property IntervalSizeInBytes: int32 read GetIntervalSizeInBytes;
-    { <summary>data readed size, bits<summary/> }
+    { <summary>data read size, bits<summary/> }
     property SizeReaded: int32 read FSizeReaded;
-    { <summary>data readed size, bytes<summary/> }
+    { <summary>data read size, bytes<summary/> }
     property SizeReadedBytes: int32 read FSizeReadedBytes;
   end;
 
@@ -136,7 +136,7 @@ type
     function GetColorBackground: TGuiColor;
   protected
     FCountInstanses: int32;
-    { canvas-wrapper arround Instances (TBlackSharkParticles) }
+    { canvas-wrapper around Instances (TBlackSharkParticles) }
     CanvasObjectMap: TRectangle;
     FGrid: TBGrid;
   protected
@@ -155,10 +155,10 @@ type
 
     FRect: TRectBSd;
     procedure BeginPresent; virtual;
-    { It presetns a data from the Grid.IntervalReader - draws one row
+    { It presents a data from the Grid.IntervalReader - draws one row
         - Position is drawing number of row and column row (line) relative
         Viewport, that is first row has number 0;
-        return width a drawed area }
+        Return the width of the drawn area }
     function Present(const Position: TVec2i; pData: pByte;
       LenData: int32; BeginOffset: int8): BSFloat; virtual;
     procedure EndPresent; virtual;
@@ -186,7 +186,7 @@ type
     class function GetMinSize: int32; virtual; abstract;
     class function GetDefaultSize: int32; virtual; abstract;
     class function NamePresentation: string; virtual; abstract;
-    { init individual paramerers of cell for every presentation (descendant) }
+    { init individual parameters of cell for every presentation (descendant) }
     procedure SetDefaultSizeCell; virtual;
     { owner this presentation }
     property Grid: TBGrid read FGrid;
@@ -394,27 +394,27 @@ type
     procedure SetDefaultSize; override;
     class function GetDefaultSize: int32; override;
     class function GetMinSize: int32; override;
-    { it is a size displyed bits, pixels }
+    { it is the size of the displayed bits in pixels }
     property SizeBit: int32 read FSizeBit write SetSizeBit;
     { color bit for drawing one; color bit for drawing zero takes from Color
       property the base class }
     property Color1: TColor4f read FColor1 write SetColor1;
   published
-    { property wripper over Color1 }
+    { property wrapper over Color1 }
     property ColorOne: TGuiColor read GetColorOne write SetColorOne;
     property ColorBackMinBits: TGuiColor read GetColorBackMinBits write SetColorBackMinBits;
     property DirPictures: string read FDirPictures write SetDirPictures;
   end;
 
   TOnBlackSharkGridMouseDownNotify = procedure (const Position: TPosition2d; Button: TBSMouseButton;
-      Instance: PGraphicInstance) of object;
+      Instance: TGraphicObject) of object;
 
   //TOnChangePositionNotify = procedure (const Position: TPosition2d) of object;
 
   TSelectMode = (smRows, smCols, smUnits);
 
   { The grid for out of some data; It can scroll Double size 2d area; property
-    Position defines Viewport (property ClipObject) a place over data mesured
+    Position defines Viewport (property ClipObject) a place over data measured
     in (№ Column, № Row) }
 
   TBGrid = class(TBScrolledWindow)
@@ -453,7 +453,7 @@ type
     function GetIntervalSize: int32;
     procedure SetIntervalSize(const Value: int32);
     procedure SelectPosition;
-    { shows selected areas hited into viewport }
+    { shows selected areas hit into viewport }
     procedure OnShowData(Node: PNodeSpaceTree);
     procedure OnHideData(Node: PNodeSpaceTree);
     procedure OnUpdatePositionUserData(Node: PNodeSpaceTree);
@@ -506,11 +506,11 @@ type
     class function CountKindPresentations: int32;
     class function GetPresentation(Index: int32): TGridDataPresentationClass;
 
-    { Data presentaion methods }
+    { Data presentation methods }
     procedure BeginPresent; virtual;
 
     { It draws a data as row in CurrentPresent; can invoke many times;
-        Parametrs:
+        Parameters:
         - Position - start position (row, col) in grid;
         - pData - the data for draw;
         - LenData - length data, measured in bits;
@@ -526,7 +526,7 @@ type
     procedure SelectionClear;
     procedure SelectionInv;
     procedure SelectionReload;
-    { methods cursor controling }
+    { methods cursor controlling }
     procedure CursorInc(OverInterval: boolean);
     procedure CursorDec(OverInterval: boolean);
     procedure CursorDecUp;
@@ -545,7 +545,7 @@ type
     procedure SlideUp;
     procedure SlideRight;
     procedure SlideLeft;
-    { return cell coordinates under point on viewport }
+    { Return the coordinates of the cell under the point in the viewport }
     function GetCell(ViewPortPointX, ViewPortPointY: int32): TVec2d;
     { changes window size }
     procedure Resize(AWidth, AHeight: BSFloat); override;
@@ -554,7 +554,7 @@ type
     { defines a scrolled area }
     procedure SetSizeGrid(const CountCol, CountRow: int64); overload;
     procedure SetSizeGrid(const Size: TVec2i64); overload;
-    { auto defines a scrolled area is fiting occupated by data }
+    { auto defines a scrolled area is fitting occupated by data }
     procedure SetSizeGrid; overload;
     { Viewport position over grid, (№ column, № row); aligned on interval }
     property PositionFirstCell: TVec2d read GetPositionFirstCell write SetPositionFirstCell;
@@ -562,7 +562,7 @@ type
     property PositionX: int64 read GetPositionX write SetPositionX;
     { Viewport Y-position over grid aligned on interval }
     property PositionY: int64 read GetPositionY write SetPositionY;
-    { grid size, coulumns, rows }
+    { grid size, columns, rows }
     property SizeGrid: TVec2i64 read FSizeGrid write SetSizeGrid;
     { current controller for shaping an image; you can implement own controller
       and to assign it }
@@ -573,12 +573,12 @@ type
     property AreaMarker: TAreaMarker read FAreaMarker write SetAreaMarker;
     { data showed mode of select: rows, columns, cells }
     property SelectMode: TSelectMode read FSelectMode write SetSelectMode;
-    { cursor position over data (!not GUI) (№ coulumn, № row), an fraction part
+    { cursor position over data (!not GUI) (№ column, № row), an fraction part
       in x (column) specify number of bit }
     property CursorPosition: TPosition2d read FCursorPosition write SetCursorPosition;
     { viewed page size, (columns, rows) }
     property PageSize: TVec2f read GetPageSize;
-    { define if show cursor; depend on SelectMode cursor has an apropriate shape }
+    { define if show cursor; depend on SelectMode cursor has an appropriate shape }
     property ShowCursor: boolean read FShowCursor write SetShowCursor;
   end;
 
@@ -1733,7 +1733,7 @@ end;
 
 function TGridTextDataPresentation.CreateParticlesContainer: IBlackSharkParticlesMultiUVSingleColor;
 begin
-  { wrap paticles to Canvas (FGrid) }
+  { wrap particles to Canvas (FGrid) }
   Result := TParticlesMultiUVSingleColor.Create(FGrid.Canvas.Renderer, CanvasObjectMap.Data);
   Result.Capacity := 1000;
   Result.Color := BS_CL_GREEN;
@@ -2879,7 +2879,7 @@ end;
 procedure TGridDataPresentationGen<I>.BeginPresent;
 begin
   inherited;
-  // for optimal load a texture to GPU (not for every symbvol)
+  // for optimal load a texture to GPU (not for every symbol)
   if (Instances.Texture <> nil) then
     Instances.Texture.Texture.BeginUpdate;
 end;

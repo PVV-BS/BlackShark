@@ -1,23 +1,23 @@
 ﻿{
 -- Begin License block --
-  
+
   Copyright (C) 2019-2022 Pavlov V.V. (PVV)
 
-  "Black Shark Graphics Engine" for Delphi and Lazarus (named 
-"Library" in the file "License(LGPL).txt" included in this distribution). 
+  "Black Shark Graphics Engine" for Delphi and Lazarus (named
+"Library" in the file "License(LGPL).txt" included in this distribution).
 The Library is free software.
 
   Last revised December, 2026
 
   This file is part of "Black Shark Graphics Engine", and may only be
-used, modified, and distributed under the terms of the project license 
+used, modified, and distributed under the terms of the project license
 "License(LGPL).txt". By continuing to use, modify, or distribute this
 file you indicate that you have read the license and understand and 
 accept it fully.
 
-  "Black Shark Graphics Engine" is distributed in the hope that it will be 
+  "Black Shark Graphics Engine" is distributed in the hope that it will be
 useful, but WITHOUT ANY WARRANTY; without even the implied 
-warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. 
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 -- End License block --
 }
@@ -58,114 +58,19 @@ type
   TBScene             = class;
   TGraphicObject      = class;
   TGraphicObjectClass = class of TGraphicObject;
-  PGraphicInstance    = ^TGraphicInstance;
 
   TListGraphicObjects = TListVec<TGraphicObject>;
-
-  TKeySortInstance = record
-    Distance: BSFloat;
-    DrawOnlyFront: boolean;
-    ModalLevel: int8;
-  end;
-
-  TListInstances    = TListDual<PGraphicInstance>;
-  TListVecInstances = TListVec<PGraphicInstance>;
 
   { GL_CULL_FACE mode options }
   TDrawSide = (dsAll, dsFront, dsBack);
 
-  { TGraphicInstance
-    The record contains the properties instance of a mesh }
-
-  TGraphicInstance = record
-  private
-    { only for internal use }
-    _ItemList: TListInstances.PListItem;    // in list instances
-    { BoundingBox = FMesh.FBoundingBox * FProdStackModelMatrix; }
-    FBoundingBox: TBox3f;
-  public
-    Owner: TGraphicObject;
-    { variables below describe current instance conditions }
-    { transformations; all transformations to exert influence on children of Owner }
-    { position relatively Parent }
-    Position: TVec3f;
-    Scale: TVec3f;
-    ProdParentScale: TVec3f;
-    Angle: TVec3f;
-    { quaternion for define space orientation }
-    Quaternion: TQuaternion;
-    /////////////////////
-    { autochange when change Position, Scale and Angle }
-    ModelMatrix: TMatrix4f;
-    { counter change ModelMatrix }
-    //ChangeModelMatrix: int32;
-    { product matrixes all parents }
-    ProdStackModelMatrix: TMatrix4f;
-    { allows to accept mouse and key events }
-    Interactive: boolean;
-    { allows to drag instance }
-    DragResolve: boolean;
-    { allows automatic instance selection in the scene; default is true }
-    SelectResolve: boolean;
-
-    IsSelected: boolean;
-    IsDrag: boolean;
-
-    Index: int32;
-    { BoundingBox = FMesh.FBoundingBox * FProdStackModelMatrix; }
-    property BoundingBox: TBox3f read FBoundingBox;
-  public
-    procedure SetAngleInstance(const AAngle: TVec3f); inline;
-    procedure SetPositionInstance(const APosition: TVec3f); inline;
-    procedure SetQuaternionInstance(const AQuaternion: TQuaternion); inline;
-    procedure SetScaleInstance(const AScale: TVec3f); inline;
-    procedure GenerateModelMatrixFromAllTransformations; inline;
-    procedure GenerateProdStackMatrix; inline;
-    procedure CalcActualBoundingBox; inline;
-  end;
-
   TBeforeDrawMethod = procedure(Item: TGraphicObject) of object;
   TListBeforeDrawMethods = array of TBeforeDrawMethod;
 
-  PDragInstanceData = ^TDragInstanceData;
-  PRendererGraphicInstance = ^TRendererGraphicInstance;
-
-  TListRendererInstances = TListDual<PRendererGraphicInstance>;
-  { custom data for every graphic item used for renderer }
-  TRendererGraphicInstance = record
-    { if assigned, the instance can be dragged }
-    Drag: PDragInstanceData;
-    { if assigned, the instance is selected }
-    Selected: TListRendererInstances.PListItem;
-
-    Instance: PGraphicInstance;
-
-    { data of renderer }
-
-    LastMVP: TMatrix4f;
-
-    { if Visible - READ ONLY property is set automatically; if you want to hide
-      visible instance, then use TGraphicObject.SetHiddenInstance(instance, true),
-      or TGraphicObject.SetHiddenRecursive(true) }
-    Visible: boolean;
-    _VisibleNode: TListRendererInstances.PListItem;
-    { a distance from instance to screen; if set accuracy calculate then
-      select nearest point from BB, else from middle BB }
-    DistanceToScreen: BSFloat;
-  end;
-
-  TDragInstanceData = record
-    Instance: PRendererGraphicInstance;
-    BeginDragMousePos: TVec2i;
-    BeginDragPos: TVec3f;
-    BeginDragDistance: BSFloat;
-    Ray: TRay3f;
-    ParentDrag: boolean;
-    _list_item: TListDual<PDragInstanceData>.PListItem;
-  end;
-
-  TDrawInstanceMethod = procedure(Instance: PRendererGraphicInstance) of object;
-  TEventInstanceNotify = procedure(Instance: PGraphicInstance) of object;
+  TDrawInstanceMethod = procedure(const MVP: TMatrix4f) of object;
+  TEventInstanceNotify = procedure(Instance: TGraphicObject) of object;
+  IEventInstanceShaderChanged = IBEmptyEvent;
+  IEventInstanceShaderChangedObserver = IBEmptyEventObserver;
 
   TPersistenceVisibility = (
     pvNone,            // object is drawn only when it hit into frustum
@@ -174,17 +79,39 @@ type
   );
 
   { TGraphicObject
-    The base unit for draw in a scene; contains one or more PGraphicInstance;
+    The base unit for draw in a scene; contains one or more TGraphicObject;
     the each instance defines transformations a property Shape (mesh); in fact,
     the object can displayed many times by way generate instances in function
     AddInstance }
 
   TGraphicObject = class
-  public
-    type
-      TOnFreeGraphicObject = procedure (Item: TGraphicObject) of object;
   private
-    FBaseInstance: PGraphicInstance;
+    FIndex: int32;
+    { BoundingBox = FMesh.FBoundingBox * FProdStackModelMatrix; }
+    FBoundingBox: TBox3f;
+    { variables below describe current instance conditions }
+    { transformations; all transformations to exert influence on children of Owner }
+    { position relatively Parent }
+    FPosition: TVec3f;
+    FScale: TVec3f;
+    FProdParentScale: TVec3f;
+    FAngle: TVec3f;
+    { quaternion for define space orientation }
+    FQuaternion: TQuaternion;
+    /////////////////////
+    { autochange when change Position, Scale and Angle }
+    FModelMatrix: TMatrix4f;
+    { counter change ModelMatrix }
+    //ChangeModelMatrix: int32;
+    { product matrices all parents }
+    FProdStackModelMatrix: TMatrix4f;
+    { allows mouse and keyboard events to be accepted }
+    FInteractive: boolean;
+    { allows the instance to be dragged }
+    FDragResolve: boolean;
+    { allows automatic instance selection in the scene; default is true }
+    FSelectResolve: boolean;
+
     FAsStencil: boolean;
     FModalLevel: int32;
     FOpacity: BSFloat;
@@ -196,7 +123,6 @@ type
     FStaticObject: boolean;
     FDrawAsTransparent: boolean;
     FDrawSides: TDrawSide;
-    //FClockWiseCullFace: boolean;
     FTagInt: NativeInt;
     FStencilTest: boolean;
     FDepthTest: boolean;
@@ -211,10 +137,8 @@ type
     FOrthogonalProjection: boolean;
     FPersistenceVisibility: TPersistenceVisibility;
     function GetAbsolutePosition: TVec3f;
-    procedure GenerateModelMatrixFromAllTransformations(Instance: PGraphicInstance; ASendEvent: boolean); {$ifndef DEBUG_BS} inline; {$endif}
+    procedure GenerateModelMatrixFromAllTransformations(ASendEvent: boolean); {$ifndef DEBUG_BS} inline; {$endif}
     function GetCountParents: int32;
-    function GetIsDrag: boolean;
-    procedure SetIsDrag(const {%H-}Value: boolean);
     function GetDragResolve: boolean;
     function GetQuaternion: TQuaternion;
     function GetScaleSimple: BSFloat;
@@ -227,28 +151,24 @@ type
     function GetChildrenCount: int32;
     function GetChild(Index: int32): TGraphicObject;
     function GetAngle: TVec3f;
-    function GetBoundingBox: TBox3f;
     function GetInteractive: boolean;
-    function GetIsSelected: boolean;
     procedure SetInteractive(const Value: boolean);
     procedure SetAngle(AValue: TVec3f);
-    procedure SetIsSelected(AValue: boolean);
     procedure RemoveChild(Child: TGraphicObject);
     function GetHidden: boolean;
     procedure SetHidden(AValue: boolean);
-    function GetCountInstances: int32;
     procedure SetScene(const Value: TBScene);
-    procedure SetStaticObject(const Value: boolean);
-    procedure SetDrawAsTransparent(const Value: boolean);
+    procedure SetStaticObject(AValue: boolean);
+    procedure SetDrawAsTransparent(AValue: boolean);
     function GetAngleX: BSFloat;
     function GetAngleY: BSFloat;
     function GetAngleZ: BSFloat;
-    procedure SetAngleX(const Value: BSFloat);
-    procedure SetAngleY(const Value: BSFloat);
-    procedure SetAngleZ(const Value: BSFloat);
+    procedure SetAngleX(const AValue: BSFloat);
+    procedure SetAngleY(const AValue: BSFloat);
+    procedure SetAngleZ(const AValue: BSFloat);
     function GetSelectResolve: boolean;
-    procedure SetSelectResolve(const Value: boolean);
-    procedure SetStensilTest(const Value: boolean);
+    procedure SetSelectResolve(AValue: boolean);
+    procedure SetStensilTest(AValue: boolean);
     procedure SetDrawSides(const Value: TDrawSide);
     procedure CheckChildrenOnStencil(ParentStencil: TGraphicObject);
     function GetEventDrag: IBDragDropEvent;
@@ -263,18 +183,25 @@ type
     function GetEventMouseUp: IBMouseUpEvent;
     function GetEventChangeMVP: IBChangeMVPEvent;
     function GetEventMouseDblClick: IBMouseDblClickEvent;
-    function GetProdScaleInstance(AInstance: PGraphicInstance): TVec3f;
+    function GetProdScaleInstance: TVec3f;
     function GetEventDropChildren: IBDragDropEvent;
     function GetHasStencilParent: boolean;
     function GetStencilParent: TGraphicObject;
     function GetScaleProd: TVec3f;
-    procedure UpdateProdScaleInstance(AInstance: PGraphicInstance);
     procedure UpdateProdScale;
     procedure SetSceneSpaceTreeClient(const Value: boolean);
     procedure SetPositionLimits(const Value: TBox3f);
-    function GetLocalTransform: TMatrix4f;
-    procedure SetLocalTransform(const Value: TMatrix4f);
-    procedure SetPersistenceVisibility(const Value: TPersistenceVisibility);
+    procedure SetLocalTransform(const AValue: TMatrix4f);
+    procedure SetPersistenceVisibility(const AValue: TPersistenceVisibility);
+    procedure GenerateProdStackMatrix;
+  private
+    class var FreeIndexes: TListVec<int32>;
+    class var EngagedIndexes: int32;
+    class function GetFreeIndex: int32;
+    class procedure PutFreeIndex(AIndex: int32);
+    class constructor Create;
+    class destructor Destroy;
+    function GetEvenShaderChanged: IEventInstanceShaderChanged;
   protected
     FScene: TBScene;
     FShader: IBlackSharkShader;
@@ -295,10 +222,11 @@ type
     FEventDropChildren: IBDragDropEvent;
     FEventDrag: IBDragDropEvent;
 
+    FEventShaderChanged: IEventInstanceShaderChanged;
+
     UpdateCount: int32;
 
     FMesh: TMesh;
-    FInstances: TListInstances;
 
     procedure SetShader(const AValue: IBlackSharkShader); virtual;
     procedure SetOpacity(AValue: BSFloat); virtual;
@@ -315,8 +243,8 @@ type
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); virtual;
     { Destructor free also all children }
     destructor Destroy; override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); virtual;
-    procedure AfterDraw({%H-}Item: TGraphicObject); virtual;
+    procedure BeforeDraw; virtual;
+    procedure AfterDraw; virtual;
     function AddChild(Child: TGraphicObject): TGraphicObject; overload;
     function AddChild(AOwner: TObject; BaseType: TGraphicObjectClass; SrcMesh: TMesh): TGraphicObject; overload;
     function AddChild(AOwner: TObject; BaseType: TGraphicObjectClass): TGraphicObject; overload;
@@ -331,64 +259,49 @@ type
       and one VBO for indexes }
     procedure ChangedMesh; virtual;
     { Adds the same instance }
-    function AddInstance(const Pos: TVec3f): PGraphicInstance;
+    function AddInstance(const Pos: TVec3f): TGraphicObject;
     procedure ClearInstances(Recursive: boolean = false; OnlyChildren: boolean = false);
     { Clears the Shape and VBOs if a static object }
     procedure Clear; virtual;
-    procedure DelInstance(Instance: PGraphicInstance);
     procedure DeleteChildren; virtual;
     { Setters property instance }
-    procedure SetInteractiveInstance(Instance: PGraphicInstance; const Value: boolean); inline;
     procedure SetInteractiveRecursive(const Value: boolean); inline;
-    procedure SetAngleInstance(Instance: PGraphicInstance; const AValue: TVec3f);    inline;
-    procedure RotateInstance(Instance: PGraphicInstance; Angle: BSFloat; Axel: TRotateSequence); inline;
-    procedure SetQuaternionInstance(Instance: PGraphicInstance; const AValue: TQuaternion); inline;
-    { NOT VIRTUAL setter position instance; if you want to intercept in ancestors
-      an access this method use AddSetterPositionInstance }
-    procedure SetPositionInstance(Instance: PGraphicInstance; const AValue: TVec3f);
-    procedure SetDragResolveInstance(Instance: PGraphicInstance; AValue: boolean); {$ifndef DEBUG} inline; {$endif}
+    procedure Rotate(AAngle: BSFloat; Axel: TRotateSequence); inline;
     procedure SetDragResolveRecursive(AValue: boolean);
-    procedure SetScaleInstance(AInstance: PGraphicInstance; const AValue: TVec3f); virtual;
-    procedure SetSelectResolveInstance(Instance: PGraphicInstance; AValue: boolean); inline;
     procedure SetStensilTestRecursive(AValue: boolean);
     procedure SetServiceScale(AServiceScale: BSFloat); virtual;
     { Getters property instance }
-    function GetAbsolutePositionInstance(Instance: PGraphicInstance): TVec3f;
+    function GetAbsolutePositionInstance(Instance: TGraphicObject): TVec3f;
     function IsAncestor(Ancestor: TGraphicObject; SelfInclude: boolean): boolean;
-    function Intersects(Instance1, Instance2: PGraphicInstance; Exact: boolean): boolean;
+    function Intersects(Instance1, Instance2: TGraphicObject; Exact: boolean): boolean;
+    procedure CalcActualBoundingBox;
 
-    procedure DoMouseDblClick(const AMouseData: BMouseData);
-    procedure DoMouseDown(const AMouseData: BMouseData);
-    procedure DoMouseUp(const AMouseData: BMouseData);
-    procedure DoMouseMove(const AMouseData: BMouseData);
-    procedure DoMouseEnter(const AMouseData: BMouseData);
-    procedure DoMouseLeave(const AMouseData: BMouseData);
+    procedure MouseDblClick(const AMouseData: BMouseData);
+    procedure MouseDown(const AMouseData: BMouseData);
+    procedure MouseUp(const AMouseData: BMouseData);
+    procedure MouseMove(const AMouseData: BMouseData);
+    procedure MouseEnter(const AMouseData: BMouseData);
+    procedure MouseLeave(const AMouseData: BMouseData);
 
-    procedure DoKeyDown(const AKeyData: BKeyData);
-    procedure DoKeyUp(const AKeyData: BKeyData);
-    procedure DoKeyPress(const AKeyData: BKeyData);
+    procedure KeyDown(const AKeyData: BKeyData);
+    procedure KeyUp(const AKeyData: BKeyData);
+    procedure KeyPress(const AKeyData: BKeyData);
 
-    procedure DoChangeMVP(AInstance: Pointer; IsMeshShapeTransform: boolean);
+    procedure ChangeMVP(IsMeshShapeTransform: boolean);
 
-    procedure DoBeginDrag(AInstance: PGraphicInstance; CheckDragParent: boolean);
-    function DoDrag(AInstance: PGraphicInstance; CheckDragParent: boolean): boolean;
-    function DoDrop(AInstance: PGraphicInstance): boolean;
-    function DoDropChildren(AInstance: PGraphicInstance): boolean;
     function FindObject(const ACaption: string; SelfInclude: boolean): TGraphicObject;
   public
-    { Properties }
-    property BaseInstance: PGraphicInstance read FBaseInstance;
+    property Index: int32 read FIndex;
     property AbsolutePosition: TVec3f read GetAbsolutePosition;
     { method/property is drawing one instance; you can to assign an any own method }
-    property DrawInstance: TDrawInstanceMethod read FDrawInstance write FDrawInstance;
+    property Draw: TDrawInstanceMethod read FDrawInstance write FDrawInstance;
     property Shader: IBlackSharkShader read FShader write SetShader;
-    property CountInstances: int32 read GetCountInstances;
-    property Instances: TListInstances read FInstances;
     { Transformations relatively a parent }
     property Position: TVec3f read GetPosition write SetPosition;
     property PositionLimits: TBox3f read FPositionLimits write SetPositionLimits;
     { a value of scaling to every axis }
     property Scale: TVec3f read GetScale write SetScale;
+    property ProdParentScale: TVec3f read FProdParentScale;
     { all accumulated scales, including own }
     property ScaleProd: TVec3f read GetScaleProd;
     { Scale for all axis (proportional scaling); change automatically above property Scale }
@@ -406,15 +319,16 @@ type
     property Quaternion: TQuaternion read GetQuaternion write SetQuaternion;
     { Opacity in border [0..1], where: 0 - not visible, 1 - visible }
     property Opacity: BSFloat read FOpacity write SetOpacity;
-    { contains all transformation of the object for BaseInstance;
+    { contains itself transformations (model matrix);
       Important: the setter doesn't translate in such properties as Position,
       Quaternion and so on, therefore make it yourself if need }
-    property LocalTransform: TMatrix4f read GetLocalTransform write SetLocalTransform;
+    property LocalTransform: TMatrix4f read FModelMatrix write SetLocalTransform;
+    { product matrices all parents }
+    property ProdStackModelMatrix: TMatrix4f read FProdStackModelMatrix write FProdStackModelMatrix;
     property Scene: TBScene read FScene write SetScene;
     property TagPtr: Pointer read FTagPtr write FTagPtr;
     property TagInt: NativeInt read FTagInt write FTagInt;
-    property IsSelected: boolean read GetIsSelected write SetIsSelected;
-    { the property allows to hide/show an object which is placed into frustum; wrapper over PersistenceVisibility propery }
+    { the property allows to hide/show an object which is placed into frustum; wrapper over PersistenceVisibility property }
     property Hidden: boolean read GetHidden write SetHidden;
     property PersistenceVisibility: TPersistenceVisibility read FPersistenceVisibility write SetPersistenceVisibility;
     { resolve to communicate with mouse events }
@@ -422,21 +336,20 @@ type
     { resolve to drag by mouse }
     property DragResolve: boolean read GetDragResolve write SetDragResolve;
     property SelectResolve: boolean read GetSelectResolve write SetSelectResolve;
-    { is the object now dragging ? }
-    property IsDrag: boolean read GetIsDrag write SetIsDrag;
     { a drawn mesh (shape) }
     property Mesh: TMesh read FMesh write SetMesh;
     { it determines whether participate all the object instances in space tree of the scene;
       if equal "false" it gives smaller overhead, but when viewport movies visibility
       of instances of the object doesn't calculate, only when instances moving itself;
-      for example, it property can be usefull when we know that an object alwas is visible
+      for example, it property can be useful when we know that an object always is visible
       and then we don't want to overload scene by space area detection for the object;
       the property default equal "false" }
     property SceneSpaceTreeClient: boolean read FSceneSpaceTreeClient write SetSceneSpaceTreeClient;
     { service scale for internal use }
     property ServiceScale: BSFloat read FServiceScale write SetServiceScale;
     property ServiceScaleInv: BSFloat read FServiceScaleInv;
-    property BoundingBox: TBox3f read GetBoundingBox;
+    { BoundingBox = FMesh.FBoundingBox * FProdStackModelMatrix; }
+    property BoundingBox: TBox3f read FBoundingBox;
     property ChildrenCount: int32 read GetChildrenCount;
     property Child[index: int32]: TGraphicObject read GetChild;
     { if true then object draws after all non-transparent objects, and close to camera
@@ -478,7 +391,7 @@ type
         GL_ALWAYS = $0207;
      }
     property DepthTestFunc: uint16 read FDepthTestFunc write FDepthTestFunc;
-    { returns count parents or a "depth" of encapsulation }
+    { returns the number of parents or a "depth" of encapsulation }
     property CountParents: int32 read GetCountParents;
     property Owner: TObject read FOwner write SetOwner;
     property Caption: string read FCaption write FCaption;
@@ -503,6 +416,7 @@ type
     property EventDrag: IBDragDropEvent read GetEventDrag;
     property EventDrop: IBDragDropEvent read GetEventDrop;
     property EventDropChildren: IBDragDropEvent read GetEventDropChildren;
+    property EventShaderChanged: IEventInstanceShaderChanged read GetEvenShaderChanged;
   end;
 
   THashTableGraphicObjects = THashTable<Pointer, TGraphicObject>;
@@ -525,9 +439,8 @@ type
 
   { TBScene }
 
-  TBScene = class(T3DTree<PGraphicInstance>)
+  TBScene = class(T3DTree<TGraphicObject>)
   private
-    StackGI: TListVecInstances;
     { all Graphics Items in scene }
     FGraphicObjects: THashTableGraphicObjects;
 
@@ -539,9 +452,6 @@ type
     FEventInstanceDelete: IEventInstanceDelete;
     FEventInstanceSceneSpaceTreeClientChanged: IBEmptyEvent;
     FEventInstanceTransform: IBEmptyEvent;
-    FEventInstanceSelect: IEventInstanceSelect;
-    FEventInstanceBeforeChangeKey: IBEmptyEvent;
-    FEventInstanceAfterChangeKey: IBEmptyEvent;
     FEventInstanceBeginDrag: IBDragDropEvent;
     function GetCountGraphicObjects: int32;
   protected
@@ -550,31 +460,21 @@ type
     procedure ObjectIncStencilUse(AObject: TGraphicObject);
     procedure ObjectDecStencilUse(AObject: TGraphicObject);
     procedure ObjectChangeOrderDraw(AObject: TGraphicObject);
-    procedure InstanceCreate(Instance: PGraphicInstance);
-    procedure InstanceDelete(Instance: PGraphicInstance);
-    procedure InstanceBeforeChangeKey(Instance: PGraphicInstance); {$ifndef DEBUG_BS} inline; {$endif}
-    procedure InstanceAfterChangeKey(Instance: PGraphicInstance); {$ifndef DEBUG_BS} inline; {$endif}
-    procedure InstanceBeginDrag(Instance: PGraphicInstance; CheckDragParent: boolean);
-    procedure InstanceSceneSpaceTreeClientChanged(Instance: PGraphicInstance);
+    procedure InstanceSceneSpaceTreeClientChanged(Instance: TGraphicObject);
   public
     constructor Create; virtual;
     destructor Destroy; override;
     procedure Clear; override;
     function ObjectAdd(AClassGraphicObject: TGraphicObjectClass; AParent: TGraphicObject; AOwner: TObject): TGraphicObject; overload;
-    procedure InstanceSetSelected(Instance: PGraphicInstance; Selected: boolean);
-    procedure InstanceTransform(Instance: PGraphicInstance; IsMeshShapeTransform: boolean);
+    procedure InstanceTransform(Instance: TGraphicObject; IsMeshShapeTransform: boolean);
 
     property GraphicObjects: THashTableGraphicObjects read FGraphicObjects;
     property CountGraphicObjects: int32 read GetCountGraphicObjects;
 
-    property EventInstanceSelect: IEventInstanceSelect read FEventInstanceSelect;
     property EventInstanceTransform: IBEmptyEvent read FEventInstanceTransform;
     property EventInstanceCreate: IEventInstanceCreate read FEventInstanceCreate;
     property EventInstanceDelete: IEventInstanceDelete read FEventInstanceDelete;
     property EventInstanceSceneSpaceTreeClientChanged: IBEmptyEvent read FEventInstanceSceneSpaceTreeClientChanged;
-    property EventInstanceBeforeChangeKey: IBEmptyEvent read FEventInstanceBeforeChangeKey;
-    property EventInstanceAfterChangeKey: IBEmptyEvent read FEventInstanceAfterChangeKey;
-    property EventInstanceBeginDrag: IBDragDropEvent read FEventInstanceBeginDrag;
 
     property EventObjectChangeOrderDraw: IBEmptyEvent read FEventObjectChangeOrderDraw;
     property EventObjectIncStencilUse: IBEmptyEvent read FEventObjectIncStencilUse;
@@ -596,58 +496,19 @@ uses
   {$endif}
   ;
 
-type
+{ TGraphicObject }
 
-  { TInstanceManager }
-
-  TInstanceManager = class
-  private
-    class var FreeIndexes: TListVec<int32>;
-    class var FreeInstances: TListVec<PGraphicInstance>;
-    class var EngagedIndexes: int32;
-
-    class function GetFreeIndex: int32;
-    class constructor Create;
-    class destructor Destroy;
-  public
-    class function  InstanceCreate(Owner: TGraphicObject): PGraphicInstance;
-    class procedure InstanceFree(Instance: PGraphicInstance);
-  end;
-
-{ TInstanceManager }
-
-class constructor TInstanceManager.Create;
+class constructor TGraphicObject.Create;
 begin
-  FreeInstances := TListVec<PGraphicInstance>.Create;
   FreeIndexes := TListVec<int32>.Create;
 end;
 
-class function TInstanceManager.InstanceCreate(Owner: TGraphicObject): PGraphicInstance;
+class destructor TGraphicObject.Destroy;
 begin
-  if FreeInstances.Count > 0 then
-    Result := FreeInstances.Pop
-  else
-    new(Result);
-  FillChar(Result^, SizeOf(TGraphicInstance), 0);
-  Result.Owner := Owner;
-  Result.Angle := vec3(0.0, 0.0, 0.0);
-  Result.Position := vec3(0.0, 0.0, 0.0);
-  Result.Scale := IDENTITY_VEC3;
-  if Assigned(Owner.Parent) then
-    Result.ProdParentScale := Owner.Parent.BaseInstance.ProdParentScale
-  else
-    Result.ProdParentScale := IDENTITY_VEC3;
-  Result.Interactive := true;
-  Result.SelectResolve := true;
-  Result.DragResolve := true;
-  Result.FBoundingBox.TagPtr := Result;
-  Result.ModelMatrix := IDENTITY_MAT;
-  //Result.ModelMatrixPosAngle := IDENTITY_MAT;
-  Result.Quaternion := vec4(0.0, 0.0, 0.0, 1.0);
-  Result.Index := GetFreeIndex;
+  FreeIndexes.Free;
 end;
 
-class function TInstanceManager.GetFreeIndex: int32;
+class function TGraphicObject.GetFreeIndex: int32;
 begin
   if FreeIndexes.Count > 0 then
     Result := FreeIndexes.Pop
@@ -658,69 +519,36 @@ begin
   end;
 end;
 
-class destructor TInstanceManager.Destroy;
-var
-  i: Integer;
+class procedure TGraphicObject.PutFreeIndex(AIndex: int32);
 begin
-  if Assigned(FreeInstances) then
-  begin
-    for i := 0 to FreeInstances.Count - 1 do
-      dispose(FreeInstances.Items[i]);
-    FreeInstances.Free;
-  end;
-  FreeIndexes.Free;
-  inherited;
+  FreeIndexes.Add(AIndex);
 end;
-
-class procedure TInstanceManager.InstanceFree(Instance: PGraphicInstance);
-begin
-  FreeInstances.Add(Instance);
-end;
-
-{ TGraphicObject }
 
 procedure TGraphicObject.SetInteractive(const Value: boolean);
 begin
-  SetInteractiveInstance(BaseInstance, Value);
-end;
-
-procedure TGraphicObject.SetInteractiveInstance(Instance: PGraphicInstance; const Value: boolean);
-begin
-  if (Instance^.Interactive = Value) then
-    Exit;
-  Instance^.Interactive := Value;
+  FInteractive := Value;
 end;
 
 procedure TGraphicObject.SetInteractiveRecursive(const Value: boolean);
 var
   i: int32;
 begin
-  SetInteractiveInstance(BaseInstance, Value);
+  SetInteractive(Value);
   for i := 0 to ChildrenCount - 1 do
-    Child[i].SetInteractiveRecursive(Value);
+    Child[i].SetInteractive(Value);
 end;
 
-procedure TGraphicObject.SetIsSelected(AValue: boolean);
+procedure TGraphicObject.SetLocalTransform(const AValue: TMatrix4f);
 begin
-  Scene.InstanceSetSelected(BaseInstance, AValue);
+  FModelMatrix := AValue;
+  FScene.InstanceTransform(Self, true);
 end;
 
-procedure TGraphicObject.SetLocalTransform(const Value: TMatrix4f);
+procedure TGraphicObject.SetSelectResolve(AValue: boolean);
 begin
-  FBaseInstance.ModelMatrix := Value;
-  FScene.InstanceTransform(FBaseInstance, true);
-end;
-
-procedure TGraphicObject.SetSelectResolve(const Value: boolean);
-begin
-  SetSelectResolveInstance(BaseInstance, Value);
-end;
-
-procedure TGraphicObject.SetSelectResolveInstance(Instance: PGraphicInstance; AValue: boolean);
-begin
-  if (Instance^.SelectResolve = AValue) then
+  if (FSelectResolve = AValue) then
     exit;
-  Instance^.SelectResolve := AValue;
+  FSelectResolve := AValue;
 end;
 
 procedure TGraphicObject.SetShader(const AValue: IBlackSharkShader);
@@ -743,29 +571,25 @@ end;
 
 procedure TGraphicObject.SetAngle(AValue: TVec3f);
 begin
-  SetAngleInstance(BaseInstance, AValue);
+  FAngle := AngleEulerClamp3d(AValue);
+  FQuaternion := VecNormalize(bs.basetypes.Quaternion(FAngle));
+  if UpdateCount <= 0 then
+    GenerateModelMatrixFromAllTransformations(true);
 end;
 
-procedure TGraphicObject.SetAngleInstance(Instance: PGraphicInstance; const AValue: TVec3f);
+procedure TGraphicObject.SetAngleX(const AValue: BSFloat);
 begin
-  if (Instance.Angle = AValue) then Exit;
-  Instance.SetAngleInstance(AValue);
-  GenerateModelMatrixFromAllTransformations(Instance, true);
+  Rotate(AValue, rsAxelX);
 end;
 
-procedure TGraphicObject.SetAngleX(const Value: BSFloat);
+procedure TGraphicObject.SetAngleY(const AValue: BSFloat);
 begin
-  RotateInstance(BaseInstance, Value, rsAxelX);
+  Rotate(AValue, rsAxelY);
 end;
 
-procedure TGraphicObject.SetAngleY(const Value: BSFloat);
+procedure TGraphicObject.SetAngleZ(const AValue: BSFloat);
 begin
-  RotateInstance(BaseInstance, Value, rsAxelY);
-end;
-
-procedure TGraphicObject.SetAngleZ(const Value: BSFloat);
-begin
-  RotateInstance(BaseInstance, Value, rsAxelZ);
+  Rotate(AValue, rsAxelZ);
 end;
 
 function TGraphicObject.GetColor: TColor4f;
@@ -778,80 +602,49 @@ begin
 
 end;
 
-function TGraphicObject.GetCountInstances: int32;
-begin
-  if Assigned(FInstances) then
-    Result := 1 + FInstances.Count
-  else
-    Result := 1;
-end;
-
-procedure TGraphicObject.SetQuaternionInstance(Instance: PGraphicInstance; const AValue: TQuaternion);
-begin
-  if (Instance.Quaternion = AValue) then
-    Exit;
-  Instance.SetQuaternionInstance(AValue);
-  GenerateModelMatrixFromAllTransformations(Instance, true);
-end;
-
 function TGraphicObject.GetAngle: TVec3f;
 begin
-  Result := FBaseInstance.Angle;
+  Result := FAngle;
 end;
 
 function TGraphicObject.GetAngleX: BSFloat;
 begin
-  Result := FBaseInstance.Angle.x;
+  Result := FAngle.x;
 end;
 
 function TGraphicObject.GetAngleY: BSFloat;
 begin
-  Result := FBaseInstance.Angle.y;
+  Result := FAngle.y;
 end;
 
 function TGraphicObject.GetAngleZ: BSFloat;
 begin
-  Result := FBaseInstance.Angle.z;
-end;
-
-function TGraphicObject.GetBoundingBox: TBox3f;
-begin
-  Result := FBaseInstance.BoundingBox;
+  Result := FAngle.z;
 end;
 
 function TGraphicObject.GetPosition: TVec3f;
 begin
-  Result := FBaseInstance.Position;
+  Result := FPosition;
 end;
 
 function TGraphicObject.GetScale: TVec3f;
 begin
-  Result := FBaseInstance.Scale;
+  Result := FScale;
 end;
 
 function TGraphicObject.GetScaleProd: TVec3f;
 begin
-  Result := FBaseInstance.ProdParentScale;
+  Result := FProdParentScale;
 end;
 
 function TGraphicObject.GetInteractive: boolean;
 begin
-  Result := FBaseInstance.Interactive;
-end;
-
-function TGraphicObject.GetIsSelected: boolean;
-begin
-  Result := FBaseInstance.IsSelected;
-end;
-
-function TGraphicObject.GetLocalTransform: TMatrix4f;
-begin
-  Result := FBaseInstance.ModelMatrix;
+  Result := FInteractive;
 end;
 
 function TGraphicObject.GetSelectResolve: boolean;
 begin
-  Result := FBaseInstance.SelectResolve;
+  Result := FSelectResolve;
 end;
 
 function TGraphicObject.GetStencilParent: TGraphicObject;
@@ -863,12 +656,12 @@ begin
     Result := Result.Parent;
 end;
 
-function TGraphicObject.Intersects(Instance1, Instance2: PGraphicInstance; Exact: boolean): boolean;
+function TGraphicObject.Intersects(Instance1, Instance2: TGraphicObject; Exact: boolean): boolean;
 begin
   Result := Box3Collision(Instance1.BoundingBox, Instance2.BoundingBox);
   if Result and Exact then
   begin
-    { TODO: to inmplement an exact algorithm define intersect }
+    { TODO: to implement an exact algorithm define intersect }
   end;
 end;
 
@@ -891,7 +684,7 @@ begin
   Result := false;
 end;
 
-procedure TGraphicObject.BeforeDraw(Item: TGraphicObject);
+procedure TGraphicObject.BeforeDraw;
 begin
 
 end;
@@ -916,13 +709,12 @@ end;
 
 function TGraphicObject.GetAbsolutePosition: TVec3f;
 begin
-  Result := TVec3f(FBaseInstance.ProdStackModelMatrix.M3);
+  Result := TVec3f(FProdStackModelMatrix.M3);
 end;
 
 procedure TGraphicObject.SetParent(const Value: TGraphicObject);
 var
-  ml, old_ml: int32;
-  it: TListInstances.PListItem;
+  ml: int32;
 begin
   if Value = FParent then
     exit;
@@ -931,43 +723,25 @@ begin
     FParent.RemoveChild(Self);
 
   FParent := Value;
-  old_ml := FModalLevel;
 
   if Assigned(FParent) then
   begin
-    FBaseInstance.ProdParentScale := GetProdScaleInstance(FBaseInstance);
+    FProdParentScale := GetProdScaleInstance;
     ml := FParent.ModalLevel;
     FParent.AddChild(Self);
   end else
   begin
     ml := FModalLevel;
-    FBaseInstance.ProdParentScale := FBaseInstance.Scale;
+    FProdParentScale := FScale;
   end;
 
   { when a parent changes then can change its position in space; so as a distance to
     screen is included in the key for sorting visible items, therefore remove it from drawn
     items list, and invoke handler InstanceTransform }
-  //if FBaseInstance.Visible then
+//  if FIsVisible then
   begin
-    FModalLevel := old_ml;
-    FScene.InstanceBeforeChangeKey(BaseInstance);
     FModalLevel := ml;
-    FScene.InstanceTransform(BaseInstance, false);
-  end;
-
-  if Assigned(FInstances) then
-  begin
-    it := FInstances.ItemListFirst;
-    while Assigned(it) do
-    begin
-      it.Item.ProdParentScale := GetProdScaleInstance(it.Item);
-      FModalLevel := old_ml;
-      Scene.InstanceBeforeChangeKey(it.Item);
-      FModalLevel := ml;
-      FScene.InstanceTransform(BaseInstance, false);
-      //FScene.OnAfterChangeKeyGI(it.Item);
-      it := it.Next;
-    end;
+    FScene.InstanceTransform(Self, false);
   end;
 
   FModalLevel := ml;
@@ -986,27 +760,32 @@ begin
     FChildren.Items[FChildren.Count - 1].Parent := NewParent;
 end;
 
-procedure TGraphicObject.SetPersistenceVisibility(const Value: TPersistenceVisibility);
+procedure TGraphicObject.SetPersistenceVisibility(const AValue: TPersistenceVisibility);
 begin
-  if FPersistenceVisibility = Value then
+  if FPersistenceVisibility = AValue then
     exit;
-  FPersistenceVisibility := Value;
+  FPersistenceVisibility := AValue;
   if UpdateCount <= 0 then
-    Scene.InstanceTransform(FBaseInstance, false);
+    Scene.InstanceTransform(Self, false);
 end;
 
 procedure TGraphicObject.SetPosition(AValue: TVec3f);
 begin
-  SetPositionInstance(BaseInstance, AValue);
-end;
+  if FHavePositionLimits then
+  begin
+    FPosition.x := Clamp(FPositionLimits.x_max, FPositionLimits.x_min, AValue.x);
+    FPosition.y := Clamp(FPositionLimits.y_max, FPositionLimits.y_min, AValue.y);
+    FPosition.z := Clamp(FPositionLimits.z_max, FPositionLimits.z_min, AValue.z);
+  end else
+  begin
+    FPosition := AValue;
+  end;
 
-procedure TGraphicObject.SetPositionInstance(Instance: PGraphicInstance; const AValue: TVec3f);
-begin
-
-  Instance.SetPositionInstance(AValue);
-
+  FModelMatrix.M3.x := FPosition.x;
+  FModelMatrix.M3.y := FPosition.y;
+  FModelMatrix.M3.z := FPosition.z;
   if UpdateCount <= 0 then
-    FScene.InstanceTransform(Instance, false);
+    GenerateModelMatrixFromAllTransformations(true);
 end;
 
 procedure TGraphicObject.SetPositionLimits(const Value: TBox3f);
@@ -1019,7 +798,13 @@ procedure TGraphicObject.SetScale(const AValue: TVec3f);
 var
   i: int32;
 begin
-  SetScaleInstance(BaseInstance, AValue);
+  if FScale = AValue then
+    Exit;
+  FScale := AValue;
+  if Assigned(Parent) then
+    FProdParentScale := FParent.FProdParentScale*AValue
+  else
+    FProdParentScale := Scale;
   if Assigned(FChildren) then
   begin
     for i := 0 to FChildren.Count - 1 do
@@ -1027,54 +812,146 @@ begin
       FChildren.Items[i].UpdateProdScale;
     end;
   end;
-end;
-
-procedure TGraphicObject.SetScaleInstance(AInstance: PGraphicInstance; const AValue: TVec3f);
-begin
-  if AInstance.Scale = AValue then
-    Exit;
-  AInstance.SetScaleInstance(AValue);
-  GenerateModelMatrixFromAllTransformations(AInstance, true);
+  GenerateModelMatrixFromAllTransformations(true);
 end;
 
 procedure TGraphicObject.UpdateProdScale;
 var
-  inst: TListInstances.PListItem;
   i: int32;
 begin
-  UpdateProdScaleInstance(FBaseInstance);
-  if Assigned(FInstances) then
-  begin
-    inst := FInstances.ItemListFirst;
-    while Assigned(inst) do
-    begin
-      UpdateProdScaleInstance(inst.Item);
-      inst := inst.Next;
-    end;
-  end;
+  if Assigned(FParent) then
+    FProdParentScale := FParent.ProdParentScale*FScale
+  else
+    FProdParentScale := FScale;
 
   if Assigned(FChildren) then
     for i := 0 to FChildren.Count - 1 do
       FChildren.Items[i].UpdateProdScale;
 end;
 
-procedure TGraphicObject.UpdateProdScaleInstance(AInstance: PGraphicInstance);
-begin
-  if Assigned(Parent) then
-    AInstance.ProdParentScale := Parent.BaseInstance.ProdParentScale*AInstance.Scale
-  else
-    AInstance.ProdParentScale := BaseInstance.Scale;
-end;
-
-procedure TGraphicObject.GenerateModelMatrixFromAllTransformations(Instance: PGraphicInstance; ASendEvent: boolean);
+procedure TGraphicObject.GenerateModelMatrixFromAllTransformations(ASendEvent: boolean);
 begin
   if UpdateCount > 0 then
     exit;
 
-  Instance.GenerateModelMatrixFromAllTransformations;
+  QuaternionToMatrix(FModelMatrix, FQuaternion);
+
+  if not(Scale = IDENTITY_VEC3) then
+  begin
+    if ServiceScale <> 1.0 then
+      MatrixScale(FModelMatrix, Scale.x*ServiceScale, Scale.y*ServiceScale, Scale.z*ServiceScale)
+    else
+      MatrixScale(FModelMatrix, Scale.x, Scale.y, Scale.z);
+  end else
+  if ServiceScale <> 1.0 then
+    MatrixScale(FModelMatrix, ServiceScale, ServiceScale, ServiceScale);
+
+  FModelMatrix.M3.x := Position.x;
+  FModelMatrix.M3.y := Position.y;
+  FModelMatrix.M3.z := Position.z;
+
+  GenerateProdStackMatrix;
 
   if ASendEvent then
-    FScene.InstanceTransform(Instance, true);
+    FScene.InstanceTransform(Self, true);
+end;
+
+procedure TGraphicObject.CalcActualBoundingBox;
+begin
+  if Assigned(FMesh) then
+  begin
+    FBoundingBox.Max := FMesh.FBoundingBox.Max;
+    FBoundingBox.Min := FMesh.FBoundingBox.Min;
+    Box3Recalc(FBoundingBox, FProdStackModelMatrix);
+    FBoundingBox.IsPoint := FBoundingBox.Max = FBoundingBox.Min;
+  end else
+    FBoundingBox.IsPoint := true;
+end;
+
+procedure TGraphicObject.GenerateProdStackMatrix;
+var
+  m: TMatrix3f;
+begin
+  if Assigned(FParent) then
+  begin
+    if FParent.ServiceScaleInv <> 1.0 then
+    begin
+      // subtract service scale of parent for mesh
+      m.V[0 ] := FParent.FProdStackModelMatrix.V[0 ]*Parent.ServiceScaleInv;
+      m.V[1 ] := FParent.ProdStackModelMatrix.V[1 ]*Parent.ServiceScaleInv;
+      m.V[2 ] := FParent.ProdStackModelMatrix.V[2 ]*Parent.ServiceScaleInv;
+
+      m.V[3 ] := FParent.ProdStackModelMatrix.V[4 ]*Parent.ServiceScaleInv;
+      m.V[4 ] := FParent.ProdStackModelMatrix.V[5 ]*Parent.ServiceScaleInv;
+      m.V[5 ] := FParent.ProdStackModelMatrix.V[6 ]*Parent.ServiceScaleInv;
+
+      m.V[6 ] := FParent.ProdStackModelMatrix.V[8 ]*Parent.ServiceScaleInv;
+      m.V[7 ] := FParent.ProdStackModelMatrix.V[9 ]*Parent.ServiceScaleInv;
+      m.V[8 ] := FParent.ProdStackModelMatrix.V[10]*Parent.ServiceScaleInv;
+
+    end else
+    begin
+      m.V[0 ] := FParent.ProdStackModelMatrix.V[0 ];
+      m.V[1 ] := FParent.ProdStackModelMatrix.V[1 ];
+      m.V[2 ] := FParent.ProdStackModelMatrix.V[2 ];
+
+      m.V[3 ] := FParent.ProdStackModelMatrix.V[4 ];
+      m.V[4 ] := FParent.ProdStackModelMatrix.V[5 ];
+      m.V[5 ] := FParent.ProdStackModelMatrix.V[6 ];
+
+      m.V[6 ] := FParent.ProdStackModelMatrix.V[8 ];
+      m.V[7 ] := FParent.ProdStackModelMatrix.V[9 ];
+      m.V[8 ] := FParent.ProdStackModelMatrix.V[10];
+    end;
+
+    FProdStackModelMatrix.V[0] := FModelMatrix.V[0]*m.V[0] +
+                                          FModelMatrix.V[1]*m.V[3] +
+                                          FModelMatrix.V[2]*m.V[6];
+    FProdStackModelMatrix.V[1] := FModelMatrix.V[0]*m.V[1] +
+                                          FModelMatrix.V[1]*m.V[4] +
+                                          FModelMatrix.V[2]*m.V[7];
+    FProdStackModelMatrix.V[2] := FModelMatrix.V[0]*m.V[2] +
+                                          FModelMatrix.V[1]*m.V[5] +
+                                          FModelMatrix.V[2]*m.V[8];
+    FProdStackModelMatrix.V[3] := 0.0;
+
+    FProdStackModelMatrix.V[4] := FModelMatrix.V[4]*m.V[0] +
+                                          FModelMatrix.V[5]*m.V[3] +
+                                          FModelMatrix.V[6]*m.V[6];
+    FProdStackModelMatrix.V[5] := FModelMatrix.V[4]*m.V[1] +
+                                          FModelMatrix.V[5]*m.V[4] +
+                                          FModelMatrix.V[6]*m.V[7];
+    FProdStackModelMatrix.V[6] := FModelMatrix.V[4]*m.V[2] +
+                                          FModelMatrix.V[5]*m.V[5] +
+                                          FModelMatrix.V[6]*m.V[8];
+    FProdStackModelMatrix.V[7] := 0.0;
+
+    FProdStackModelMatrix.V[8] := FModelMatrix.V[8]*m.V[0] +
+                                          FModelMatrix.V[9]*m.V[3] +
+                                          FModelMatrix.V[10]*m.V[6];
+    FProdStackModelMatrix.V[9] := FModelMatrix.V[8]*m.V[1] +
+                                          FModelMatrix.V[9]*m.V[4] +
+                                          FModelMatrix.V[10]*m.V[7];
+    FProdStackModelMatrix.V[10]:= FModelMatrix.V[8]*m.V[2] +
+                                          FModelMatrix.V[9]*m.V[5] +
+                                          FModelMatrix.V[10]*m.V[8];
+    FProdStackModelMatrix.V[11]:= 0.0;
+
+    FProdStackModelMatrix.V[12] := FModelMatrix.V[12] * m.V[0] +
+                                           FModelMatrix.V[13] * m.V[3] +
+                                           FModelMatrix.V[14] * m.V[6] + FParent.ProdStackModelMatrix.M3.x;
+
+    FProdStackModelMatrix.V[13] := FModelMatrix.V[12] * m.V[1] +
+                                           FModelMatrix.V[13] * m.V[4] +
+                                           FModelMatrix.V[14] * m.V[7] + FParent.ProdStackModelMatrix.M3.y;
+
+    FProdStackModelMatrix.V[14] := FModelMatrix.V[12] * m.V[2] +
+                                           FModelMatrix.V[13] * m.V[5] +
+                                           FModelMatrix.V[14] * m.V[8] + FParent.ProdStackModelMatrix.M3.z;
+
+    FProdStackModelMatrix.M3.w := 1.0;
+  end else
+   FProdStackModelMatrix := FModelMatrix;
 end;
 
 procedure TGraphicObject.SetOpacity(AValue: BSFloat);
@@ -1082,7 +959,7 @@ begin
   if (FOpacity = AValue) then Exit;
 
   FOpacity := AValue;
-  FScene.InstanceTransform(BaseInstance, false);
+  FScene.InstanceTransform(Self, false);
 end;
 
 procedure TGraphicObject.SetOwner(const Value: TObject);
@@ -1090,33 +967,13 @@ begin
   FOwner := Value;
 end;
 
-procedure TGraphicObject.SetDragResolveInstance(Instance: PGraphicInstance; AValue: boolean);
-begin
-  if (Instance^.DragResolve = AValue) then
-    exit;
-  Instance^.DragResolve := AValue;
-end;
-
 procedure TGraphicObject.SetDragResolveRecursive(AValue: boolean);
 
   procedure SetGI(GI: TGraphicObject);
   var
-    i: TListInstances.PListItem;
     k: int32;
   begin
-    SetDragResolveInstance(BaseInstance, AValue);
-
-    if Assigned(GI.Instances) then
-      i := GI.Instances.ItemListFirst
-    else
-      i := nil;
-
-    while Assigned(i) do
-    begin
-      SetDragResolveInstance(i^.Item, AValue);
-      i := i^.Next;
-    end;
-
+    GI.DragResolve := AValue;
     for k := 0 to GI.ChildrenCount - 1 do
       SetGI(GI.Child[k]);
   end;
@@ -1125,37 +982,20 @@ begin
   SetGI(Self);
 end;
 
-procedure TGraphicObject.SetDrawAsTransparent(const Value: boolean);
+procedure TGraphicObject.SetDrawAsTransparent(AValue: boolean);
 begin
-  if FDrawAsTransparent = Value then
+  if FDrawAsTransparent = AValue then
     exit;
-  FDrawAsTransparent := Value;
+  FDrawAsTransparent := AValue;
   FScene.ObjectChangeOrderDraw(Self);
 end;
 
 procedure TGraphicObject.SetDrawSides(const Value: TDrawSide);
-var
-  ds: TDrawSide;
-  it: TListInstances.PListItem;
 begin
   if FDrawSides = Value then
     exit;
-  ds := FDrawSides;
-  FScene.InstanceBeforeChangeKey(BaseInstance);
-  if Assigned(FInstances) then
-  begin
-    it := FInstances.ItemListFirst;
-    while Assigned(it) do
-    begin
-      FDrawSides := ds;
-      FScene.InstanceBeforeChangeKey(it.Item);
-      FDrawSides := Value;
-      FScene.InstanceAfterChangeKey(it.Item);
-      it := it.Next;
-    end;
-  end;
   FDrawSides := Value;
-  FScene.InstanceAfterChangeKey(BaseInstance);
+  FScene.InstanceTransform(Self, false);
 end;
 
 procedure TGraphicObject.CheckChildrenOnStencil(ParentStencil: TGraphicObject);
@@ -1193,20 +1033,9 @@ begin
   SetHdn(Self);
 end;
 
-procedure TGraphicObject.SetIsDrag(const Value: boolean);
+function TGraphicObject.GetAbsolutePositionInstance(Instance: TGraphicObject): TVec3f;
 begin
-  if DragResolve then
-  begin
-
-    FScene.InstanceBeginDrag(BaseInstance, true);
-
-  end else
-    raise Exception.Create('DragResolve disabled!');
-end;
-
-function TGraphicObject.GetAbsolutePositionInstance(Instance: PGraphicInstance): TVec3f;
-begin
-  Result := TVec3f(Instance^.ProdStackModelMatrix.M3);
+  Result := TVec3f(FProdStackModelMatrix.M3);
 end;
 
 procedure TGraphicObject.ChangedMesh;
@@ -1219,6 +1048,7 @@ constructor TGraphicObject.Create(AOwner: TObject; AParent: TGraphicObject; ASce
 begin
   Assert(Assigned(AScene), 'Parametr "AScene" is not valid !!!');
   inherited Create;
+  FIndex := GetFreeIndex;
   FDrawSides := dsAll;
 
   FPositionLimits.x_min := MinSingle;
@@ -1237,12 +1067,20 @@ begin
   FOpacity := 1.0;
   FServiceScale := 1.0;
   FServiceScaleInv := 1.0;
-  FBaseInstance := TInstanceManager.InstanceCreate(Self);
-  FBaseInstance.FBoundingBox.TagPtr := BaseInstance;
+  FScale := IDENTITY_VEC3;
+  if Assigned(AParent) then
+    FProdParentScale := AParent.ProdParentScale
+  else
+    FProdParentScale := IDENTITY_VEC3;
+  FInteractive := true;
+  FSelectResolve := true;
+  FDragResolve := true;
+  FBoundingBox.TagPtr := Self;
+  FModelMatrix := IDENTITY_MAT;
+  FQuaternion := vec4(0.0, 0.0, 0.0, 1.0);
   FEventBeginDrag := CreateDragDropEvent;
   FParent := AParent;
   FScene := AScene;
-  FBaseInstance.Owner := Self;
   BeginUpdateTransformations;
   FScene.ObjectAdd(Self);
   if Assigned(FParent) then
@@ -1253,102 +1091,64 @@ begin
   EndUpdateTransformations;
 end;
 
-procedure TGraphicObject.DoMouseDblClick(const AMouseData: BMouseData);
+procedure TGraphicObject.MouseDblClick(const AMouseData: BMouseData);
 begin
   if Assigned(FEventMouseDblClick) then
     FEventMouseDblClick.SendEvent(AMouseData);
 end;
 
-procedure TGraphicObject.DoMouseDown(const AMouseData: BMouseData);
+procedure TGraphicObject.MouseDown(const AMouseData: BMouseData);
 begin
   if Assigned(FEventMouseDown) then
     FEventMouseDown.SendEvent(AMouseData);
 end;
 
-procedure TGraphicObject.DoMouseUp(const AMouseData: BMouseData);
+procedure TGraphicObject.MouseUp(const AMouseData: BMouseData);
 begin
   if Assigned(FEventMouseUp) then
     FEventMouseUp.SendEvent(AMouseData);
 end;
 
-procedure TGraphicObject.DoMouseMove(const AMouseData: BMouseData);
+procedure TGraphicObject.MouseMove(const AMouseData: BMouseData);
 begin
   if Assigned(FEventMouseMove) then
     FEventMouseMove.SendEvent(AMouseData);
 end;
 
-procedure TGraphicObject.DoMouseEnter(const AMouseData: BMouseData);
+procedure TGraphicObject.MouseEnter(const AMouseData: BMouseData);
 begin
   if Assigned(FEventMouseEnter) then
     FEventMouseEnter.SendEvent(AMouseData);
 end;
 
-procedure TGraphicObject.DoMouseLeave(const AMouseData: BMouseData);
+procedure TGraphicObject.MouseLeave(const AMouseData: BMouseData);
 begin
   if Assigned(FEventMouseLeave) then
     FEventMouseLeave.SendEvent(AMouseData);
 end;
 
-
-procedure TGraphicObject.DoKeyDown(const AKeyData: BKeyData);
+procedure TGraphicObject.KeyDown(const AKeyData: BKeyData);
 begin
   if Assigned(FEventKeyDown) then
     FEventKeyDown.SendEvent(AKeyData);
 end;
 
-procedure TGraphicObject.DoKeyUp(const AKeyData: BKeyData);
+procedure TGraphicObject.KeyUp(const AKeyData: BKeyData);
 begin
   if Assigned(FEventKeyUp) then
     FEventKeyUp.SendEvent(AKeyData);
 end;
 
-procedure TGraphicObject.DoKeyPress(const AKeyData: BKeyData);
+procedure TGraphicObject.KeyPress(const AKeyData: BKeyData);
 begin
   if Assigned(FEventKeyPress) then
     FEventKeyPress.SendEvent(AKeyData);
 end;
 
-procedure TGraphicObject.DoChangeMVP(AInstance: Pointer; IsMeshShapeTransform: boolean);
+procedure TGraphicObject.ChangeMVP(IsMeshShapeTransform: boolean);
 begin
   if Assigned(FEventChangeMVP) then
-    FEventChangeMVP.Send(AInstance, IsMeshShapeTransform);
-end;
-
-procedure TGraphicObject.DoBeginDrag(AInstance: PGraphicInstance; CheckDragParent: boolean);
-begin
-  AInstance.IsDrag := true;
-  FEventBeginDrag.Send(AInstance, CheckDragParent);
-end;
-
-function TGraphicObject.DoDrag(AInstance: PGraphicInstance; CheckDragParent: boolean): boolean;
-begin
-  Result := Assigned(FEventDrag);
-  if Result then
-    FEventDrag.Send(AInstance, CheckDragParent);
-end;
-
-function TGraphicObject.DoDrop(AInstance: PGraphicInstance): boolean;
-begin
-  AInstance.IsDrag := false;
-  Result := Assigned(FEventDrop);
-  if Result then
-    FEventDrop.Send(AInstance, false);
-  //Instance^.Owner.FEventDrop.Send(Pointer(Instance));
-  { after send event above can happen anything, including release owner of
-    drch, that is why check that drch is not single reference }
-  //if (drch <> nil) then
-  //begin
-  //  if (drch.References > 1) then
-  //    drch.Send(Instance);
-  //  drch := nil;
-  //end;
-end;
-
-function TGraphicObject.DoDropChildren(AInstance: PGraphicInstance): boolean;
-begin
-  Result := Assigned(FEventDropChildren);
-  if Result then
-    FEventDropChildren.Send(AInstance, false);
+    FEventChangeMVP.Send(Self, IsMeshShapeTransform);
 end;
 
 class function TGraphicObject.CreateMesh: TMesh;
@@ -1360,7 +1160,7 @@ procedure TGraphicObject.EndUpdateTransformations;
 begin
   dec(UpdateCount);
   if UpdateCount <= 0 then
-    GenerateModelMatrixFromAllTransformations(BaseInstance, ASendEvent);
+    GenerateModelMatrixFromAllTransformations(ASendEvent);
 end;
 
 function TGraphicObject.FindObject(const ACaption: string; SelfInclude: boolean): TGraphicObject;
@@ -1409,8 +1209,6 @@ begin
 
   FScene.ObjectDelete(Self);
 
-  DelInstance(FBaseInstance);
-
   FreeAndNil(FMesh);
 
   FEventMouseDblClick := nil;
@@ -1428,7 +1226,7 @@ begin
   FEventDrag := nil;
   FEventDrop := nil;
   FEventDropChildren := nil;
-
+  PutFreeIndex(FIndex);
   inherited Destroy;
 end;
 
@@ -1450,14 +1248,15 @@ procedure TGraphicObject.Restore;
 begin
 end;
 
-procedure TGraphicObject.RotateInstance(Instance: PGraphicInstance; Angle: BSFloat; Axel: TRotateSequence);
+procedure TGraphicObject.Rotate(AAngle: BSFloat; Axel: TRotateSequence);
 var
   delta: BSFloat;
 begin
-  delta := AngleEulerClamp(Angle - Instance^.Angle.p[int8(Axel)]);
-  Instance.Angle.p[int8(Axel)] := Angle;
-  Instance.Quaternion := QuaternionMult(bs.basetypes.QUATERNION_EULER_METHODS[Axel](delta), Instance.Quaternion);
-  GenerateModelMatrixFromAllTransformations(Instance, true);
+  delta := AngleEulerClamp(AAngle - FAngle.p[int8(Axel)]);
+  FAngle.p[int8(Axel)] := AAngle;
+  Quaternion := QuaternionMult(bs.basetypes.QUATERNION_EULER_METHODS[Axel](delta), Quaternion);
+  if UpdateCount <= 0 then
+    GenerateModelMatrixFromAllTransformations(true);
 end;
 
 procedure TGraphicObject.RemoveChild(Child: TGraphicObject);
@@ -1467,47 +1266,37 @@ begin
     FreeAndNil(FChildren);
 end;
 
-function TGraphicObject.AddInstance(const Pos: TVec3f): PGraphicInstance;
+function TGraphicObject.AddInstance(const Pos: TVec3f): TGraphicObject;
 begin
-  if FInstances = nil then
-    FInstances := TListInstances.Create;
-  Result := TInstanceManager.InstanceCreate(Self);
-  Result^._ItemList := FInstances.PushToBegin(Result);
-  Scene.InstanceCreate(Result);
-  GenerateModelMatrixFromAllTransformations(Result, false);
-  SetPositionInstance(Result, Pos);
-  SetDragResolveInstance(Result, true);
+  // TODO
+//  if FInstances = nil then
+//    FInstances := TListInstances.Create;
+//  Result := TInstanceManager.InstanceCreate(Self);
+//  Result^._ItemList := FInstances.PushToBegin(Result);
+//  Scene.InstanceCreate(Result);
+//  GenerateModelMatrixFromAllTransformations(Result, false);
+//  SetPositionInstance(Result, Pos);
+//  SetDragResolveInstance(Result, true);
+  Result := nil;
 end;
 
-procedure TGraphicObject.AfterDraw(Item: TGraphicObject);
+procedure TGraphicObject.AfterDraw;
 begin
 
 end;
 
 procedure TGraphicObject.ClearInstances(Recursive: boolean; OnlyChildren: boolean);
 var
-  i, tmp: TListInstances.PListItem;
-  j: Integer;
+  i: int32;
 begin
   if not OnlyChildren then
   begin
-    if Assigned(FInstances) then
-    begin
-      i := FInstances.ItemListFirst;
-      // notify about remove all copy instances
-      while Assigned(i) do
-      begin
-        tmp := i^.Next;
-        DelInstance(i^.Item);
-        i := tmp;
-      end;
-      FreeAndNil(FInstances);
-    end;
+    // todo
   end;
 
   if Recursive then
-    for j := 0 to ChildrenCount - 1 do
-      Child[j].ClearInstances(Recursive);
+    for i := 0 to ChildrenCount - 1 do
+      Child[i].ClearInstances(Recursive);
 end;
 
 procedure TGraphicObject.Clear;
@@ -1516,14 +1305,6 @@ begin
   if Assigned(FMesh) then
     FMesh.Clear;
 
-end;
-
-procedure TGraphicObject.DelInstance(Instance: PGraphicInstance);
-begin
-  if Assigned(FInstances) and Assigned(Instance^._ItemList) then
-    FInstances.Remove(Instance^._ItemList);
-  FScene.InstanceDelete(Instance);
-  TInstanceManager.InstanceFree(Instance);
 end;
 
 procedure TGraphicObject.DeleteChildren;
@@ -1552,14 +1333,16 @@ begin
   end;
 end;
 
-function TGraphicObject.GetIsDrag: boolean;
-begin
-  Result := FBaseInstance.IsDrag;
-end;
-
 function TGraphicObject.GetDragResolve: boolean;
 begin
-  Result := FBaseInstance.DragResolve;
+  Result := FDragResolve;
+end;
+
+function TGraphicObject.GetEvenShaderChanged: IEventInstanceShaderChanged;
+begin
+  if FEventShaderChanged = nil then
+    FEventShaderChanged := CreateEmptyEvent;
+  Result := FEventShaderChanged;
 end;
 
 function TGraphicObject.GetEventChangeMVP: IBChangeMVPEvent;
@@ -1665,23 +1448,23 @@ end;
 
 function TGraphicObject.GetQuaternion: TQuaternion;
 begin
-  Result := FBaseInstance.Quaternion;
+  Result := FQuaternion;
 end;
 
 function TGraphicObject.GetScaleSimple: BSFloat;
 begin
-  Result := (FBaseInstance.Scale.x + FBaseInstance.Scale.y + FBaseInstance.Scale.z)/3;
+  Result := (Self.Scale.x + Self.Scale.y + Self.Scale.z)/3;
 end;
 
-function TGraphicObject.GetProdScaleInstance(AInstance: PGraphicInstance): TVec3f;
+function TGraphicObject.GetProdScaleInstance: TVec3f;
 var
   p: TGraphicObject;
 begin
-  Result := AInstance.Scale;
+  Result := FScale;
   p := FParent;
   while Assigned(p) do
   begin
-    Result := Result * p.BaseInstance.Scale;
+    Result := Result * p.Scale;
     p := p.FParent;
   end;
 end;
@@ -1706,99 +1489,25 @@ begin
   FServiceScale := AServiceScale;
   FServiceScaleInv := 1.0/FServiceScale;
 
-  GenerateModelMatrixFromAllTransformations(FBaseInstance, false);
-  {if Assigned(FInstances) then
-  begin
-    item := FInstances.ItemListFirst;
-    while Assigned(item) do
-    begin
-      inst := item.Item;
-      item := item.Next;
-      GenerateModelMatrixFromAllTransformations(inst);
-    end;
-  end; }
+  GenerateModelMatrixFromAllTransformations(false);
   ChangedMesh;
 end;
 
-{
-function TBlackSharkSubGraphicItem.CreateVAO: boolean;
-begin
-  // Generate VBO Ids and load the VBOs with data
-  if (VBO[TVBO.vVertexes] <> 0) then
-    FreeVAO;
-  glGenBuffers ( int8(high(TVBO))+1, @VBO );
-  if (VBO[TVBO.vVertexes] = 0) then
-    begin
-    BSWriteMsg('TBlackSharkSubGraphicItem.CreateVAO', 'Cannot create VBO!');
-    exit(false);
-    end;
-  Result := true;
-  glBindBuffer ( GL_ARRAY_BUFFER, VBO[TVBO.vVertexes] );
-  glBufferData ( GL_ARRAY_BUFFER,
-    FMesh.Vertexes.Count * SizeOf(FMesh.Vertexes.DefaultValue),
-    FMesh.Vertexes.Data, GL_STATIC_DRAW);
-  glBindBuffer ( GL_ELEMENT_ARRAY_BUFFER , VBO[TVBO.vIndexes]);    // GL_ELEMENT_ARRAY_BUFFER
-  glBufferData ( GL_ELEMENT_ARRAY_BUFFER ,
-    FMesh.Indexes.Count * SizeOf(FMesh.Indexes.DefaultValue),   // GL_ELEMENT_ARRAY_BUFFER
-    FMesh.Indexes.Data, GL_STATIC_DRAW );
-  glBindBuffer ( GL_ARRAY_BUFFER , VBO[TVBO.vTexture]);
-  glBufferData ( GL_ARRAY_BUFFER , FMesh.UVCoords.Count * SizeOf(FMesh.UVCoords.DefaultValue),  // GL_ELEMENT_ARRAY_BUFFER
-                 FMesh.UVCoords.Data, GL_STATIC_DRAW );
-}
-  // Bind the VAO and then set up the vertex
-  // attributes
-  {glBindVertexArray ( VAO );
-  glBindBuffer(GL_ARRAY_BUFFER, VBO[TVBO.vVertexes]);
-  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, VBO[TVBO.vIndexes]);
-  glEnableVertexAttribArray(FOwner.FShader.PosCoordLoc);
-  //glEnableVertexAttribArray(VERTEX_COLOR_INDX);
-  glVertexAttribPointer ( FOwner.FShader.PosCoordLoc, 3,
-    GL_FLOAT, GL_FALSE, SizeOf(TVec3f) , nil );
-  }
-  //glVertexAttribPointer ( VERTEX_COLOR_INDX, VERTEX_COLOR_SIZE,
-  //  GL_FLOAT, GL_FALSE, VERTEX_STRIDE,
-  //  (const void*) ( VERTEX_POS_SIZE * sizeof(GLfloat) ) );
-//end;
-
-{procedure TBlackSharkSubGraphicItem.FreeVAO;
-begin
-  if (VBO[vVertexes] > 0) then
-    glDeleteBuffers(int8(high(TVBO))+1, @VBO);
-  if (VAO > 0) then
-    glDeleteVertexArrays(1,  @VAO);
-end;
-}
-
 procedure TGraphicObject.SetDragResolve(AValue: boolean);
 begin
-  SetDragResolveInstance(BaseInstance, AValue);
+  if (FDragResolve = AValue) then
+    exit;
+  FDragResolve := AValue;
 end;
 
 procedure TGraphicObject.SetModalLevel(AValue: int32);
 var
-	i, l: int32;
-  it: TListInstances.PListItem;
+	i: int32;
 begin
   if FModalLevel = AValue then
     exit;
-  l := FModalLevel;
-  FScene.InstanceBeforeChangeKey(BaseInstance);
-
-  if Assigned(FInstances) then
-  begin
-    it := FInstances.ItemListFirst;
-    while Assigned(it) do
-    begin
-      FModalLevel := l;
-      FScene.InstanceBeforeChangeKey(it.Item);
-      FModalLevel := AValue;
-      FScene.InstanceAfterChangeKey(it.Item);
-      it := it.Next;
-    end;
-  end;
-
   FModalLevel := AValue;
-  FScene.InstanceAfterChangeKey(BaseInstance);
+  FScene.InstanceTransform(Self, false);
   if Assigned(FChildren) then
 	  for i := 0 to FChildren.Count - 1 do
       FChildren.Items[i].ModalLevel := FModalLevel;
@@ -1806,17 +1515,18 @@ end;
 
 procedure TGraphicObject.SetQuaternion(AValue: TQuaternion);
 begin
-  SetQuaternionInstance(BaseInstance, AValue);
+  FQuaternion := AValue;
+  FAngle := QuaternionToAngles(AValue);
+  GenerateModelMatrixFromAllTransformations(true);
 end;
 
 procedure TGraphicObject.SetScaleSimple(AValue: BSFloat);
 begin
-  SetScaleInstance(BaseInstance, vec3(AValue, AValue, AValue));
+  Scale := vec3(AValue, AValue, AValue);
 end;
 
 procedure TGraphicObject.SetScene(const Value: TBScene);
 var
-  i: TListInstances.PListItem;
   j: Integer;
 begin
   if Value = nil then
@@ -1827,36 +1537,18 @@ begin
 
   if Assigned(FScene) then
   begin
-    if Assigned(FInstances) then
-    begin
-      i := FInstances.ItemListFirst;
-      // notify about remove all copy instances
-      while Assigned(i) do
-      begin
-        FScene.InstanceDelete(i^.Item);
-        i := i^.Next;
-      end;
-    end;
+    // TODO: notify about remove all copy instances?
+
     // also notify about remove base instance
     FScene.ObjectDelete(Self);
   end;
 
   FScene := Value;
 
-  if Assigned(Value) then
+  if Assigned(FScene) then
   begin
     FScene.ObjectAdd(Self);
-    Value.InstanceTransform(BaseInstance, false);
-    if Assigned(FInstances) then
-    begin
-      i := FInstances.ItemListFirst;
-      while Assigned(i) do
-      begin
-        FScene.InstanceCreate(i^.Item);
-        Value.InstanceTransform(i^.Item, false);
-        i := i^.Next;
-      end;
-    end;
+    FScene.InstanceTransform(Self, false);
   end;
   for j := 0 to ChildrenCount - 1 do
     Child[j].Scene := Value;
@@ -1864,7 +1556,6 @@ end;
 
 procedure TGraphicObject.SetSceneSpaceTreeClient(const Value: boolean);
 var
-  i: TListInstances.PListItem;
   j: Integer;
 begin
   if FSceneSpaceTreeClient = Value then
@@ -1872,32 +1563,14 @@ begin
   FSceneSpaceTreeClient := Value;
   if FSceneSpaceTreeClient then
   begin
-    if Assigned(FInstances) then
-    begin
-      i := FInstances.ItemListLast;
-      while Assigned(i) do
-      begin
-        Scene.InstanceTransform(i.Item, false); // update location in KD-tree
-        Scene.InstanceSceneSpaceTreeClientChanged(i.Item);
-        i := i.Prev;
-      end;
-    end;
-    Scene.InstanceTransform(FBaseInstance, false); // update location in KD-tree
-    Scene.InstanceSceneSpaceTreeClientChanged(FBaseInstance);
+    // TODO: update location in KD-tree for all instances?
+    Scene.InstanceTransform(Self, false); // update location in KD-tree
+    Scene.InstanceSceneSpaceTreeClientChanged(Self);
   end else
   begin
-    if Assigned(FInstances) then
-    begin
-      i := FInstances.ItemListLast;
-      while Assigned(i) do
-      begin
-        Scene.Delete(i.Item, i.Item.BoundingBox); // remove from KD-tree
-        Scene.InstanceSceneSpaceTreeClientChanged(i.Item);
-        i := i.Prev;
-      end;
-    end;
-    Scene.Delete(FBaseInstance, FBaseInstance.BoundingBox); // remove from KD-tree
-    Scene.InstanceSceneSpaceTreeClientChanged(FBaseInstance);
+    // TODO: update location in KD-tree for all instances?
+    Scene.Delete(Self, FBoundingBox); // remove from KD-tree
+    Scene.InstanceSceneSpaceTreeClientChanged(Self);
   end;
 
   for j := 0 to ChildrenCount - 1 do
@@ -1910,26 +1583,25 @@ procedure TGraphicObject.SetMesh(AValue: TMesh);
 begin
   if FMesh = AValue then
     exit;
-  //FMesh.Free;
   FMesh := AValue;
   if Assigned(FMesh) then
     ChangedMesh;
 end;
 
-procedure TGraphicObject.SetStaticObject(const Value: boolean);
+procedure TGraphicObject.SetStaticObject(AValue: boolean);
 begin
-  if FStaticObject = Value then
+  if FStaticObject = AValue then
     exit;
-  FStaticObject := Value;
+  FStaticObject := AValue;
   if Assigned(FMesh) then
     ChangedMesh;
 end;
 
-procedure TGraphicObject.SetStensilTest(const Value: boolean);
+procedure TGraphicObject.SetStensilTest(AValue: boolean);
 begin
-  if FStencilTest = Value then
+  if FStencilTest = AValue then
     exit;
-  FStencilTest := Value;
+  FStencilTest := AValue;
   if FStencilTest then
   begin
     FStencilParent := GetStencilParent;
@@ -1962,15 +1634,11 @@ end;
 constructor TBScene.Create;
 begin
   inherited Create;
-  StackGI := TListVecInstances.Create;
   FGraphicObjects := THashTableGraphicObjects.Create(@GetHashBlackSharkPointer, @PtrCmpBool, 10000);
 
-  FEventInstanceSelect := CreateEmptyEvent;
   FEventInstanceTransform := CreateEmptyEvent;
   FEventInstanceCreate := CreateEmptyEvent;
   FEventInstanceDelete := CreateEmptyEvent;
-  FEventInstanceBeforeChangeKey := CreateEmptyEvent;
-  FEventInstanceAfterChangeKey := CreateEmptyEvent;
   FEventInstanceBeginDrag := CreateDragDropEvent;
   FEventObjectChangeOrderDraw := CreateEmptyEvent;
   FEventObjectIncStencilUse := CreateEmptyEvent;
@@ -1979,35 +1647,9 @@ begin
 
 end;
 
-procedure TBScene.InstanceBeforeChangeKey(Instance: PGraphicInstance);
-begin
-  EventInstanceBeforeChangeKey.Send(Instance);
-end;
-
-procedure TBScene.InstanceAfterChangeKey(Instance: PGraphicInstance);
-begin
-  EventInstanceAfterChangeKey.Send(Instance);
-end;
-
-procedure TBScene.InstanceBeginDrag(Instance: PGraphicInstance; CheckDragParent: boolean);
-begin
-  EventInstanceBeginDrag.Send(Instance, CheckDragParent);
-end;
-
-procedure TBScene.InstanceCreate(Instance: PGraphicInstance);
-begin
-  EventInstanceCreate.Send(Instance);
-end;
-
-procedure TBScene.InstanceSceneSpaceTreeClientChanged(Instance: PGraphicInstance);
+procedure TBScene.InstanceSceneSpaceTreeClientChanged(Instance: TGraphicObject);
 begin
   FEventInstanceSceneSpaceTreeClientChanged.Send(Instance);
-end;
-
-procedure TBScene.InstanceSetSelected(Instance: PGraphicInstance; Selected: boolean);
-begin
-  Instance.IsSelected := Selected;
-  EventInstanceSelect.Send(Instance);
 end;
 
 procedure TBScene.ObjectIncStencilUse(AObject: TGraphicObject);
@@ -2033,7 +1675,6 @@ end;
 destructor TBScene.Destroy;
 begin
   Clear;
-  StackGI.Free;
   FGraphicObjects.Free;
   inherited Destroy;
 end;
@@ -2059,28 +1700,20 @@ end;
 procedure TBScene.ObjectAdd(AItem: TGraphicObject);
 begin
   FGraphicObjects.Items[AItem] := AItem;
-  InstanceCreate(AItem.BaseInstance);
+  EventInstanceCreate.Send(AItem);
 end;
 
 procedure TBScene.ObjectDelete(AItem: TGraphicObject);
 begin
   FGraphicObjects.Delete(AItem);
+  if AItem.SceneSpaceTreeClient then
+    Delete(AItem, AItem.BoundingBox);
+  FEventInstanceDelete.Send(AItem);
 end;
 
-procedure TBScene.InstanceDelete(Instance: PGraphicInstance);
-begin
-  if Instance.Owner.SceneSpaceTreeClient then
-    Delete(Instance, Instance.BoundingBox);
-  FEventInstanceDelete.Send(Instance);
-end;
-
-procedure TBScene.InstanceTransform(Instance: PGraphicInstance; IsMeshShapeTransform: boolean);
+procedure TBScene.InstanceTransform(Instance: TGraphicObject; IsMeshShapeTransform: boolean);
 var
-  inst: PGraphicInstance;
   i: Integer;
-  it: TListInstances.PListItem;
-  count_now: int32;
-  is_mesh: boolean;
   oldBB: TBox3f;
   {$ifdef PRF_ON}
   tcounter: uint64;
@@ -2089,222 +1722,20 @@ begin
   {$ifdef PRF_ON}
   tcounter := TBTimer.CurrentTime.Counter;
   {$endif}
-  count_now := 1;
-  StackGI.Add(Instance);
-  is_mesh := IsMeshShapeTransform;
-  while count_now > 0 do
+  oldBB := Instance.BoundingBox;
+  Instance.CalcActualBoundingBox;
+  if Instance.SceneSpaceTreeClient then
+    Update(Instance, oldBB, Instance.BoundingBox);
+  FEventInstanceTransform.Send(Instance);
+  Instance.ChangeMVP(IsMeshShapeTransform);
+  for i := 0 to Instance.ChildrenCount - 1 do
   begin
-    inst := StackGI.Pop;
-    dec(count_now);
-    // change Children if only the inst is the FBaseInstance;
-    if (inst.Owner.BaseInstance = inst) then
-      for i := 0 to inst.Owner.ChildrenCount - 1 do
-      begin
-        inc(count_now);
-        StackGI.Add(inst.Owner.Child[i].BaseInstance);
-        if Assigned(inst.Owner.Child[i].Instances) then
-          it := inst^.Owner.Child[i].Instances.ItemListFirst
-        else
-          it := nil;
-        while Assigned(it) do
-        begin
-          inc(count_now);
-          StackGI.Add(it.item);
-          it := it.Next;
-        end;
-      end;
-    oldBB := inst.BoundingBox;
-    inst.GenerateProdStackMatrix;
-    inst.CalcActualBoundingBox;
-    if inst.Owner.SceneSpaceTreeClient then
-      Update(inst, oldBB, inst.BoundingBox);
-    FEventInstanceTransform.Send(inst);
-    inst.Owner.DoChangeMVP(inst, is_mesh);
-    is_mesh := false;
+    Instance.Child[i].GenerateProdStackMatrix;
+    InstanceTransform(Instance.Child[i], false);
   end;
   {$ifdef PRF_ON}
   SendMetric('TBScene.InstanceTransform', TBTimer.CurrentTime.Counter - tcounter);
   {$endif}
-end;
-
-{ TGraphicInstance }
-
-procedure TGraphicInstance.CalcActualBoundingBox;
-begin
-  if Assigned(Owner.Mesh) then
-  begin
-    FBoundingBox.Max := Owner.Mesh.FBoundingBox.Max;
-    FBoundingBox.Min := Owner.Mesh.FBoundingBox.Min;
-    Box3Recalc(FBoundingBox, ProdStackModelMatrix);
-    FBoundingBox.IsPoint := FBoundingBox.IsPoint;
-  end else
-    FBoundingBox.IsPoint := true;
-end;
-
-procedure TGraphicInstance.GenerateModelMatrixFromAllTransformations;
-begin
-  QuaternionToMatrix(ModelMatrix, Quaternion);
-
-  if not(Scale = IDENTITY_VEC3) then
-  begin
-    if Owner.ServiceScale <> 1.0 then
-      MatrixScale(ModelMatrix, Scale.x*Owner.ServiceScale, Scale.y*Owner.ServiceScale, Scale.z*Owner.ServiceScale)
-    else
-      MatrixScale(ModelMatrix, Scale.x, Scale.y, Scale.z);
-  end else
-  if Owner.ServiceScale <> 1.0 then
-    MatrixScale(ModelMatrix, Owner.ServiceScale, Owner.ServiceScale, Owner.ServiceScale);
-
-  ModelMatrix.M3.x := Position.x;
-  ModelMatrix.M3.y := Position.y;
-  ModelMatrix.M3.z := Position.z;
-end;
-
-procedure TGraphicInstance.GenerateProdStackMatrix;
-var
-  parentBi: PGraphicInstance;
-  m: TMatrix3f;
-begin
-  if Assigned(Owner.Parent) then
-  begin
-    parentBi := Owner.Parent.BaseInstance;
-    if Owner.Parent.ServiceScaleInv <> 1.0 then
-    begin
-      // substract service scale of parent for mesh
-      m.V[0 ] := parentBi.ProdStackModelMatrix.V[0 ]*Owner.Parent.ServiceScaleInv;
-      m.V[1 ] := parentBi.ProdStackModelMatrix.V[1 ]*Owner.Parent.ServiceScaleInv;
-      m.V[2 ] := parentBi.ProdStackModelMatrix.V[2 ]*Owner.Parent.ServiceScaleInv;
-
-      m.V[3 ] := parentBi.ProdStackModelMatrix.V[4 ]*Owner.Parent.ServiceScaleInv;
-      m.V[4 ] := parentBi.ProdStackModelMatrix.V[5 ]*Owner.Parent.ServiceScaleInv;
-      m.V[5 ] := parentBi.ProdStackModelMatrix.V[6 ]*Owner.Parent.ServiceScaleInv;
-
-      m.V[6 ] := parentBi.ProdStackModelMatrix.V[8 ]*Owner.Parent.ServiceScaleInv;
-      m.V[7 ] := parentBi.ProdStackModelMatrix.V[9 ]*Owner.Parent.ServiceScaleInv;
-      m.V[8 ] := parentBi.ProdStackModelMatrix.V[10]*Owner.Parent.ServiceScaleInv;
-
-    end else
-    begin
-      m.V[0 ] := parentBi.ProdStackModelMatrix.V[0 ];
-      m.V[1 ] := parentBi.ProdStackModelMatrix.V[1 ];
-      m.V[2 ] := parentBi.ProdStackModelMatrix.V[2 ];
-
-      m.V[3 ] := parentBi.ProdStackModelMatrix.V[4 ];
-      m.V[4 ] := parentBi.ProdStackModelMatrix.V[5 ];
-      m.V[5 ] := parentBi.ProdStackModelMatrix.V[6 ];
-
-      m.V[6 ] := parentBi.ProdStackModelMatrix.V[8 ];
-      m.V[7 ] := parentBi.ProdStackModelMatrix.V[9 ];
-      m.V[8 ] := parentBi.ProdStackModelMatrix.V[10];
-    end;
-
-    ProdStackModelMatrix.V[0] := ModelMatrix.V[0]*m.V[0] +
-                                          ModelMatrix.V[1]*m.V[3] +
-                                          ModelMatrix.V[2]*m.V[6];
-    ProdStackModelMatrix.V[1] := ModelMatrix.V[0]*m.V[1] +
-                                          ModelMatrix.V[1]*m.V[4] +
-                                          ModelMatrix.V[2]*m.V[7];
-    ProdStackModelMatrix.V[2] := ModelMatrix.V[0]*m.V[2] +
-                                          ModelMatrix.V[1]*m.V[5] +
-                                          ModelMatrix.V[2]*m.V[8];
-    ProdStackModelMatrix.V[3] := 0.0;
-
-    ProdStackModelMatrix.V[4] := ModelMatrix.V[4]*m.V[0] +
-                                          ModelMatrix.V[5]*m.V[3] +
-                                          ModelMatrix.V[6]*m.V[6];
-    ProdStackModelMatrix.V[5] := ModelMatrix.V[4]*m.V[1] +
-                                          ModelMatrix.V[5]*m.V[4] +
-                                          ModelMatrix.V[6]*m.V[7];
-    ProdStackModelMatrix.V[6] := ModelMatrix.V[4]*m.V[2] +
-                                          ModelMatrix.V[5]*m.V[5] +
-                                          ModelMatrix.V[6]*m.V[8];
-    ProdStackModelMatrix.V[7] := 0.0;
-
-    ProdStackModelMatrix.V[8] := ModelMatrix.V[8]*m.V[0] +
-                                          ModelMatrix.V[9]*m.V[3] +
-                                          ModelMatrix.V[10]*m.V[6];
-    ProdStackModelMatrix.V[9] := ModelMatrix.V[8]*m.V[1] +
-                                          ModelMatrix.V[9]*m.V[4] +
-                                          ModelMatrix.V[10]*m.V[7];
-    ProdStackModelMatrix.V[10]:= ModelMatrix.V[8]*m.V[2] +
-                                          ModelMatrix.V[9]*m.V[5] +
-                                          ModelMatrix.V[10]*m.V[8];
-    ProdStackModelMatrix.V[11]:= 0.0;
-
-    ProdStackModelMatrix.V[12] := ModelMatrix.V[12] * m.V[0] +
-                                           ModelMatrix.V[13] * m.V[3] +
-                                           ModelMatrix.V[14] * m.V[6] + parentBi.ProdStackModelMatrix.M3.x;
-
-    ProdStackModelMatrix.V[13] := ModelMatrix.V[12] * m.V[1] +
-                                           ModelMatrix.V[13] * m.V[4] +
-                                           ModelMatrix.V[14] * m.V[7] + parentBi.ProdStackModelMatrix.M3.y;
-
-    ProdStackModelMatrix.V[14] := ModelMatrix.V[12] * m.V[2] +
-                                           ModelMatrix.V[13] * m.V[5] +
-                                           ModelMatrix.V[14] * m.V[8] + parentBi.ProdStackModelMatrix.M3.z;
-
-    ProdStackModelMatrix.M3.w := 1.0;
-  end else
-   ProdStackModelMatrix := ModelMatrix;
-end;
-
-procedure TGraphicInstance.SetAngleInstance(const AAngle: TVec3f);
-begin
-  Angle := AngleEulerClamp3d(AAngle);
-  Quaternion := VecNormalize(bs.basetypes.Quaternion(Angle));
-end;
-
-procedure TGraphicInstance.SetPositionInstance(const APosition: TVec3f);
-begin
-  if Owner.FHavePositionLimits then
-  begin
-    if APosition.x < Owner.FPositionLimits.x_min then
-      Position.x := Owner.FPositionLimits.x_min
-    else
-    if APosition.x > Owner.FPositionLimits.x_max then
-      Position.x := Owner.FPositionLimits.x_max
-    else
-      Position.x := APosition.x;
-
-    if APosition.y < Owner.FPositionLimits.y_min then
-      Position.y := Owner.FPositionLimits.y_min
-    else
-    if APosition.y > Owner.FPositionLimits.y_max then
-      Position.y := Owner.FPositionLimits.y_max
-    else
-      Position.y := APosition.y;
-
-    if APosition.z < Owner.FPositionLimits.z_min then
-      Position.z := Owner.FPositionLimits.z_min
-    else
-    if APosition.z > Owner.FPositionLimits.z_max then
-      Position.z := Owner.FPositionLimits.z_max
-    else
-      Position.z := APosition.z;
-
-  end else
-  begin
-    Position := APosition;
-  end;
-
-  ModelMatrix.M3.x := Position.x;
-  ModelMatrix.M3.y := Position.y;
-  ModelMatrix.M3.z := Position.z;
-end;
-
-procedure TGraphicInstance.SetQuaternionInstance(const AQuaternion: TQuaternion);
-begin
-  Quaternion := AQuaternion;
-  Angle := QuaternionToAngles(AQuaternion);
-end;
-
-procedure TGraphicInstance.SetScaleInstance(const AScale: TVec3f);
-begin
-  Scale := AScale;
-  if Assigned(Owner.Parent) then
-    ProdParentScale := Owner.Parent.BaseInstance.ProdParentScale*AScale
-  else
-    ProdParentScale := Owner.BaseInstance.Scale;
 end;
 
 end.

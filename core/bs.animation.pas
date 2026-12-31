@@ -40,7 +40,7 @@ uses
 
 type
 
-  { the interface responsable for calculating the interpolated value }
+  { the interface responsible for calculating the interpolated value }
 
   IBAnimation<T> = interface(IBTask)
     function GetDuration: int32;
@@ -123,7 +123,7 @@ type
 
   public
     constructor Create(ThreadContext: TBThread);
-    { Run calculate value in depend on time }
+    { Calculate the value based on time }
     procedure Run; override;
     procedure Stop; override;
     function GetCurrentNormalizedTime: BSFloat;

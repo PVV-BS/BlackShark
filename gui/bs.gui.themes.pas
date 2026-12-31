@@ -45,7 +45,7 @@ type
 
   { TStyleItem
 
-    It is a keeper of a property value
+    It stores a property value
 
   }
 
@@ -59,7 +59,7 @@ type
     { value loader from stream of style }
     procedure Load(Node: TheXmlNode); virtual; abstract;
     { getter and setter style item value; be careful, because you must use
-      strictly apropriate types }
+      strictly appropriate types }
     procedure GetValue(out ValueLocation); virtual; abstract;
     procedure SetValue(const ValueLocation); virtual; abstract;
     { setter to property of control (published) from the style item }
@@ -112,7 +112,7 @@ type
     class procedure SetPropValue(Instance: TObject; PropInfo: PPropInfo; const Value: T; Index: int32 = -1);
   end;
 
-  { tree for save and load structs of styles }
+  { tree for saving and loading style structures }
 
   TTreeStyles = TheXmlWriter;
 

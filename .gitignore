@@ -116,3 +116,4 @@
 /bin/BSTest.exe
 /.gigaide/*
 /bin/TestData/tmp/*
+/bin/*.exe

@@ -51,7 +51,7 @@ type
         Color: TColor4f;
         { used only in time when the data is visual }
         VisualData: PVisualData;
-        { a position in space tree; need only for update position in tree when
+        { a position in space tree; needed only to update the position in the tree when
           the data change position in space }
         NodeInSpaceTree: PNodeSpaceTree;
         { custom user data }
@@ -73,7 +73,7 @@ type
         VisualizerBB: TBoundingBoxVisualizer;
         Colors: TColorEnumerator;
         { in this container don't need, but when no leaf node is hides, Im don't
-          push him to Cache (as must be), that is why Im need take into account
+          push him to Cache (as must be), that is why I need to take into account
           all created PVisualData for visualise nodes in order to free him }
         AllVisualData: TListVec<PVisualData>;
         OnDropObsrs: BObserversGroup<BDragDropData>;
@@ -127,9 +127,9 @@ type
 //      COUNT_OBJECTS = 2;
 //      WORLD_BOUNDARY_MAX =  30;
 //      WORLD_BOUNDARY_MIN = -30;
-      COUNT_OBJECTS = 1000000;
-      WORLD_BOUNDARY_MAX =  600;
-      WORLD_BOUNDARY_MIN = -600;
+      COUNT_OBJECTS = 100000;
+      WORLD_BOUNDARY_MAX =  100;
+      WORLD_BOUNDARY_MIN = -100;
 //
   private
     Billboard: TBCanvas;
@@ -280,6 +280,9 @@ uses
   , bs.config
   , bs.thread
   , bs.mesh.primitives
+  {$ifdef PRF_ON}
+  , bs.profiler
+  {$endif}
   ;
 
 { TBSTestScrollBoxSpaceTree }
@@ -501,7 +504,7 @@ begin
   for i := 0 to CacheWithCO.Count - 1 do
     dispose(CacheWithCO.Items[i]);
   CacheWithCO.Free;
-  { And again, Im don't push PVisualData to Cache when hides no leaf nodes (as must be)
+  { And again, I do not push PVisualData to Cache when hides no leaf nodes (as must be)
     in order save a color nodes and to discover the same node, that is why
     Im save all PVisualData in AllVisualData and free all from him (see below)
      }
@@ -510,7 +513,7 @@ begin
   for i := 0 to AllVisualData.Count - 1 do
     dispose(AllVisualData.Items[i]);
   { so, VisualizerBB uses FViewer.ClipObject.Data as Parent for present and hold
-    no Leaf BB nodes, that is why in begining free him }
+    no Leaf BB nodes, that is why in beginning free him }
   VisualizerBB.Free;
   if OnDropObsrs.CountObservers > 0 then
     raise Exception.Create('OnDropObsrs.CountObservers must be 0!');
@@ -661,7 +664,7 @@ procedure TBSTestScrollBoxSpaceTree.TController.OnDrop(const data: BDragDropData
 var
   md: PCustomModelData;
 begin
-  md := PGraphicInstance(data.BaseHeader.Instance).Owner.TagPtr;
+  md := TGraphicObject(data.BaseHeader.Instance).TagPtr;
   md.Rect.Position := md.VisualData.Present.Position2d;
   FViewer.DataUpdateRect(md.NodeInSpaceTree, md.Rect);
 end;
@@ -989,7 +992,7 @@ var
   min: TVec3f;
   max: TVec3f;
 begin
-  // we can put only 65536 indexes (32768 lines - one line consist of two vertexes and two indexes)
+  // we can put only 65536 indexes (32768 lines - one line consist of two vertices and two indexes)
   // in mesh, because of it are keeping array of TGraphicObjectLines
   {
   it is in past, because of buffer of indexes switch to 32-bit format itself automatically now
@@ -1048,72 +1051,81 @@ begin
 end;
 
 procedure TBSTestSceneKDTree.OnUpdate(const AValue: BSFloat);
-var
-  pos: TVec3f;
-  dir: TVec3f;
-  vel: BSFloat;
-  i: int32;
-  instance: PGraphicInstance;
-  changed_dir: boolean;
+//var
+//  pos: TVec3f;
+//  dir: TVec3f;
+//  vel: BSFloat;
+//  i: int32;
+//  instance: TGraphicObject;
+//  changed_dir: boolean;
+  {$ifdef PRF_ON}
+  tcounter: uint32;
+  {$endif}
 begin
+  {$ifdef PRF_ON}
+  tcounter := TBTimer.CurrentTime.Counter;
+  {$endif}
   // if count instances are 1, then Proto.Instances is not valid, because
   // one instance is contained in Proto.BaseInstance
-  if not Assigned(Proto) or not Assigned(Proto.Instances) then
+  if not Assigned(Proto) {or not Assigned(Proto.Instances)} then
     exit;
-  Proto.Instances.Cursor := 0;
-  for i := 0 to Proto.CountInstances - 2 do
-  begin
-    Proto.Instances.Cursor := i;
-    instance := Proto.Instances.UnderCursorItem.Item;
-    vel := Velocity.Items[i];
-    dir := Directions.Items[i];
-    pos := vec3(instance.Position.x + (vel * dir.x), instance.Position.y + (vel * dir.y), instance.Position.z + (vel * dir.z));
-    changed_dir := false;
-    if pos.x < WORLD_BOUNDARY_MIN then
-    begin
-      pos.x := WORLD_BOUNDARY_MIN;
-      dir.x := -dir.x;
-      changed_dir := true;
-    end else
-    if pos.x > WORLD_BOUNDARY_MAX then
-    begin
-      pos.x := WORLD_BOUNDARY_MAX;
-      dir.x := -dir.x;
-      changed_dir := true;
-    end;
-
-    if pos.y < WORLD_BOUNDARY_MIN then
-    begin
-      pos.y := WORLD_BOUNDARY_MIN;
-      dir.y := -dir.y;
-      changed_dir := true;
-    end else
-    if pos.y > WORLD_BOUNDARY_MAX then
-    begin
-      pos.y := WORLD_BOUNDARY_MAX;
-      dir.y := -dir.y;
-      changed_dir := true;
-    end;
-
-    if pos.z < WORLD_BOUNDARY_MIN then
-    begin
-      pos.z := WORLD_BOUNDARY_MIN;
-      dir.z := -dir.z;
-      changed_dir := true;
-    end else
-    if pos.z > WORLD_BOUNDARY_MAX then
-    begin
-      pos.z := WORLD_BOUNDARY_MAX;
-      dir.z := -dir.z;
-      changed_dir := true;
-    end;
-
-    if changed_dir then
-      Directions.Items[i] := dir;
-
-    Proto.SetPositionInstance(instance, pos);
-  end;
-  UpdateBillboard;
+//  Proto.Instances.Cursor := 0;
+//  for i := 0 to Proto.CountInstances - 2 do
+//  begin
+//    Proto.Instances.Cursor := i;
+//    instance := Proto.Instances.UnderCursorItem.Item;
+//    vel := Velocity.Items[i];
+//    dir := Directions.Items[i];
+//    pos := vec3(instance.Position.x + (vel * dir.x), instance.Position.y + (vel * dir.y), instance.Position.z + (vel * dir.z));
+//    changed_dir := false;
+//    if pos.x < WORLD_BOUNDARY_MIN then
+//    begin
+//      pos.x := WORLD_BOUNDARY_MIN;
+//      dir.x := -dir.x;
+//      changed_dir := true;
+//    end else
+//    if pos.x > WORLD_BOUNDARY_MAX then
+//    begin
+//      pos.x := WORLD_BOUNDARY_MAX;
+//      dir.x := -dir.x;
+//      changed_dir := true;
+//    end;
+//
+//    if pos.y < WORLD_BOUNDARY_MIN then
+//    begin
+//      pos.y := WORLD_BOUNDARY_MIN;
+//      dir.y := -dir.y;
+//      changed_dir := true;
+//    end else
+//    if pos.y > WORLD_BOUNDARY_MAX then
+//    begin
+//      pos.y := WORLD_BOUNDARY_MAX;
+//      dir.y := -dir.y;
+//      changed_dir := true;
+//    end;
+//
+//    if pos.z < WORLD_BOUNDARY_MIN then
+//    begin
+//      pos.z := WORLD_BOUNDARY_MIN;
+//      dir.z := -dir.z;
+//      changed_dir := true;
+//    end else
+//    if pos.z > WORLD_BOUNDARY_MAX then
+//    begin
+//      pos.z := WORLD_BOUNDARY_MAX;
+//      dir.z := -dir.z;
+//      changed_dir := true;
+//    end;
+//
+//    if changed_dir then
+//      Directions.Items[i] := dir;
+//
+//    Proto.SetPositionInstance(instance, pos);
+//  end;
+//  UpdateBillboard;
+  {$ifdef PRF_ON}
+  SendMetric('TBSTestSceneKDTree.OnUpdate', TBTimer.CurrentTime.Counter - tcounter);
+  {$endif}
 end;
 
 function TBSTestSceneKDTree.Run: boolean;
@@ -1142,8 +1154,8 @@ begin
     exit;
   //it := Renderer.Instances.Items[CountAllItems.Data.BaseInstance.Index];
   CountAllItems.Text := 'Count all items: ' + IntToStr(Renderer.Scene.Count);
-  CountVisibleItems.Text := 'Count visible items: ' + IntToStr(Renderer.CountVisibleInstancesInSpaceTree);
-  CountHideItems.Text := 'Count hide items: ' + IntToStr(Renderer.Scene.Count - Renderer.CountVisibleInstancesInSpaceTree);
+  CountVisibleItems.Text := 'Count visible items: ' + IntToStr(Renderer.CountVisibleGI);
+  CountHideItems.Text := 'Count hide items: ' + IntToStr(Renderer.Scene.Count - Renderer.CountVisibleGI);
   CountNodes.Text := 'Count nodes: ' + IntToStr(Renderer.Scene.Count);
   LastCountSelectedByKDTree.Text := 'Count selected by tree: ' + IntToStr(Renderer.LastCountSelectedByTree);
   FPS.Text := 'FPS: ' + IntToStr(Renderer.FPS);
@@ -1574,7 +1586,7 @@ var
   v: TVec2d;
   List: TListVec<T1dLine>;
 begin
-  l := TLine(PRendererGraphicInstance(AData.BaseHeader.Instance).Instance.Owner.TagPtr);
+  l := TLine(TGraphicObject(AData.BaseHeader.Instance).TagPtr);
   v := vec2d(AData.Y, AData.Y);
   List := Tree1d.Select(@V);
   if (List.Count = 0) or (List.Items[0] <> l) then

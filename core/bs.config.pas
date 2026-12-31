@@ -62,7 +62,7 @@ type
     class var MultiSampling: boolean;
     class var MultiSamplingSamples: int32;
     class var VerticalSynchronization: boolean;
-    { for save all debug messages to need define DEBUG_BS in BlackSharkCfg.inc }
+    { to save all debug messages, define DEBUG_BS in BlackSharkCfg.inc }
     class var WriteLog: boolean;
     { switch off if only state of your scene depends on input devices events (keyboard, mouse...) }
     class property MaxFps: boolean read FMaxFps write SetMaxFps;

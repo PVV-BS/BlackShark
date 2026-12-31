@@ -121,7 +121,7 @@ type
     destructor Destroy; override;
     class function Edge(i0, i1: int32): TEdge; static; inline;
     class function Contour(PointIndexBegin: int32; CountPoints: int32): TContour; static; inline;
-    { triangulate a contor by Delaunay algorithm; do not support holes }
+    { triangulate a contour by Delaunay algorithm; do not support holes }
     procedure TriangulateDelaunay(
       var ListPoints: TBlackSharkTesselator.TListPoints.TSingleListHead;
       var ListContours: TBlackSharkTesselator.TListContours.TSingleListHead;
@@ -341,7 +341,7 @@ begin
   SelectedEdges.Count := 0;
   CurrentOutIndexes.Count := 0;
   ActiveEdges.Clear;
-  { reserves the capacity for reserve unchageable memory region on time fill
+  { reserves the capacity for reserve unchangeable memory region on time fill
     Points, so as uses pointers Indexes.ShiftData[i] }
   Indexes.Capacity := CurrentPoints.Count;
   for j := 0 to CurrentContours.Count - 1 do
@@ -663,7 +663,7 @@ begin
     TListIndexes.Add(CurrentOutIndexes^, Triangles.Items[i].vv2);
     end;
 
-  // remove 3 last points - vertexes supertriangle
+  // remove 3 last points - vertices supertriangle
   CurrentPoints.Count := CurrentPoints^.Count - 3;
 end;
 

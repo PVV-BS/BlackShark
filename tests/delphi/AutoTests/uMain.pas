@@ -67,7 +67,7 @@ end;
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
   TestCommandLine := ParamStr(1);
-  { !!! not uses multisampling when tests, because need accuracy }
+  { !!! Do not use multisampling during tests because accuracy is required }
   BSConfig.MultiSampling := false;
 end;
 

@@ -89,7 +89,6 @@ type
     FTilesByID: THashTable<string, PTileInfo>;
     FTilesByName: THashTable<string, PTileInfo>;
     FTexture: IBlackSharkTexture;
-    procedure CalcTileRect(AInfo: PTileInfo; AGridWidth, AGridHeight: int32);
   public
     constructor Create;
     destructor Destroy; override;
@@ -117,8 +116,6 @@ type
   private
     FTilesets: THashTable<string, TTilesetCollection>;
     FTextures: THashTable<string, PTextureArea>;
-    function GetTileset(const AName: string): TTilesetCollection;
-    function FindTilesetByName(const AName: string): TTilesetCollection;
   public
     constructor Create;
     destructor Destroy; override;
@@ -145,19 +142,6 @@ var
 
 { TTilesetCollection }
 
-procedure TTilesetCollection.CalcTileRect(AInfo: PTileInfo; AGridWidth, AGridHeight: int32);
-var
-  GridX, GridY: int32;
-begin
-  // Calculate grid position from row/column (1-based)
-  GridX := (AInfo.Column - 1) * AGridWidth;
-  GridY := (AInfo.Row - 1) * AGridHeight;
-
-  // Set Tile rect relative to grid cell
-  AInfo.Bounds.X := GridX + AInfo.Bounds.X;
-  AInfo.Bounds.Y := GridY + AInfo.Bounds.Y;
-end;
-
 constructor TTilesetCollection.Create;
 var
   kind: TTileKind;
@@ -174,7 +158,6 @@ end;
 destructor TTilesetCollection.Destroy;
 var
   i: int32;
-  info: PTileInfo;
   kind: TTileKind;
 begin
   for i := 0 to FTiles.Count - 1 do
@@ -208,7 +191,6 @@ var
   TileSheet, TilesNode, TileNode, boundsNode, pivotNode, alphaNode: TheXmlNode;
   i: int32;
   PInfo: PTileInfo;
-  LayoutParts: TArray<string>;
   textArea: PTextureArea;
   category: string;
 begin
@@ -371,16 +353,6 @@ begin
   FTilesets.Free;
   FTextures.Free;
   inherited;
-end;
-
-function TTilesetManager.GetTileset(const AName: string): TTilesetCollection;
-begin
-  FTilesets.Find(AName, Result);
-end;
-
-function TTilesetManager.FindTilesetByName(const AName: string): TTilesetCollection;
-begin
-  FTilesets.Find(AName, Result);
 end;
 
 function TTilesetManager.GetTilesetsCount: int32;

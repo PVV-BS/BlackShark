@@ -24,7 +24,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 unit bs.gui.chart;
 
-{ unint contains an implementation templates and some their defined instances
+{ unit contains an implementation templates and some their defined instances
   various diagrams }
 
 {$I BlackSharkCfg.inc}
@@ -83,14 +83,14 @@ type
           so you can used at your discretion }
         Hint: TCanvasObject;
         { Text also as Hint used only into radial diagram (for out digits in pie);
-          that is why you can used also at its descretion in self discendants from
+          that is why you can used also at its discretion in self descendants from
           all diagram in except TBChartCircular<TX, TY> }
         Text: TCanvasText;
         Color: TColor4f;
         IndexInList: int32;
-        { need for sort PGroupValues by ValueX }
+        { needed to sort PGroupValues by ValueX }
         Comparator: TComparatorFunc<TX>;
-        { need for sort PGroupValues by ValueY }
+        { needed to sort PGroupValues by ValueY }
         ComparatorY: TComparatorFunc<TY>;
       end;
       { added arg TY }
@@ -131,9 +131,9 @@ type
     FTreeValues: TTreeValues;
     { list grouped values by TY with save order add groups }
     FListValues: TListVec<PGroupValues>;
-    { in result sort groups will reorderd from low to high TY }
+    { in result sort groups will reordered from low to high TY }
     procedure SortByY;
-    { in result sort groups will reorderd from high to low TY }
+    { in result sort groups will reordered from high to low TY }
     procedure SortByYInv;
   public
     constructor Create(APath: TPath; const AOperatorsX: TOperators<TX>; const AOperatorsY: TOperators<TY>);
@@ -180,7 +180,7 @@ type
         LinkedChart: TDataContainerPairXY;
       end;
       {
-      !!! Strange behavior under dcc32 - if used a record below, happenes error
+      !!! Strange behavior under dcc32 - if used a record below, happens error
         in place System.SysUtils.FreeSyncObj(..) in time free chart
       TPairXY = record
         X: TX;
@@ -241,7 +241,7 @@ type
     procedure RecreateAxisY;
     procedure SetShowLegend(const Value: boolean);
     procedure DrawLegends;
-    { methods accepts arguments in depend of (WidthX = DefaultX) and (FMaxX = DefaultX):
+    { methods accept arguments depending on (WidthX = DefaultX) and (FMaxX = DefaultX):
         - GetArg11 - (WidthX <> DefaultX) and (FMaxX <> DefaultX)
         - GetArg01 - (WidthX  = DefaultX) and (FMaxX <> DefaultX)
         - GetArg00 - (WidthX  = DefaultX) and (FMaxX  = DefaultX)
@@ -491,7 +491,7 @@ type
     constructor Create(ACanvas: TBCanvas); override;
   end;
 
-  { curves show dynamic quantity in date; format argumet axis X define method
+  { curves show dynamic quantity in date; format argument axis X define method
     ToStringDate with class variable DateFormate; warning! DateFormate not thread
     save, and also global }
   TCurvesQuantityInDate = class(TBChartCurves<TDate, int32>)
@@ -557,7 +557,7 @@ type
   end;
 
   { Circular chart with the string legends; direct defining a template
-    TBChartCircular<string, BSFloat> impossible becouse need define
+    TBChartCircular<string, BSFloat> impossible because need define
     math operators for the string type; }
 
   TBChartCircularStr = class(TBChartCircular<int32, BSFloat>)
@@ -574,8 +574,8 @@ type
     destructor Destroy; override;
     { add to legend ValueX quantity Count; for one legend can invoke many time }
     procedure AddPair(const ValueX: string; Count: int32); overload;
-    { before calling this method need to invoke SetIntegralY; for one legend need to invoke
-      only one time; in fact the metod defines size chart a pie for legend ValueX }
+    { before calling this method, invoke SetIntegralY; for one legend need to invoke
+      only one time; in fact the method defines size chart a pie for legend ValueX }
     procedure AddPair(const ValueX: string; PartTY: BSFloat); overload;
     procedure DeleteChart(Chart: TDataContainer); override;
   end;
@@ -1737,7 +1737,7 @@ begin
     if Assigned(LegendFont) then
     begin
       { so as, billboard legends uses self reference font for text (different form canvas),
-        thus need free reference through font manager }
+        therefore, free the reference through the font manager }
       LegendFont := nil;
     end;
     FreeAndNil(FLegends);
@@ -1866,7 +1866,7 @@ begin
       begin
         befor_s := s;
         count := 1;
-        { discards reapeating values }
+        { discards repeating values }
         while (count < 30) do
         begin
           pos.x := pos.x - FGridStepX;
@@ -1906,7 +1906,7 @@ begin
     end;
     pos.x := x;
     // out zero - point of origin
-    if Assigned(AxisY) and Canvas.Renderer.IsVisible(AxisY.Data) then
+    if Assigned(AxisY) and Canvas.Renderer.IsInstanceVisible(AxisY.Data) then
     begin
       if FShowZeroPoint then
       begin
@@ -1933,7 +1933,7 @@ begin
       begin
         befor_s := s;
         count := 1;
-        { discards reapeating values }
+        { discards repeating values }
         while (count < 30) do
         begin
           pos.x := pos.x + FGridStepX;
@@ -1985,7 +1985,7 @@ begin
       begin
         befor_s := s;
         count := 1;
-        { discards reapeating values }
+        { discards repeating values }
         while (count < 30) do
         begin
           pos.y := pos.y + FGridStepY;
@@ -2001,7 +2001,7 @@ begin
         txt.Data.Interactive := false;
         txt.Color := FAxisYTextColor;
         AxisText.Add(txt);
-        { set position in middle over reapeating values an area }
+        { set position in middle over repeating values an area }
 
         if count = 1 then
           txt.Position2d := vec2(pos.x , pos.y - FCanvas.Font.SizeInPixels - 2 * ToHiDpiScale - FGridStepY)
@@ -2021,7 +2021,7 @@ begin
       pos.x := x + FAxisWidth + 5 + AxisY.Width
     else
       pos.x := x + FAxisWidth + 5;
-    if Assigned(AxisX) and Canvas.Renderer.IsVisible(AxisX.Data) then
+    if Assigned(AxisX) and Canvas.Renderer.IsInstanceVisible(AxisX.Data) then
     begin
       pos.y := pos.y - FGridStepY;
     end;
@@ -2033,7 +2033,7 @@ begin
       begin
         befor_s := s;
         count := 1;
-        { discards reapeating values }
+        { discards repeating values }
         while (count < 30) do
         begin
           pos.y := pos.y - FGridStepY;
@@ -2070,7 +2070,7 @@ var
   pair: TDataContainerPairXY.PArgValue;
   c: TCircle;
 begin
-  c := TCircle(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.Owner);
+  c := TCircle(TGraphicObject(Data.BaseHeader.Instance).Owner);
   pair := c.Data.TagPtr;
   CreateHint(OpX.ToString(pair^.Group^.ValueX) + '; ' + OpY.ToString(pair^.ValueY) + ';');
   PointHint.Data.Hidden := false;
@@ -2191,7 +2191,7 @@ begin
     y := Rect.Size.Height;
 
   c := AxisYSizeAligned / FGridStepY;
-  if (c > 0) and Assigned(AxisY) and Canvas.Renderer.IsVisible(AxisY.Data) then
+  if (c > 0) and Assigned(AxisY) and Canvas.Renderer.IsInstanceVisible(AxisY.Data) then
   begin
     pos.y := y + GridStepX;
     pos.x := x - FCanvas.Font.AverageWidth*4 - 5 * ToHiDpiScale;
@@ -2210,7 +2210,7 @@ begin
     pos.y := y;
     //pos.x := x + FAxisWidth + 5;
     // out zero - point of origin
-    if Assigned(AxisY) and Canvas.Renderer.IsVisible(AxisY.Data) then
+    if Assigned(AxisY) and Canvas.Renderer.IsInstanceVisible(AxisY.Data) then
     begin
       txt := TCanvasText.Create(FCanvas, LevelAxis);
       txt.Text := OpY.ToString(DefaultY);
@@ -2220,7 +2220,7 @@ begin
       txt.Color := FAxisYTextColor;
       AxisText.Add(txt);
     end;
-    if Assigned(AxisX) and Canvas.Renderer.IsVisible(AxisX.Data) then
+    if Assigned(AxisX) and Canvas.Renderer.IsInstanceVisible(AxisX.Data) then
       pos.y := pos.y - FGridStepY;
     // positive part Y-axis
     c := FCanvas.Font.SizeInPixels - 5 * ToHiDpiScale - FAxisWidth*2;
@@ -2401,7 +2401,7 @@ var
   gr: TDataContainerPairXY.PGroupValues;
   leg: array of TLegend;
 begin
-  // half the Rect - a center circel
+  // half the Rect - a center circle
   Center := vec2(Rect.Size.Width, Rect.Size.Height) * 0.5;
   if (FChart <> nil) and (FLegends.Count > 0) and FSortOnGrowY then
   begin
@@ -2630,7 +2630,7 @@ var
 begin
   if AnimatingGroup <> nil then
     ReturnBeginParam(AnimatingGroup);
-  Group := PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.TagPtr;
+  Group := TGraphicObject(Data.BaseHeader.Instance).TagPtr;
   //HintText.Parent := Group;
   legend := nil;
   for i := 0 to FLegends.Count - 1 do
@@ -2670,7 +2670,7 @@ var
 begin
   if HintText <> nil then
     HintText.Visible := false;
-  Group := PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.TagPtr;
+  Group := TGraphicObject(Data.BaseHeader.Instance).TagPtr;
   Group.AnimatePos := false;
   AniLawScale.Stop;
   ReturnBeginParam(Group);

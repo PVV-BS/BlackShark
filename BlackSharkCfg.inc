@@ -32,7 +32,7 @@
 {$endif LINUX}
 
 {$ifdef FMX}
-   { it define is a try to adapt TBlackSharkViewPort for FMXLinux, but not yet }
+   { This definition is an attempt to adapt TBlackSharkViewPort for FMXLinux, but the adaptation is not complete yet }
    {$ifdef X}
      {$define FMXX}
    {$endif}

@@ -533,7 +533,7 @@ begin
   LoadBook;
   // set camera to center of viewport
   UpdateCameraPos(GetViewPort3dCenter);
-  // now we need to update the visible objects to update their MVP matrixes and display visible
+  // now we need to update the visible objects to update their MVP matrices and display visible
   FMap.ViewPortPosition := FMap.ViewPortPosition;
   UpdateInfo;
 end;

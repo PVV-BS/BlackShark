@@ -131,7 +131,7 @@ type
     procedure Delete(AIndex: int32);
     procedure DeleteColumn(AIndex: int32);
     procedure EndUpdate; override;
-    { TODO: return the generic method with oficial release FPC 3.2.1. }
+    { TODO: return the generic method with official release FPC 3.2.1. }
     //function CreateColumn<T>(ADataGetter: TDataGetter<T>; AColumnClass: IColumnPresentorClass; const AHeaderCaption: string): IColumnPresentor;
     // ADataGetter must be TDataGetter<T>
     function CreateColumn(ADataGetter: TMethod; AColumnClass: IColumnPresentorClass; const AHeaderCaption: string): IColumnPresentor;
@@ -702,7 +702,7 @@ begin
     hh := 0;
 
   if ScrollBarHor.Visible then
-    hh := hh + ScrollBarHor.Height; // scroll bar return on 90 degree
+    hh := hh + ScrollBarHor.Height; // Rotate the scroll bar by 90 degrees
 
   if not AlignOnCellViewPort then
   begin

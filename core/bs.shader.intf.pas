@@ -117,7 +117,7 @@ type
   end;
 
 const
-  // TODO: Check Syntax accoding specification
+  // TODO: Check Syntax according specification
   SHADER_BASE_TYPES_SYNTAX: array[TShaderBaseTypes] of AnsiString = ( 'NAN',
     'void', 'bool', 'int', 'uint', 'float', 'double',
     'vec2', 'vec3', 'vec4',

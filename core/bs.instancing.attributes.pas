@@ -63,7 +63,8 @@ type
     destructor Destroy; override;
     procedure Clear;
     function AddInstanceAttribute(AShaderType: TShaderBaseTypes): int32;
-    procedure ReadInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; out AOutAttrData);
+    procedure ReadInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; out AOutAttrData); overload;
+    procedure ReadInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; AOutAttrData: Pointer); overload;
     procedure WriteInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; const AAttrData);
     procedure ReadInstanceAttributeVector(AInstanceIndex, AAttributeIndex, AAttributeVectorIndex: int32; out AOutAttrVectorData);
     procedure WriteInstanceAttributeVector(AInstanceIndex, AAttributeIndex, AAttributeVectorIndex: int32; const AInAttrVectorData);
@@ -186,6 +187,18 @@ begin
   if off >= FInstancesData.Count then
     raise EBlackShark.Create('Index out of bounds!');
   move(FInstancesData.ShiftData[off]^, AOutAttrData, attr.Size);
+end;
+
+procedure TInstanceAttributes.ReadInstanceAttribute(AInstanceIndex, AAttributeIndex: int32; AOutAttrData: Pointer);
+var
+  attr: PInstanceAttribute;
+  off: int32;
+begin
+  attr := FInstanceAttributes.ShiftData[AAttributeIndex];
+  off := AInstanceIndex*FInstanceAttributesSize + attr.Offset;
+  if off >= FInstancesData.Count then
+    raise EBlackShark.Create('Index out of bounds!');
+  move(FInstancesData.ShiftData[off]^, PByte(AOutAttrData)^, attr.Size);
 end;
 
 procedure TInstanceAttributes.ReadInstanceAttributes(AInstanceIndex: int32; out AOutData);

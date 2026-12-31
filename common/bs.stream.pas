@@ -23,7 +23,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 }
 
 {
-  unint contains advanced streams
+  unit contains advanced streams
 }
 
 unit bs.stream;

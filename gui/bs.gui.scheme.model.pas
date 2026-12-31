@@ -82,7 +82,7 @@ type
     procedure SetParent(const Value: TSchemeShape); virtual;
     procedure SetCaption(const Value: string); virtual;
     procedure CalcParentLevel;
-    { only for load of shapes }
+    { only for loading shapes }
     {%H-}constructor Create(ToNode: TSchemeParserNode); overload;
   public
     { contains id of copied/coping shapes }
@@ -97,7 +97,7 @@ type
     class function FindParentLevel(Shape: TSchemeShape): TSchemeShape;
     class function GetDefaultSize: TVec2i; virtual; abstract;
     class function IsContainer: boolean; virtual;
-    { reset CopyedItemID to -1 (useful, for example, for find out if a shape
+    { reset CopyedItemID to -1 (useful, for example, to determine whether a shape
       was copied from a source, so when shape is copied, to CopyedItemID writes
       id of copied/coping shapes }
     procedure ResetCopyedItemID;
@@ -183,7 +183,7 @@ type
     function PossibleOutput(ToLink: TSchemeLinkedShape): boolean; virtual;
     function PossibleInput(FromLink: TSchemeLinkedShape): boolean; virtual;
     {
-      !!! not all index may contain link, that is why need to check on nil; it
+      !!! not every index may contain a link, that is why need to check for nil; it
           was done intentionally, so Index pointing on link equal TSchemeLink.NumOut }
     property Output[Index: Int32]: TSchemeLink read GetOutput;
     { count of output links
@@ -342,7 +342,7 @@ type
     function SaveScheme(Stream: TStream): boolean; overload;
 
     procedure CopyShape(var Result: TSchemeShape; Prnt: TSchemeShape); override;
-    { insert scheme; return first inserted item }
+    { Insert the scheme and return the first inserted item }
     function PasteScheme(Source: TSchemeModel; const Position: TVec2i;
       Destination: TSchemeShape; ListAdded: TListVec<TSchemeShape>): TSchemeShape;
 
@@ -978,7 +978,7 @@ procedure TSchemeModel.OnFreeNode(Node: TSchemeParser.PVirtualTreeNode);
 begin
   if Node.Data = Self then
     exit;
-  { the Node is free by FTree.Clear, otherewise outside by user }
+  { the Node is free by FTree.Clear, otherwise outside by user }
   if Node.Data.FNode <> nil then
   begin
     Node.Data.FNode := nil;

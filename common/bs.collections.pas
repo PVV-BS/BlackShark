@@ -40,7 +40,7 @@ uses
 
 type
 
-{ order iterate for find item in container by a value }
+{ Iteration order for finding an item in the container by value }
 TOrderIterType = (otFromBegin, otFromEnd);
 
 { TListVec
@@ -88,7 +88,7 @@ public
   procedure Delete(Index: int32); overload;
   procedure Delete(Index: int32; CountItem: int32); overload;
   { this couple of methods work with use Comparator, that's why you must use
-    an apropriate constructor for translate comparator if you feel like to further
+    an appropriate constructor for translate comparator if you feel like to further
     to use this methods }
   function Remove(const Item: T; OrderIteration: TOrderIterType = TOrderIterType.otFromBegin): boolean;
   function IndexOf(const Item: T; OrderIteration: TOrderIterType = TOrderIterType.otFromBegin): int32;
@@ -151,17 +151,17 @@ public
   function Remove(var Item: PListItem): PListItem;
   function Pop: T;
   function PopBegin: T;
-  { Reads a value from current position cursor }
+  { Reads a value at the current cursor position }
   function Read: PListItem;
-  { Wirtes a value to current position cursor }
+  { Writes a value at the current cursor position }
   function Write(const Item: T): PListItem;
-  { Count items in container }
+  { Number of items in the container }
   property Count: int32 read FCount;
   { A current position for read/write; allows to get access to data as in
-    a homogeneous array by index; it's slowly, but sometimes very useful }
+    a homogeneous array by index; it is slow, but sometimes very useful }
   property Cursor: int32 read FCursor write SetCursor;
   property UnderCursorItem: PListItem read CursorItem;
-  { A urapper for access by Cursor }
+  { A wrapper for access by Cursor }
   property Item[Index: int32]: T read GetItem write SetItem;
   property DefaultT: T read fDefault;
   property ItemListFirst: PListItem read GetItemListFirst;
@@ -176,7 +176,7 @@ THashFunction<K> = function (const Key: K): uint32;
 { TQueueFIFO<T> }
 {
   The class implements a thread-safe queue for pair threads: one are writing,
-  the other thread are reading. The class realises queue as template FIFO: First
+  the other thread are reading. The class implements a generic FIFO queue: First
   In First Out
 }
 
@@ -213,7 +213,7 @@ public
   constructor Create(ASourceThread: Pointer = nil; ACapacity: int32 = 65536;
     ASync: boolean = false);
   destructor Destroy; override;
-  { clear queue  !!! the method is not thread-safe }
+  { Clear the queue. WARNING: This method is not thread-safe }
   procedure Clear;
   { places into an end queue; returns "false" if queue full and property
     FixedCapacity equal "true"; to invoke only from a writing thread !!! }
@@ -224,12 +224,12 @@ public
   { returns saved a data from begin queue; useful, for example, for pointers,
     that is, for that returning a data, a sign which you can validate }
   function Pop: T; overload;
-  { count values in queue }
+  { Number of values in the queue }
   property Count: int32 read GetCount;
   { the capacity queue }
   property Capacity: int32 read FCapacity write SetCapacity;
   { if FixedCapacity equals "false" then the capacity expands automatically,
-    when not enough the capacity for place a value }
+    when there is insufficient capacity to insert a value }
   property FixedCapacity: boolean read FFixedCapacity write FFixedCapacity;
   { a pointer-tag for external use }
   property TagPtr: Pointer read FTagPtr write FTagPtr;
@@ -238,7 +238,7 @@ public
   property TagProcedure: TProcessEventNotify read FTagProcedure write FTagProcedure;
   { for external use; the event is invoked only in a writing thread context }
   property OnWrite: TQueueEventNotify read FOnWrite write FOnWrite;
-  { for external use; initialazed in constructor }
+  { for external use; initialized in the constructor }
   property SourceThread: Pointer read FSourceThread write FSourceThread;
   { if it is true then a writing thread wait while a reading thread do not
     take away a new pushed item; the property sets through constructor }
@@ -247,7 +247,7 @@ end;
 
 { TSingleList }
 
-{ It is a simple homogeneous list, wrapper above array of T }
+{ This is a simple homogeneous list that wraps an array of T }
 
 TSingleList<T> = class
 public
@@ -266,17 +266,17 @@ public
   class procedure SetCapacity(var Head: TSingleListHead; Capacity: int32); static; inline;
   class procedure Add(var Head: TSingleListHead; const Item: T); overload; static; inline;
   class procedure Copy(var Head: TSingleListHead; const Source: TSingleListHead); overload; static; inline;
-  { it is not safe function; uses memory comparition for find position of Item;
-    it work well for any simple types, including any pointers, but, for managed
+  { this is not a safe function; uses memory comparison for find position of Item;
+    it works well for any simple types, including any pointers, but, for managed
     types, for example, strings, it works wrong, because in ideal need a
     comparator; for these occasions I recommend to use TListVec<T>;
-    therefore, use the method on your discretion without warranty of success }
+    therefore, use the method at your discretion without warranty of success }
   class function Delete(var Head: TSingleListHead; const Item: T): boolean; static; inline;
 end;
 
 {
   TVirtualTree<T>
-  Implementation a virtual hierarchical data struct;
+  Implementation of a virtual hierarchical data structure;
 }
 
 TVirtualTree<T> = class
@@ -285,12 +285,12 @@ public
     PVirtualTreeNode = ^TVirtualTreeNode;
     TListVirtualNodes = TListDual<PVirtualTreeNode>;
     TNodeEventNotifyer = procedure (Node: PVirtualTreeNode) of object;
-    { The saver of user data (T) belonging to this node; developer define this method
-      for save the self data to Stream in current position (don't change current
+    { The saver of user data (T) belonging to this node; the developer defines this method
+      for save the self data to Stream at the current position (don't change current
       position in stream!) }
     TNodeSaver = procedure (Node: PVirtualTreeNode; Stream: TStream) of object;
-    { The loader of user data (T) belonging to this node; developer define this method for load self
-      data from Stream in current position a size equal the SizeData }
+    { The loader of user data (T) belonging to this node; the developer defines this method for load self
+      data from Stream at the current position a size equal the SizeData }
     TNodeLoader = procedure (Node: PVirtualTreeNode; Stream: TStream; SizeData: int32) of object;
     TVirtualTreeNode = record
     private
@@ -329,7 +329,7 @@ public
   function CreateNode(Parent: PVirtualTreeNode; const Data: T): PVirtualTreeNode; overload;
   { if DeleteChilds = false then for all children of the deleted node, Parent is assigned }
   procedure DeleteNode(Node: PVirtualTreeNode; DeleteChilds: boolean = true; Silent: boolean = false);
-  { Set new parent for Node }
+  { Set a new parent for Node }
   procedure SetNodeParent(Node, Parent: PVirtualTreeNode);
   procedure ClearNodeChilds(Node: PVirtualTreeNode);
   procedure Clear;
@@ -344,7 +344,7 @@ public
   property DefaultValue: T read FDefaultValue write FDefaultValue;
   property Signature: AnsiString read FSignature write FSignature;
   { Set Version before SaveTo; when LoadFrom is called Version is loaded from data;
-    in dependly from Version you may call variable methods for load data
+    depending on Version you may call variable methods for load data
     belonging to a node }
   property Version: int32 read FVersion write FVersion;
   property Tag: NativeInt read FTag write FTag;
@@ -356,12 +356,12 @@ end;
 {
   TAhoCorasickFSA<T> is the Finite-state automaton (machine) built by the
   Aho–Corasick algorithm: https://en.wikipedia.org/wiki/Aho–Corasick_algorithm.
-  For a right work need calculate all suffixes of words, therefore need invoke
-  BeginUpdate befor adding, and EndUpdate after adding all words; the container
+  For correct operation, you need to calculate all suffixes of words, therefore, you need to invoke
+  BeginUpdate before adding, and EndUpdate after adding all words; the container
   suits for saving static data.
-  You also can use the container for safe pairs word(the same key-value), and
-  farther to find values by word(key) through WordExists. Beside, for this
-  you unnecessary calculute suffixes (invoke BeginUpdate, EndUpdate)
+  You can also use the container for safe pairs word(the same key-value), and
+  farther to find values by word(key) through WordExists. Besides, for this
+  you do not need to calculate suffixes (invoke BeginUpdate, EndUpdate)
 }
 
 TAhoCorasickFSA<T> = class
@@ -381,11 +381,11 @@ public
       Suffix: PVertex;
       { a current depth (index of byte in ) => max length of key is 65536 }
       Level: uint16;
-      { reference the nexl level (child) - binary balanced tree }
+      { reference the next level (child) - binary balanced tree }
       Subtree: PVertex;
       { -1..1 - a balance of the vertex }
       Balance: int8;
-      { it are balanced left and right branches }
+      { the left and right branches are balanced }
       Left: PVertex;
       Right: PVertex;
       { for saving user data to finite vertex define a separate dynamic var;
@@ -413,7 +413,7 @@ private
   function InsertKey(Key: byte; var Vert: PVertex; var Added, H: boolean): PVertex;
   function FindVert(Key: byte; Root: PVertex): PVertex; inline;
   { finds all suffixes for vert and its children it is a recursive method,
-    therefore need invoke only with root vertex }
+    therefore, you need to invoke only with root vertex }
   procedure GetSuffix(vert: PVertex);
   procedure FindAllSuffixes;
 public
@@ -422,19 +422,19 @@ public
   procedure BeginUpdate;
   procedure EndUpdate;
   { adds a new value (state) to the automaton; note, for a right work need
-    calculate all suffixes, therefore need invoke BeginUpdate before adding,
+    calculate all suffixes, therefore, you need to invoke BeginUpdate before adding,
     and EndUpdate after you have already added all words; by all means,
     WordExists available for using at any time }
   function Add(AWord: pByte; LenWord: int32; const Data: T): boolean; overload;
   function Add(const AWord: WideString; const Data: T): boolean; overload;
   function Add(const AWord: AnsiString; const Data: T): boolean; overload;
-  { it finds all final vertexes and results returns through OnFoundProc }
+  { it finds all final vertices and results returns through OnFoundProc }
   procedure Find(Buffer: pByte; LenBuffer: int32); overload;
   procedure Find(const Buffer: WideString); overload;
   procedure Find(const Buffer: AnsiString); overload;
   { finds only the first Vector }
   function Find(Buffer: pByte; LenBuffer: int32; out Data: T): boolean; overload;
-  { check if exists a value AWord in the automaton }
+  { Check whether the value AWord exists in the automaton }
   function WordExists(AWord: pByte; LenWord: int32): boolean; overload;
   function WordExists(AWord: pByte; LenWord: int32; out Data: T): boolean; overload;
   function WordExists(const AWord: WideString): boolean; overload;
@@ -619,9 +619,9 @@ protected
   procedure FetchValue(Node: PAvlTreeNode; const Consumer: TValueAndKeyConsumer<K, V>); overload; virtual; abstract;
   procedure ClearNode(Node: PAvlTreeNode); virtual; abstract;
   procedure DoOnDeleteValue(const Value: V);
-  // return found by Key node
+  // Return the node found by Key
   function DoFind(const Key: K): PAvlTreeNode;
-  // return found by Key node and path (StackSearch) to the node
+  // Return the node found by Key and path (StackSearch) to the node
   function DoExists(const Key: K; StackSearch: TListVec<PAvlTreeNode>): PAvlTreeNode;
   procedure DoDelete(Node: PAvlTreeNode; Stack: TListVec<PAvlTreeNode>);
   property DefaultKey: K read FDefaultKey;
@@ -741,7 +741,7 @@ function PtrCmpBool(const Value1, Value2: Pointer): boolean; inline;
 function UInt32CmpBool(const Value1, Value2: uint32): boolean; inline;
 function Int32CmpBool(const Value1, Value2: int32): boolean; inline;
 
-{ Comparator two memory blocks }
+{ Comparator for two memory blocks }
 function CompareBinKeys(
   Key: pByte; LenKey: uint8;// input data
   Key2: pByte; LenKey2:     // data binary tree
@@ -1017,7 +1017,7 @@ var
   i: int32;
 begin
   fDefault := Value;
-  { reserved space fill default value }
+  { Fill the reserved space with the default value }
   for i := FCount to FCapacity - 1 do
     FData[i] := fDefault;
 end;
@@ -1876,7 +1876,7 @@ begin
   end;
   { read Version }
   Stream.Read(FVersion, SizeOf(FVersion));
-  { read count root nodes }
+  { Read the number of root nodes }
   Stream.Read(cr{%H-}, SizeOf(cr));
   while cr > 0 do
   begin
@@ -2048,7 +2048,7 @@ begin
     FFirst.Next := Item^.Next;
 
   CursorItem := nil;
-  { useful if save managed types }
+  { useful when saving managed types }
   Item.Item := DefaultT;
 
   Item.Next := FreeItems;
@@ -2134,7 +2134,7 @@ begin
       FLast.Next := nil
     else
       FFirst.Next := nil;
-    { put to free items list }
+    { Put into the free items list }
     it.Next := FreeItems;
     FreeItems := it;
   end else
@@ -2156,7 +2156,7 @@ begin
       FFirst.Next^.Prev := nil
     else
       FLast := nil;
-    { put to free items list }
+    { Put into the free items list }
     it.Next := FreeItems;
     FreeItems := it;
   end else
@@ -2173,29 +2173,29 @@ var
 begin
   if Value < BITS_LEN_SIZE then
   begin
-    { 2 high bits equal zero = only one byte is used for encode the uint32; the most
+    { 2 high bits equal zero = only one byte is used to encode the uint32; the most
       likely case }
     ToStream.Write(Value, 1);
   end else
   begin
-    { encode ClassType to variable number bytes, in depend from value }
+    { encode ClassType to variable number bytes, depending on the value }
     big := Value shr 6;
     if Value < $FFFF - BITS_LEN_SIZE then
     begin
-      { make 2 high bits equal 1 = used two bytes for encode ID ClassType }
+      { make 2 high bits equal 1 = used two bytes to encode ID ClassType }
       Value := Value xor $40;
       ToStream.Write(Value, 1);
       ToStream.Write(big, 1);
     end else
     if Value < $FFFFFF - BITS_LEN_SIZE then
     begin
-      { make 2 high bits equal 2 = used three bytes for encode ID ClassType }
+      { make 2 high bits equal 2 = used three bytes to encode ID ClassType }
       Value := Value xor $80;
       ToStream.Write(Value, 1);
       ToStream.Write(big, 2);
     end else
     begin
-      { make 2 high bits equal 3 = used three bytes for encode ID ClassType }
+      { make 2 high bits equal 3 = used three bytes to encode ID ClassType }
       Value := Value xor $C0;
       ToStream.Write(Value, 1);
       ToStream.Write(big, 3);
@@ -2445,15 +2445,15 @@ begin
   for i := 0 to LenBuffer - 1 do
   begin
     { below are two main parts:
-      1 - vertex found on a current level, try move deeper if the vertex
+      1 - vertex found on a current level, try to move deeper if the vertex
         contains subtree, otherwise find next level in suffixes simultaneously
         sending contained user data;
-      2 - vertex did not find - move by suffixes, along the way check
-        if exist the subtree for move forward it and user data for sending
+      2 - vertex was not found - move by suffixes, along the way check
+        if the subtree exists for move forward it and user data for sending
 
-      Despite many encapsulated cycles, algorithm works fast enough, because
-      every cycle contains one-two iterations, besides, every time compares only
-      one byte, in contrast TBinTreeTemplate where compares whole keys
+      Despite many encapsulated cycles, the algorithm works fast enough, because
+      every cycle contains one or two iterations, besides, every time compares only
+      one byte, in contrast to TAvlTree where compares whole keys
     }
     res := FindVert(Buffer[i], vrt);
     { found in subtree vrt? }

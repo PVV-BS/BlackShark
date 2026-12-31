@@ -372,8 +372,8 @@ type
     TextMin: TCanvasText;
     TextMax: TCanvasText;
     CurrentSelector: TBlackSharkSelectorBB;
-    function OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
-    procedure UnSelectInstance(Instance: PRendererGraphicInstance; Associate: Pointer);
+    function OnSelectInstance(Instance: TGraphicObject): Pointer;
+    procedure UnSelectInstance(Instance: TGraphicObject; Associate: Pointer);
     function GetSelector: TBlackSharkSelectorBB;
   public
     constructor Create(ARenderer: TBlackSharkRenderer); override;
@@ -1182,15 +1182,15 @@ begin
   //Result.ShowLines := false;
 end;
 
-function TBSTestSelector.OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
+function TBSTestSelector.OnSelectInstance(Instance: TGraphicObject): Pointer;
 begin
   CurrentSelector := GetSelector;
   CurrentSelector.SelectItem := Instance;
   Result := CurrentSelector;
-  Instance.Instance.Owner.TagPtr := CurrentSelector;
+  Instance.TagPtr := CurrentSelector;
   exit;
-  TextMax.Text := 'Max: ' + VecToStr(CurrentSelector.SelectItem.Instance.Owner.Mesh.FBoundingBox.Max);
-  TextMin.Text := 'Min: ' + VecToStr(CurrentSelector.SelectItem.Instance.Owner.Mesh.FBoundingBox.Min);
+  TextMax.Text := 'Max: ' + VecToStr(CurrentSelector.SelectItem.Mesh.FBoundingBox.Max);
+  TextMin.Text := 'Min: ' + VecToStr(CurrentSelector.SelectItem.Mesh.FBoundingBox.Min);
 end;
 
 function TBSTestSelector.Run: boolean;
@@ -1203,7 +1203,7 @@ begin
   Result := 'Test selector area';
 end;
 
-procedure TBSTestSelector.UnSelectInstance(Instance: PRendererGraphicInstance; Associate: Pointer);
+procedure TBSTestSelector.UnSelectInstance(Instance: TGraphicObject; Associate: Pointer);
 var
   sel: TBlackSharkSelectorBB;
 begin
@@ -1275,7 +1275,7 @@ end;
 procedure TBSTestRotor.MouseDownOnFish(const Data: BMouseData);
 begin
   Rotor.SelectItem := Data.BaseHeader.Instance;
-  TextQuat.Text := 'Quat: ' + VecToStr(Rotor.SelectItem.Instance.Quaternion, 2);
+  TextQuat.Text := 'Quat: ' + VecToStr(Rotor.SelectItem.Quaternion, 2);
 end;
 
 procedure TBSTestRotor.MouseDownOnScreen(const Data: BMouseData);
@@ -1287,13 +1287,13 @@ end;
 procedure TBSTestRotor.MouseDownOnSnowflake(const Data: BMouseData);
 begin
   Rotor.SelectItem := Data.BaseHeader.Instance;
-  TextQuat.Text := 'Quat: ' + VecToStr(Rotor.SelectItem.Instance.Quaternion, 2);
+  TextQuat.Text := 'Quat: ' + VecToStr(Rotor.SelectItem.Quaternion, 2);
 end;
 
 procedure TBSTestRotor.MouseMove(const Data: BMouseData);
 begin
   if (Rotor.SelectItem <> nil) then
-    TextQuat.Text := 'Quat: ' + VecToStr(Rotor.SelectItem.Instance.Quaternion, 2);
+    TextQuat.Text := 'Quat: ' + VecToStr(Rotor.SelectItem.Quaternion, 2);
 end;
 
 function TBSTestRotor.Run: boolean;

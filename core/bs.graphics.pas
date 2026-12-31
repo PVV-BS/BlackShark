@@ -26,8 +26,8 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 unit bs.graphics;
 
 {
-  The unit implements a rasterizator that allows to draw primitives.
-  The rasterizator was developed with the help these articles:
+  The unit implements a rasterizer that supports drawing primitives.
+  The rasterizer was developed with the help these articles:
     - http://habrahabr.ru/post/248159/
     - https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm
 }
@@ -118,7 +118,7 @@ type
     CurrentResampleSize: TVec2i;
     NewPadding: int8;
     procedure BeginPrepareSample; virtual; abstract;
-    { selection samples for horizontal and vertical lines different, becouse
+    { selection samples for horizontal and vertical lines different, because
       for select hor samples in first pass uses a source data - FCanvas,
       but for select vert samples in second pass uses prepared from first pass
       buf (see above var TWidenBuffer)

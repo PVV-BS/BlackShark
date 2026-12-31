@@ -92,7 +92,6 @@ type
     constructor Create(ARenderer: ISchemeRenderer; ASchemeData: TSchemeShape); override;
     procedure Draw; override;
     procedure BeginDrag; override;
-    procedure Drop(NewParent: TSchemeShape); override;
     property Body: TCanvasObject read FBody;
   published
     property ColorCaption: TGuiColor read GetColorCaption write SetColorCaption;
@@ -122,7 +121,7 @@ type
     FLinkWidth: int8;
     { path, the same Body }
     FPath: TPath;
-    { it is invisible path, wider than FPath for more free selection }
+    { it is an invisible path, wider than FPath for more free selection }
     FShadow: TPath;
     Arrow: TTriangle;
     CaptionFrom: TCanvasText;
@@ -227,7 +226,7 @@ type
     procedure Resize(AWidth, AHeight: int32); override;
     procedure Drop(NewParent: TSchemeShape); override;
     procedure DeleteLink(Link: TSchemeLink; FreeLink: boolean);
-    { contains all links which visible and need to draw }
+    { contains all visible links that need to be drawn }
     property Links: TListVec<TSchemeLink> read FLinks;
   end;
 
@@ -463,13 +462,11 @@ type
     ObsrvMUpOnSceen: IBMouseEventObserver;
     ObsrvMDownMissOnSceen: IBMouseEventObserver;
     ObsrvMMove: IBMouseEventObserver;
-    // LinksFree: TBinTreeTemplate<int32, TLinkVisual>;
-    // ListRemoveLink: TListVec<TLinkVisual>;
-    function OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
-    procedure UnSelectInstance(Instance: PRendererGraphicInstance; Associate: Pointer);
-    procedure OnResizeInstance(Instance: PGraphicInstance; const Scale: TVec3f; const Point: TBBLimitPoint);
-    procedure OnDropResize(Instance: PGraphicInstance);
-    procedure OnBeginResize(Instance: PGraphicInstance);
+    function OnSelectInstance(Instance: TGraphicObject): Pointer;
+    procedure UnSelectInstance(Instance: TGraphicObject; Associate: Pointer);
+    procedure OnResizeInstance(Instance: TGraphicObject; const Scale: TVec3f; const Point: TBBLimitPoint);
+    procedure OnDropResize(Instance: TGraphicObject);
+    procedure OnBeginResize(Instance: TGraphicObject);
     function GetSelector: TBlackSharkSelectorBB;
     procedure MouseDownOnScreen({%H-}const Data: BMouseData);
     // procedure EndDrag({%H-}const Data: BEmpty);
@@ -486,7 +483,7 @@ type
     procedure OnHideData(Node: PNodeSpaceTree); override;
     procedure OnShowData(Node: PNodeSpaceTree); override;
     procedure SetDrawGrid(const Value: boolean); override;
-    { two methods below alocate/free for Item apropriate data need for mark
+    { two methods below allocate/free for Item appropriate data need for mark
       selected }
     function DoSelect(Item: TSchemeItemVisual): TBlackSharkSelectorBB;
     procedure DoUnselect(Item: TSchemeItemVisual);
@@ -1646,6 +1643,8 @@ begin
     Border.Data.Interactive := false;
     Backgr := TRectangle.Create(TSchemeView(FRenderer).FCanvas, FBody);
     Backgr.Fill := true;
+    Backgr.Data.Opacity := 0.1;
+    Backgr.Color := BS_CL_RED;
     Backgr.Data.Interactive := false;
     if FSchemeData.Caption <> '' then
       CreateCaption;
@@ -2244,7 +2243,7 @@ begin
     FPath.Layer2d := 5;
     FPath.InterpolateSpline := isNone;
 
-    { wide transparent link - need for accept an event of a select }
+    { wide transparent link - needed to accept a selection event }
     FShadow := TPath.Create(FCanvas, FPath);
     FShadow.WidthLine := 10;
     FShadow.RadiusPoints := 3;
@@ -2395,6 +2394,7 @@ begin
   ObsrvMDownMissOnSceen := ARenderer.EventMouseDblClickInEmptySite.CreateObserver(GUIThread, DblClickMiss);
   ObsrvMMove := ARenderer.EventMouseMove.CreateObserver(GUIThread, OnMouseMove);
   FScrollBox.ClipObject.Data.Interactive := false;
+  FScrollBox.MainBody.Data.Opacity := 0.1;
   SmallGrid := TGrid.Create(FScrollBox.Canvas, FScrollBox.OwnerInstances);
   SmallGrid.Closed := true;
   SmallGrid.VertLines := true;
@@ -2487,7 +2487,7 @@ begin
     if not(Item is TLinkVisual) then
     begin
       Result := GetSelector;
-      Result.SelectItem := FCanvas.Renderer.SceneInstanceToRenderInstance(Item.Body.Data.BaseInstance);
+      Result.SelectItem := Item.Body.Data;
       Item.Selector := Result;
       SelectorsUsed.Add(Item, Result);
     end
@@ -2497,10 +2497,10 @@ begin
     if not Item.SelectedBySelector then
     begin
       Item.SelectedBySelector := true;
-      Selector.Select(FCanvas.Renderer.SceneInstanceToRenderInstance(Item.Body.Data.BaseInstance), Result);
-      if Item.IsDrag and not Item.FBody.Data.IsDrag and not(Item.AutoDragDrop) then
+      Selector.Select(Item.Body.Data, Result);
+      if Item.IsDrag and not Canvas.Renderer.IsInstanceDrag(Item.FBody.Data) and not Item.AutoDragDrop then
       begin
-        Item.FBody.Data.IsDrag := true;
+        Canvas.Renderer.BeginDragInstance(Canvas.Renderer.MouseNowPos.x, Canvas.Renderer.MouseNowPos.y, Item.FBody.Data);
       end;
     end;
   end
@@ -2516,7 +2516,7 @@ begin
   if Item.SelectedBySelector then
   begin
     Item.SelectedBySelector := false;
-    Selector.UnSelect(true, FCanvas.renderer.SceneInstanceToRenderInstance(Item.FBody.Data.BaseInstance));
+    Selector.UnSelect(true, Item.FBody.Data);
   end;
   if Assigned(Item.Selector) then
   begin
@@ -2575,7 +2575,7 @@ var
 begin
   if FScrollBox.canvas.renderer.SelectedItemsCount = 0 then
     ResetSelection;
-  if FCanvas.Renderer.HitTestInstance(Data.X, Data.Y, FScrollBox.ClipObject.Data.BaseInstance, d) then
+  if FCanvas.Renderer.HitTestInstance(Data.X, Data.Y, FScrollBox.ClipObject.Data, d) then
   begin
     if not FScrollBox.Focused then
       FScrollBox.Focused := true;
@@ -2584,11 +2584,11 @@ begin
     FScrollBox.Focused := false;
 end;
 
-procedure TSchemeView.OnBeginResize(Instance: PGraphicInstance);
+procedure TSchemeView.OnBeginResize(Instance: TGraphicObject);
 var
   Item: TSchemeItemVisual;
 begin
-  Item := Instance.Owner.TagPtr;
+  Item := Instance.TagPtr;
   if Item <> nil then
     BeginResize(Item);
 end;
@@ -2605,11 +2605,11 @@ begin
     ResetSelection(Item);
 end;
 
-procedure TSchemeView.OnDropResize(Instance: PGraphicInstance);
+procedure TSchemeView.OnDropResize(Instance: TGraphicObject);
 var
   Item: TSchemeItemVisual;
 begin
-  Item := Instance.Owner.TagPtr;
+  Item := Instance.TagPtr;
   if Item <> nil then
     EndResize(Item);
 end;
@@ -2640,20 +2640,20 @@ begin
   MouseUp(Data.x, Data.y);
 end;
 
-procedure TSchemeView.OnResizeInstance(Instance: PGraphicInstance; const Scale: TVec3f; const Point: TBBLimitPoint);
+procedure TSchemeView.OnResizeInstance(Instance: TGraphicObject; const Scale: TVec3f; const Point: TBBLimitPoint);
 begin
-  if Instance.Owner.TagPtr = nil then
+  if Instance.TagPtr = nil then
     exit;
-  OnResize(ISchemeItemVisual(Instance.Owner.TagPtr), Scale, Point);
+  OnResize(ISchemeItemVisual(Instance.TagPtr), Scale, Point);
 end;
 
-function TSchemeView.OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
+function TSchemeView.OnSelectInstance(Instance: TGraphicObject): Pointer;
 begin
   Result := nil;
-  if (Instance.Instance.Owner.TagPtr = nil) then
+  if (Instance.TagPtr = nil) then
     exit;
-  TSchemeItemVisual(Instance.Instance.Owner.TagPtr).SelectedBySelector := true;
-  TSchemeItemVisual(Instance.Instance.Owner.TagPtr).Selected := true;
+  TSchemeItemVisual(Instance.TagPtr).SelectedBySelector := true;
+  TSchemeItemVisual(Instance.TagPtr).Selected := true;
 end;
 
 procedure TSchemeView.OnShowData(Node: PNodeSpaceTree);
@@ -2780,36 +2780,14 @@ begin
   FScrollBox.Position := vec2d(Value.x, Value.y);
 end;
 
-procedure TSchemeView.UnSelectInstance(Instance: PRendererGraphicInstance; Associate: Pointer);
+procedure TSchemeView.UnSelectInstance(Instance: TGraphicObject; Associate: Pointer);
 begin
-  if (Instance.Instance.Owner.TagPtr = nil) then
+  if (Instance.TagPtr = nil) then
     exit;
-  TSchemeItemVisual(Instance.Instance.Owner.TagPtr).SelectedBySelector := false;
-  TSchemeItemVisual(Instance.Instance.Owner.TagPtr).Selected := false;
+  TSchemeItemVisual(Instance.TagPtr).SelectedBySelector := false;
+  TSchemeItemVisual(Instance.TagPtr).Selected := false;
 end;
 
-
-// procedure TSchemeView._DecCountDrag;
-// begin
-// dec(_CountDraggedData);
-// if _CountDraggedData = 0 then
-// EndDragItems;
-// {$ifdef debug_scheme}
-// _DraggedData.Text := 'Drag: ' + IntToStr(_CountDraggedData);
-// {$endif}
-// end;
-//
-// procedure TSchemeView._IncCountDrag;
-// begin
-// if _CountDraggedData = 0 then
-// BeginDragItems;
-// inc(_CountDraggedData);
-//
-// {$ifdef debug_scheme}
-// _DraggedData.Text := 'Drag: ' + IntToStr(_CountDraggedData);
-// {$endif}
-// end;
-//
 
 function TSchemeView.GetViewPortPosition: TVec2f;
 begin
@@ -2824,15 +2802,13 @@ begin
   if IsDrag then
     exit;
   inherited;
-
-  // TSchemeView(FRenderer)._IncCountDrag;
 end;
 
 procedure TSchemeItemVisual.DblClick(const Data: BMouseData);
 begin
   if (Data.BaseHeader.Instance <> nil) then
   begin
-    FRenderer.DblClick(ISchemeItemVisual(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.TagPtr));
+    FRenderer.DblClick(ISchemeItemVisual(TGraphicObject(Data.BaseHeader.Instance).TagPtr));
   end;
 end;
 
@@ -2869,13 +2845,8 @@ begin
   inherited;
   FBody.Build;
   FBody.Position2d := FSchemeData.Position * FRenderer.Scale;
+  FBody.Data.Caption := FSchemeData.Caption;
   OnMouseDownObsrv := FBody.Data.EventMouseDown.CreateObserver(GUIThread, OnMouseDownEvent);
-end;
-
-procedure TSchemeItemVisual.Drop(NewParent: TSchemeShape);
-begin
-  inherited;
-  // TSchemeView(FRenderer)._DecCountDrag;
 end;
 
 procedure TSchemeItemVisual.OnBeginDrag(const Data: BDragDropData);
@@ -2942,8 +2913,6 @@ begin
   else
   // if Selector <> nil then
   begin
-    // if OnBeginDragHandle <> nil then
-    // FBody.Data.EventBeginDrag.UnSubscribe(OnBeginDragHandle);
     { The Selector exists, therefore cancels selection of outside (for example,
       when creates a new scenario) }
     TSchemeView(FRenderer).DoUnselect(Self);

@@ -26,10 +26,10 @@ type
     procedure TestRemove; virtual; abstract;
   end;
 
-  // Test methods for class TBinTreeTemplate
+  // Test methods for class TAvlTree
 
   [TestFixture]
-  TestTBinTreeTemplate = class(TestBase)
+  TestAvlTree = class(TestBase)
   strict private
     FAvlTree: TAvlTree<AnsiString, Pointer>;
   public
@@ -186,20 +186,20 @@ begin
   TestRemove;
 end;
 
-procedure TestTBinTreeTemplate.SetUp;
+procedure TestAvlTree.SetUp;
 begin
   inherited;
   FAvlTree := TAvlTree<AnsiString, Pointer>.Create(@StrCmpA);
 
 end;
 
-procedure TestTBinTreeTemplate.TearDown;
+procedure TestAvlTree.TearDown;
 begin
   FreeAndNil(FAvlTree);
   inherited;
 end;
 
-procedure TestTBinTreeTemplate.TestAdd;
+procedure TestAvlTree.TestAdd;
 var
   ReturnValue: Boolean;
   i: int32;
@@ -224,7 +224,7 @@ begin
   System.WriteLn;
 end;
 
-procedure TestTBinTreeTemplate.TestFind;
+procedure TestAvlTree.TestFind;
 var
   ReturnValue: Boolean;
   Value: Pointer;
@@ -251,7 +251,7 @@ begin
   System.WriteLn;
 end;
 
-procedure TestTBinTreeTemplate.TestRemove;
+procedure TestAvlTree.TestRemove;
 var
   ReturnValue: Boolean;
   i: int32;
@@ -555,7 +555,7 @@ finalization
   AllData.Free;
 
   // Register any test cases with the test runner
-  //TDUnitX.RegisterTestFixture(TestTBinTreeTemplate);
+  //TDUnitX.RegisterTestFixture(TestAvlTree);
   //TDUnitX.RegisterTestFixture(TestDictionary);
   //TDUnitX.RegisterTestFixture(TestTAhoCorasickFSA);
   //TDUnitX.RegisterTestFixture(TestTHashTable);

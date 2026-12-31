@@ -78,7 +78,7 @@ type
     function Copy: TArray<byte>;
     procedure Clear;
     property Items[AIndex: int32]: uint32 read GetItems;
-    { for high-polygonal models need to set KindUnsignedInt in true }
+    { For high-polygon models, set KindUnsignedInt to true }
     property KindUnsignedInt: boolean read FKindUnsignedInt write SetKindUnsignedInt;
     { GL_UNSIGNED_SHORT or GL_UNSIGNED_INT }
     property Kind: Cardinal read FKind;
@@ -110,9 +110,9 @@ type
     Components: array of TVertexComponent;
     ComponentsCount: int8;
     OffsetComponent: array[TVertexComponent] of int8;
-    // size every component in bytes; forexmp, vcCoordinate = TVec3f = 12 bytes (SizeOf(TVec3f))
+    // size every component in bytes; example, vcCoordinate = TVec3f = 12 bytes (SizeOf(TVec3f))
     SizeOfComponent: array[TVertexComponent] of int8;
-    // quantity variables in every component; forexmp, vcCoordinate = TVec3f = 3 variables: x, y, z
+    // quantity variables in every component; example, vcCoordinate = TVec3f = 3 variables: x, y, z
     CountVarComponent: array[TVertexComponent] of int8;
     SizeOfVertex: int8;
   public
@@ -123,13 +123,13 @@ type
     procedure DeleteComponent(AComponent: TVertexComponent);
     { calculate Axis Aligned Bounding Box; if CentreAlign = true then all coordinates
       will be correct for align center to (0.0, 0.0, 0.0)
-     !!! Need to invoke every time after change the shape }
+     !!! Must be invoked every time the shape changes }
     function CalcBoundingBox(CentreAlign: boolean = false; CalcUV: boolean = false): TVec3f;
     procedure CalcTextureUV; overload;
     procedure CalcTextureUV(Area: TRectBSf); overload;
     function ReadPoint(index: int32): TVec3f;
     procedure WritePoint(index: int32; const Point: TVec3f);
-    { adds new vertex and returns him index }
+    { Adds a new vertex and returns its index }
     function AddVertex(const Point: TVec3f): int32; overload;
     { use only if the mesh contains vcIndex component and consists of only vcVertex and vcIndex }
     function AddVertex(const Point: TVec4f): int32; overload;
@@ -150,14 +150,14 @@ type
 
     procedure Delete(Index: int32; Count: int32);
     { beware use this methods, so BlackSharkGeometry.RayIntersectBox
-      works only whith centered BB }
+      works only with centered BB }
     function Transform(const Matrix: TMatrix4f; CalculateNewBoundingBox: boolean = true): TVec3f; overload;
     function Transform(const Matrix: TMatrix3f; CalculateNewBoundingBox: boolean = true): TVec3f; overload;
     function Transform(const Position: TVec3f; CalculateNewBoundingBox: boolean = false): TVec3f; overload;
     function Transform(RotateAxisX: BSFloat; RotateAxisY: BSFloat; RotateAxisZ: BSFloat; CalculateNewBoundingBox: boolean = true): TVec3f; overload;
     { change size BB on values DeltaX, DeltaY, DeltaZ }
     procedure TransformScale(DeltaX, DeltaY, DeltaZ: BSFloat; CalculateNewBoundingBox: boolean = true); overload;
-    { change size shape by multiply values Scale on coordinate all vertexes }
+    { change size shape by multiply values Scale on coordinate all vertices }
     procedure TransformScale(Scale: TVec3f; CalculateNewBoundingBox: boolean = true); overload;
     procedure AddMesh(Mesh: TMesh; Transform: boolean = false; MatrixTransform: PMatrix4f = nil);
     procedure Assign(SourceMesh: TMesh; Transform: boolean = false; MatrixTransform: PMatrix4f = nil);
@@ -181,7 +181,7 @@ type
   end;
 
   { TMeshP
-    The shape contains vertexes consists only of cooridnates (points) }
+    The shape contains vertices consists only of coordinates (points) }
 
   TMeshP = class(TMesh)
   public
@@ -189,7 +189,7 @@ type
   end;
 
   { TMeshPI
-    The shape contains vertexes consists of cooridnates (points) and some index }
+    The shape contains vertices consists of coordinates (points) and some index }
 
   TMeshPI = class(TMesh)
   public
@@ -205,7 +205,7 @@ type
   end;
 
   { TMeshPT
-    The shape contains vertexes consists of cooridnates (points) and texture
+    The shape contains vertices consists of coordinates (points) and texture
     coordinates }
 
   TMeshPT = class(TMesh)
@@ -214,7 +214,7 @@ type
   end;
 
   { TMeshPT
-    The shape contains vertexes consists of cooridnates (points) and color (rgb)
+    The shape contains vertices consists of coordinates (points) and color (rgb)
     }
 
   TMeshPC = class(TMesh)
@@ -223,7 +223,7 @@ type
   end;
 
   { TMeshLine
-    The shape contains vertexes consists of cooridnates (points) and distance
+    The shape contains vertices consists of coordinates (points) and distance
     }
 
   TMeshLine = class(TMesh)
@@ -232,7 +232,7 @@ type
   end;
 
   { TMeshLineMultiColored
-    The shape contains vertexes consists of cooridnates (points), color (rgba) and distance
+    The shape contains vertices consists of coordinates (points), color (rgba) and distance
     }
 
   TMeshLineMultiColored = class(TMesh)
@@ -241,7 +241,7 @@ type
   end;
 
   { TMeshPT
-    The shape contains vertexes consists of cooridnates (points), texture
+    The shape contains vertices consists of coordinates (points), texture
     coordinates and normals }
 
   TMeshPTN = class(TMesh)

@@ -121,10 +121,10 @@ var
   kx, ky, k, d, z: BSFloat;
   i: int32;
 begin
-  FUnionBB := FGrids[0].Data.BaseInstance.BoundingBox;
+  FUnionBB := FGrids[0].Data.BoundingBox;
   for i := 1 to length(FGrids) - 1 do
   begin
-    FUnionBB := Box3Union(FUnionBB, FGrids[i].Data.BaseInstance.BoundingBox);
+    FUnionBB := Box3Union(FUnionBB, FGrids[i].Data.BoundingBox);
   end;
 
   FStartPositoin := Renderer.Frustum.Position;

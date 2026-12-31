@@ -45,7 +45,7 @@ type
 
   { TBlackSharkFrustum }
 
-  TOnChangeFrustumNotify = procedure({no need parametrs, as, in every scene to creating self frustum}) of object;
+  TOnChangeFrustumNotify = procedure({no need parameters, as, in every scene to creating self frustum}) of object;
 
   TBlackSharkFrustum = class
   private
@@ -57,7 +57,7 @@ type
     FOrthogonalProjection: boolean;
     UpdateCount: int32;
     FAngle: TVec3f;
-    // Matrixes transformations
+    // Matrices transformations
     // shape frustum
     FProjectionMatrix: TMatrix4f;
     FOrthoProjectionMatrix: TMatrix4f;
@@ -154,7 +154,7 @@ type
     function BoxCollisionMax( const Box: TBox3f; out DistanceNearPlane: BSFloat ): TCollisionObjects; inline;
     {  }
     property ProjectionMatrix: TMatrix4f read FProjectionMatrix;
-    // Frustum arrtibutes
+    // Frustum attributes
     // Near clipping plane. Keep as big as possible, or you'll get precision issues.
     property DistanceNearPlane: BSFloat read FDistanceNearPlane write SetDistanceNearPlane;
     // Far clipping plane. Keep as little as possible.

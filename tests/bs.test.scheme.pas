@@ -68,36 +68,36 @@ var
 
   function CreateBlock(const CapProc, Caption: string; const BlockPos: TVec2i): TSchemeBlock;
   begin
-  Result := TSchemeBlock.Create(reg);
-  Result.Caption := Caption;
-  Result.Position := BlockPos;
+    Result := TSchemeBlock.Create(reg);
+    Result.Caption := Caption;
+    Result.Position := BlockPos;
 
-  block_point1 := TSchemeBlockLinkInput.Create(Result);
-  block_point1.Caption := 'Input to the block';
-  block_point1.Resize(100, block_point1.Height);
-  block_point1.Position := vec2(130.0, 60);
+    block_point1 := TSchemeBlockLinkInput.Create(Result);
+    block_point1.Caption := 'Input to the block';
+    block_point1.Resize(100, block_point1.Height);
+    block_point1.Position := vec2(130.0, 60);
 
-  ProcessorInBlock := TSchemeProcessor.Create(Result);
-  ProcessorInBlock.Caption := CapProc;
-  ProcessorInBlock.Position := vec2(block_point1.Position.x, block_point1.Position.y + block_point1.Height + 30);
+    ProcessorInBlock := TSchemeProcessor.Create(Result);
+    ProcessorInBlock.Caption := CapProc;
+    ProcessorInBlock.Position := vec2(block_point1.Position.x, block_point1.Position.y + block_point1.Height + 30);
 
-  block_point1.Position := vec2(110.0, 60);
+    block_point1.Position := vec2(110.0, 60);
 
-  block_point1.AddOutput(0, ProcessorInBlock);
+    block_point1.AddOutput(0, ProcessorInBlock);
 
-  block_point3 := TSchemeBlockLinkOutput.Create(Result);
-  block_point3.Caption := 'Output 1 from the block';
-  block_point3.Position := vec2(200 - 180,
-    ProcessorInBlock.Position.y + ProcessorInBlock.Height + 30);
+    block_point3 := TSchemeBlockLinkOutput.Create(Result);
+    block_point3.Caption := 'Output 1 from the block';
+    block_point3.Position := vec2(200 - 180,
+      ProcessorInBlock.Position.y + ProcessorInBlock.Height + 30);
 
-  block_point4 := TSchemeBlockLinkOutput.Create(Result);
-  block_point4.Caption := 'Output 2 from the block';
+    block_point4 := TSchemeBlockLinkOutput.Create(Result);
+    block_point4.Caption := 'Output 2 from the block';
 
-  block_point4.Position := vec2(200 + 10,
-    ProcessorInBlock.Position.y + ProcessorInBlock.Height + 30);
+    block_point4.Position := vec2(200 + 10,
+      ProcessorInBlock.Position.y + ProcessorInBlock.Height + 30);
 
-  ProcessorInBlock.AddOutput(0, block_point3);
-  ProcessorInBlock.AddOutput(1, block_point4);
+    ProcessorInBlock.AddOutput(0, block_point3);
+    ProcessorInBlock.AddOutput(1, block_point4);
   end;
 
 const
@@ -139,7 +139,7 @@ begin
   Scheme.ViewedBlock := Scheme.Model;
 
   { now we have visualized an upper level, try to change a view of some shapes;
-    that is not right, because it need to do through RTTI; however, let's do it
+    that is not right, because it needs to be done through RTTI; however, let's do it
     for testing }
 
   assert(proc1.View <> nil, 'The view is not created!');

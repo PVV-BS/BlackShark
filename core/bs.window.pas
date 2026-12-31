@@ -350,7 +350,6 @@ type
     property WindowContext: TWindowContext read FWindowContext;
     property IsActive: boolean read FIsActive write SetIsActive;
     property ShowCursor: boolean read FShowCursor write SetShowCursor;
-    { it property is not used; use on your discretion }
     property Caption: string read FCaption write SetCaption;
     property Width: int32 read FWidth;
     property Height: int32 read FHeight;

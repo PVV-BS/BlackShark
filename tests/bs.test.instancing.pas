@@ -68,7 +68,7 @@ type
 
   TBSTestParticles = class(TBSTest)
   private
-    { canvas-wrapper arround Instances (TBlackSharkParticles) }
+    { canvas-wrapper around Instances (TBlackSharkParticles) }
     //CanvasObjectMap: TCanvasObject;
     Canvas: TBCanvas;
     Particles: TParticlesSingleUV;

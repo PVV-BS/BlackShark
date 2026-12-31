@@ -235,10 +235,10 @@ type
     Selector: TBlackSharkSelectorInstances;
     SelectorsBB: TListVec<TBlackSharkSelectorBB>;
     SelectorsBBVisible: TListVec<Pointer>;
-    function OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
-    procedure UnSelectInstance(Instance: PRendererGraphicInstance;
+    function OnSelectInstance(Instance: TGraphicObject): Pointer;
+    procedure UnSelectInstance(Instance: TGraphicObject;
       Associate: Pointer);
-    procedure OnResizeObject(Instance: PGraphicInstance; const Scale: TVec3f;
+    procedure OnResizeObject(Instance: TGraphicObject; const Scale: TVec3f;
       const Point: TBBLimitPoint);
     function GetSelector: TBlackSharkSelectorBB;
   public
@@ -999,7 +999,7 @@ begin
   Result.OnResizeGraphicObjectInstance := OnResizeObject;
 end;
 
-procedure TBSTestLayout.OnResizeObject(Instance: PGraphicInstance;
+procedure TBSTestLayout.OnResizeObject(Instance: TGraphicObject;
   const Scale: TVec3f; const Point: TBBLimitPoint);
 var
   delta: TVec2f;
@@ -1007,7 +1007,7 @@ var
   co: TCanvasObject;
   obj_size: TVec2f;
 begin
-  co := TCanvasObject(Instance.Owner.Owner);
+  co := TCanvasObject(Instance.Owner);
   if canvas.Scalable and not co.BanScalableMode and not co.BanScalableModeSize
   then
     obj_size := vec2(co.Width * canvas.ScaleInv, co.Height * canvas.ScaleInv)
@@ -1043,14 +1043,14 @@ begin
   end;
 end;
 
-function TBSTestLayout.OnSelectInstance(Instance: PRendererGraphicInstance): Pointer;
+function TBSTestLayout.OnSelectInstance(Instance: TGraphicObject): Pointer;
 var
   res: TBlackSharkSelectorBB;
 begin
   res := GetSelector;
   res.SelectItem := Instance;
   SelectorsBBVisible.Add(res);
-  Instance.Instance.Owner.TagPtr := res;
+  Instance.TagPtr := res;
   Result := res;
 end;
 
@@ -1059,7 +1059,7 @@ begin
   Result := 'bs.canvas.TCanvasLayout test';
 end;
 
-procedure TBSTestLayout.UnSelectInstance(Instance: PRendererGraphicInstance;
+procedure TBSTestLayout.UnSelectInstance(Instance: TGraphicObject;
   Associate: Pointer);
 var
   sel: TBlackSharkSelectorBB;

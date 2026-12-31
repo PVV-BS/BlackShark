@@ -81,7 +81,7 @@ type
     destructor Destroy; override;
     procedure AfterConstruction; override;
     function AddChar(X, Y: BSFloat; Char: WideChar): PKeyInfo;
-    { it returns a size added }
+    { it returns the size added }
     function AddWords(X, Y: BSFloat; const Words: string): TVec2f; overload;
     function AddWords(X, Y: BSFloat; const Words: TString): TVec2f; overload;
   end;
@@ -357,7 +357,7 @@ type
     procedure DoDelete(const AModelHolder: PModelHolder); override;
     procedure SetViewPortPosition(const Value: TVec2d); override;
     procedure SetViewPortSize(const Value: TVec2d); override;
-    procedure DrawStancilBack(Instance: PRendererGraphicInstance);
+    procedure DrawStancilBack(const MVP: TMatrix4f);
   public
     constructor Create(ARenderer: TBlackSharkRenderer); overload;
     destructor Destroy; override;
@@ -1232,7 +1232,7 @@ begin
   FCanvas := TBCanvas.Create(ARenderer, nil);
   FCanvas.ModeRootPostitioning := TModeRootPositioning.mpOrigin;
   FCanvas.StickOnScreen := false;
-  // for not full screen application need stencil
+  // A stencil is required for a non-full-screen application
   FStencilBackground := TRectangle.Create(FCanvas, nil);
   FStencilBackground.Fill := true;
   FStencilBackground.Data.AsStencil := true;
@@ -1240,8 +1240,8 @@ begin
   FStencilBackground.Data.Caption := 'StencilBackground';
   FStencilBackground.Color := vec4(0.0, 0.0, 0.0, 0.0);
   FStencilBackground.Data.Interactive := false;
-  FMethodStencilDraw := FStencilBackground.Data.DrawInstance;
-  FStencilBackground.Data.DrawInstance := DrawStancilBack;
+  FMethodStencilDraw := FStencilBackground.Data.Draw;
+  FStencilBackground.Data.Draw := DrawStancilBack;
 
   FObjectsHolder := TRectangle.Create(FCanvas, nil);
   FObjectsHolder.Fill := true;
@@ -1369,15 +1369,15 @@ begin
   Result := Add(FPictureMapper, model, RectBSd(APosition, model.Size), ALayer);
 end;
 
-procedure TCanvasObjectsMap.DrawStancilBack(Instance: PRendererGraphicInstance);
+procedure TCanvasObjectsMap.DrawStancilBack(const MVP: TMatrix4f);
 begin
   { fill the shape Back as the stencil for ban draw outside him }
   glClearStencil(0);
   glStencilFunc(GL_ALWAYS, 1, $FF);
   glStencilOp(GL_ZERO, GL_ZERO, GL_REPLACE);
-  FMethodStencilDraw(Instance);
+  FMethodStencilDraw(MVP);
   glStencilFunc(GL_EQUAL, 1, $FF);
-  FMethodStencilDraw(Instance);
+  FMethodStencilDraw(MVP);
 end;
 
 function TCanvasObjectsMap.DrawText(const AText: string; const APosition: TVec2d; ALayer: int32): PModelHolder;

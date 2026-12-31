@@ -106,8 +106,6 @@ type
     ColorAttr: PShaderParametr;
     GIMethodDefault: TDrawInstanceMethod;
     FUpdatedInstance: T;
-    ProtoSceneInstance: PGraphicInstance;
-    ProtoRendererInstance: PRendererGraphicInstance;
     OpacityUniform: PShaderParametr;
     HandleCMVP: IBChangeMVPEventObserver;
     FLinkLocations: array of int32;
@@ -116,7 +114,7 @@ type
 
     procedure Update(AInstance: T); inline;
     procedure UpadateAll;
-    procedure DrawProto(Inst: PRendererGraphicInstance);
+    procedure DrawProto(const MVP: TMatrix4f);
     function GetAngle(AIndex: int32): TVec3f;
     function GetOpacity(AIndex: int32): BSFloat;
     function GetPosition(AIndex: int32): TVec3f;
@@ -188,8 +186,8 @@ type
 
   { TBlackSharkParticles
   	Implements drawing many textured particles by single call glDrawElements
-    for all patricles; the every particle is a quad from a texture if property
-    TBlackSharkParticles<T, I, S>.IsPoints seted in false, otherwise as points;
+    for all particles; the every particle is a quad from a texture if property
+    TBlackSharkParticles<T, I, S>.IsPoints set in false, otherwise as points;
   }
 
   TBlackSharkParticles<T; I: IBlackSharkParticleShader; S: TBlackSharkParticleShader, IBlackSharkParticleShader> = class(TInterfacedObject, IBlackSharkParticles)
@@ -215,7 +213,7 @@ type
 
   private
     const
-      // max draw for one time (), in realy, not limited
+      // max draw for one time (), in really, not limited
       MAX_COUNT_PARTICLE = 65536;
       {%H-}MAX_COUNT_PARTICLE_ONE_OF_FOUR = MAX_COUNT_PARTICLE div 4;
     type
@@ -241,7 +239,7 @@ type
   protected
     { size a texture in 3d relative center of rect }
     Quad: array[0..3] of TVec3f;
-    { uv poitns the texture  }
+    { uv points the texture  }
     UV: array[0..3] of TVec2f;
     FParticlePrototype: TGraphicObject;
     Shader: I;
@@ -265,7 +263,7 @@ type
     property ParticleBox: TGraphicObject read GetParticlePrototype;
     property CountParticle: int32 read GetCountParticle write SetCountParticle;
     property Capacity: int32 read GetCapacity write SetCapacity;
-    { The source of images for particles; assigned from out ! The calss doesn't
+    { The source of images for particles; assigned from out ! The class doesn't
       watch for the time of live ! }
     property Texture: PTextureArea read GetTexture write SetTexture;
     { properties every a particle }
@@ -307,7 +305,7 @@ type
             '}';
 
   strict private
-    procedure DrawProto(Instance: PRendererGraphicInstance);
+    procedure DrawProto(const MVP: TMatrix4f);
   protected
     procedure GetShaderCode(out Vertex, Fragment: string); override;
     procedure CreateShader; override;
@@ -316,14 +314,14 @@ type
   end;
 
   { TParticlesMultiUV
-    to attributes vertexes add UV (texture) coordinate,
+    to attributes vertices add UV (texture) coordinate,
     that is for every particle may use different texture coordinates; for example,
-    usefull for out a text, or 2d scene with many units placed in single texture
+    useful for out a text, or 2d scene with many units placed in single texture
     (often called as "atlas"); the colors save original from texture }
 
   TParticlesMultiUV<I: IParticlesMultiUVShader; S: TParticlesMultiUVShader, IParticlesMultiUVShader> = class(TBlackSharkParticles<TVec2f, I, S>, IBlackSharkParticlesMultiUV)
   strict private
-    procedure DrawProto(Instance: PRendererGraphicInstance);
+    procedure DrawProto(const MVP: TMatrix4f);
   private
     function GetPositionUV(AIndex: int32): TVec2f;
     procedure SetPositionUV(index: int32; const Value: TVec2f);
@@ -352,7 +350,7 @@ type
 
   TParticlesMultiUVSingleColor = class(TParticlesMultiUV<IParticlesMultiUVSingleColorShader, TParticlesMultiUVSingleColorShader>, IBlackSharkParticlesMultiUVSingleColor)
   strict private
-    procedure DrawProto(Instance: PRendererGraphicInstance);
+    procedure DrawProto(const MVP: TMatrix4f);
   private
     FColor: TVec4f;
     HLS: TVec3f;
@@ -469,7 +467,7 @@ destructor TBlackSharkInstancing<T>.Destroy;
 begin
   Clear;
   if Assigned(FPrototype) then
-    FPrototype.DrawInstance := GIMethodDefault;
+    FPrototype.Draw := GIMethodDefault;
   HandleCMVP := nil;
 
   FGPUInstanceAttributes.Free;
@@ -477,7 +475,7 @@ begin
   inherited;
 end;
 
-procedure TBlackSharkInstancing<T>.DrawProto(Inst: PRendererGraphicInstance);
+procedure TBlackSharkInstancing<T>.DrawProto(const MVP: TMatrix4f);
 const OFFSET_DIR: array[0..3] of TVec2f = (
     (x:-1.0; y:-1.0),
     (x:1.0; y:-1.0),
@@ -491,6 +489,7 @@ var
   hSize: TVec2f;
   texCoordPoint: TVec2f;
   texCoordHalfSize: TVec2f;
+  mvpActual: TMatrix4f;
 begin
 
   {$ifndef ultibo}
@@ -512,7 +511,8 @@ begin
       if not instCPUData.IsVisible then
         break;
 
-      GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndex, FLinkLocations[MvpAttr.Location], Inst.LastMVP);
+      GPUInstanceAttributes.ReadInstanceAttribute(instCPUData.FIndex, FLinkLocations[MvpAttr.Location], mvpActual);
+
       if Assigned(OpacityUniform) then
         glUniform1f(OpacityUniform^.Location, instCPUData.Opacity);
 
@@ -532,7 +532,7 @@ begin
         glUniform2fv(TexCoordHalfSizeAttr.Location, 1, @texCoordHalfSize);
       end;
 
-      GIMethodDefault(Inst);
+      GIMethodDefault(mvpActual);
     end;
 
   end;
@@ -548,30 +548,31 @@ begin
 end;
 
 procedure TBlackSharkInstancing<T>.Update(AInstance: T);
+var
+  mvp: TMatrix4f;
 begin
   { forming matrix transformations }
   if AInstance.FUpdatedModelViewMatrix {or ARecalcMVP} then
   begin
     AInstance.FUpdatedModelViewMatrix := false;
+    Prototype.BeginUpdateTransformations;
     // set orientation
-    ProtoSceneInstance.SetAngleInstance(AInstance.Angle);
+    Prototype.Angle := AInstance.Angle;
     // set scale
-    ProtoSceneInstance.SetScaleInstance(vec3(AInstance.Scale, AInstance.Scale, AInstance.Scale));
+    Prototype.ScaleSimple := AInstance.Scale;
     // set position
-    ProtoSceneInstance.SetPositionInstance(AInstance.Position);
+    Prototype.Position := AInstance.Position;
     // generate new model matrix
-    ProtoSceneInstance.GenerateModelMatrixFromAllTransformations;
-    ProtoSceneInstance.GenerateProdStackMatrix;
-    AInstance.FLastProdStackMatrix := ProtoSceneInstance.ProdStackModelMatrix;
+    Prototype.EndUpdateTransformations(false);
+    AInstance.FLastProdStackMatrix := Prototype.ProdStackModelMatrix;
     AInstance.FDistance := PlaneDotProduct(FRenderer.Frustum.Frustum.P[TBoxPlanes.bpNear], TVec3f(AInstance.FLastProdStackMatrix.M3));
   end else
   begin
-    ProtoSceneInstance.ProdStackModelMatrix := AInstance.FLastProdStackMatrix;
+    Prototype.ProdStackModelMatrix := AInstance.FLastProdStackMatrix;
   end;
-
-  FRenderer.UpdateInstanceLastMVP(ProtoRendererInstance);
+  mvp := FRenderer.CalculateMVP(Prototype);
   // write final MVP matrix
-  GPUInstanceAttributes.WriteInstanceAttribute(AInstance.FIndex, FLinkLocations[MvpAttr.Location], ProtoRendererInstance.LastMVP);
+  GPUInstanceAttributes.WriteInstanceAttribute(AInstance.FIndex, FLinkLocations[MvpAttr.Location], mvp);
 end;
 
 procedure TBlackSharkInstancing<T>.UpdateInstance(AInstance: T);
@@ -717,14 +718,14 @@ var
 begin
   if FPrototype = Value then
     exit;
-  { return old draw instanse method }
+  { Return the old instance drawing method }
   if Assigned(FPrototype) then
-    FPrototype.DrawInstance := GIMethodDefault;
+    FPrototype.Draw := GIMethodDefault;
   FPrototype := Value;
   OpacityUniform := nil;
   ColorAttr := nil;
   MvpAttr := nil;
-  { remember default draw instanse method }
+  { remember default draw instance method }
   if Assigned(FPrototype) then
   begin
     FPrototype.SceneSpaceTreeClient := false;
@@ -733,10 +734,8 @@ begin
     else
       HandleCMVP := nil;
 
-    GIMethodDefault := FPrototype.DrawInstance;
-    FPrototype.DrawInstance := DrawProto;
-    ProtoSceneInstance := FPrototype.BaseInstance;
-    ProtoRendererInstance := FRenderer.SceneInstanceToRenderInstance(ProtoSceneInstance);
+    GIMethodDefault := FPrototype.Draw;
+    FPrototype.Draw := DrawProto;
 
     FGPUInstanceAttributes.Clear;
     shader := nil;
@@ -1024,7 +1023,7 @@ begin
 end;
 
 (*
-procedure TBlackSharkParticles<T, I, S>.DrawProto(Instance: PGraphicInstance);
+procedure TBlackSharkParticles<T, I, S>.DrawProto(Instance: TGraphicObject);
 begin
   if FCountParticle = 0 then
     exit;
@@ -1293,7 +1292,7 @@ begin
     Indexes.Count := FCountParticle;
   end else
   begin
-    FParticles.Count := FCountParticle shl 2;// * 6; // evry particle is a quad texture
+    FParticles.Count := FCountParticle shl 2;// * 6; // every particle is a quad texture
     Indexes.Count := FCountParticle * 6;
     {FUVAreas.Count := FParticles.Count;
     FAreas.Count := FParticles.Count;
@@ -1304,7 +1303,7 @@ begin
       ptr := Indexes.ShiftData[0];
       j := was_part*6;
 
-      { every particle is described by four vertexes and six indexes }
+      { every particle is described by four vertices and six indexes }
 
       for i := was_part to FCountParticle - 1 do
       begin
@@ -1355,11 +1354,11 @@ end;  }
 
 procedure TBlackSharkParticles<T, I, S>.SetParticlePrototype(const Value: TGraphicObject);
 begin
-  { return old draw instanse method }
+  { Return the old instance drawing method }
   //if FParticlePrototype <> nil then
   //  FParticlePrototype.DrawInstance := GIDrawDefault;
   FParticlePrototype := Value;
-  { remember default draw instanse method }
+  { remember default draw instance method }
   {if FParticlePrototype <> nil then
     begin
     GIDrawDefault := FParticlePrototype.DrawInstance;
@@ -1543,7 +1542,7 @@ end;
 constructor TParticlesSingleUV.Create(ARenderer: TBlackSharkRenderer; AParticleBox: TGraphicObject);
 begin
   inherited;
-  FParticlePrototype.DrawInstance := DrawProto;
+  FParticlePrototype.Draw := DrawProto;
 end;
 
 procedure TParticlesSingleUV.CreateShader;
@@ -1552,7 +1551,7 @@ begin
   Supports(FParticlePrototype.Shader, ITexturedParticleShader, Shader);
 end;
 
-procedure TParticlesSingleUV.DrawProto(Instance: PRendererGraphicInstance);
+procedure TParticlesSingleUV.DrawProto(const MVP: TMatrix4f);
 var
   i, pos_ar, pos_ind: int32;
   step: int32;
@@ -1563,7 +1562,7 @@ begin
   glBindBuffer(GL_ARRAY_BUFFER, 0);
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0); // define draw method by indexes
   Shader.UseProgram(true);
-  glUniformMatrix4fv( Shader.MVP^.Location, 1, GL_FALSE, @Instance.LastMVP );
+  glUniformMatrix4fv( Shader.MVP^.Location, 1, GL_FALSE, @MVP );
   { show bitmap from texture areas }
   BSTextureManager.UseTexture(FTexture^.Texture);
   glUniform2fv(Shader.UV^.Location, 4, @UV);
@@ -1609,7 +1608,7 @@ end;
 constructor TParticlesMultiUV<I, S>.Create(ARenderer: TBlackSharkRenderer; AParticleBox: TGraphicObject);
 begin
   inherited;
-  FParticlePrototype.DrawInstance := DrawProto;
+  FParticlePrototype.Draw := DrawProto;
 end;
 
 procedure TParticlesMultiUV<I, S>.CreateShader;
@@ -1618,7 +1617,7 @@ begin
   Supports(FParticlePrototype.Shader, IParticlesMultiUVShader, Shader);
 end;
 
-procedure TParticlesMultiUV<I, S>.DrawProto(Instance: PRendererGraphicInstance);
+procedure TParticlesMultiUV<I, S>.DrawProto(const MVP: TMatrix4f);
 var
   i, pos_ar, pos_ind: int32;
   step: int32;
@@ -1632,7 +1631,7 @@ begin
 
   Shader.UseProgram(true);
 
-  glUniformMatrix4fv(Shader.MVP^.Location, 1, GL_FALSE, @Instance.LastMVP);
+  glUniformMatrix4fv(Shader.MVP^.Location, 1, GL_FALSE, @MVP);
   { show bitmap from texture areas }
   BSTextureManager.UseTexture(FTexture^.Texture);
   i := 0;
@@ -1775,7 +1774,7 @@ end;
 constructor TParticlesMultiUVSingleColor.Create(ARenderer: TBlackSharkRenderer; AParticleBox: TGraphicObject);
 begin
   inherited;
-  FParticlePrototype.DrawInstance := DrawProto;
+  FParticlePrototype.Draw := DrawProto;
   HLS := RGBtoHLS(vec3(FColor.x, FColor.y, FColor.z));
 end;
 
@@ -1785,7 +1784,7 @@ begin
   Supports(FParticlePrototype.Shader, IParticlesMultiUVSingleColorShader, Shader);
 end;
 
-procedure TParticlesMultiUVSingleColor.DrawProto(Instance: PRendererGraphicInstance);
+procedure TParticlesMultiUVSingleColor.DrawProto(const MVP: TMatrix4f);
 var
   i, pos_ar, pos_ind: int32;
   step: int32;
@@ -1798,7 +1797,7 @@ begin
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
   Shader.UseProgram(true);
-  glUniformMatrix4fv(Shader.MVP^.Location, 1, GL_FALSE, @Instance.LastMVP);
+  glUniformMatrix4fv(Shader.MVP^.Location, 1, GL_FALSE, @MVP);
 
   if TranslateColorAsHLS then
     glUniform3fv(Shader.Color^.Location, 1, @HLS)

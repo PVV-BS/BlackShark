@@ -320,7 +320,7 @@ var
   r: TRectangle;
   window: TWindowScrollable;
 begin
-  r := TRectangle(PRendererGraphicInstance(AData.BaseHeader.Instance).Instance.Owner.Owner);
+  r := TRectangle(TGraphicObject(AData.BaseHeader.Instance).Owner);
   IconSelection.Data.TagPtr := r;
   IconSelection.Position2d := r.Position2d - 2.0;
   window := TWindowScrollable(r.Data.TagPtr);
@@ -485,7 +485,7 @@ begin
   FScrollBox.MainBody.Data.DragResolve := true;
   //FScrollBox.MainBody.Data.Opacity := 0.0;
   {$ifdef SingleWinOnly}
-  // it is emulation windows system for android and ultibo
+  // This emulates the window system for Android and Ultibo
   FScrollBox.MainBody.Data.ModalLevel := Level + Application.MainWindow.Children.Count - 1;
   FScrollBox.Position2d := TVec2f(vec2(Left, Top)); //Application.MainWindow.Height - Top - Height
   //CreateCloseButton;

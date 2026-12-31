@@ -46,7 +46,7 @@ type
 
   TSplineInterpolateFunction = procedure (SplinePoints: PArrayVec3f; Count: int32; OutShape: TMesh) of object;
 
-  { the namespace of the generating vertexes of meshes, consisting of point }
+  { the namespace of the generating vertices of meshes, consisting of point }
 
   TBlackSharkFactoryShapesP = class
   public
@@ -85,7 +85,7 @@ type
     class procedure GenerateGrid(Shape: TMesh; const Size: TVec2f;
       StepX, StepY: BSFloat; HorizontalLines, VerticalLines, Closed, Triangles: boolean;
       Width: BSFloat);
-    { AngleArc; returns position of center }
+    { AngleArc; returns the position of the center }
     class function GenerateAngleArc(Shape: TMesh; NumSlices: int32;
       Radius: BSFloat; StartAngle, Angle: BSFloat): TVec3f; overload;
     class function GenerateAngleArc(Shape: TMesh; NumSlices: int32;
@@ -129,7 +129,7 @@ type
       Height: BSFloat; WidthLine: BSFloat; Radius: BSFloat; NumSlices: int32; Fill: boolean);
   end;
 
-  { the namespace of the generating vertexes of meshes, consisting of point
+  { the namespace of the generating vertices of meshes, consisting of point
     and texture }
 
   TBlackSharkFactoryShapesPT = class
@@ -717,7 +717,7 @@ begin
   if CountBaseVertexes = 0 then
     exit;
   // building spline:
-  // x - arguments, must be ordered from low to high, repeates exclude
+  // x - arguments, must be ordered from low to high, exclude duplicates
   // y - value of the function in arguments
   // CountBaseVertexes - count arguments
 
@@ -1150,7 +1150,7 @@ begin
   Shape.AddVertex(Vec3( s_half.x, -s_half.y,  s_half.z));
   Shape.AddVertex(Vec3( s_half.x, -s_half.y, -s_half.z));
 
-  // (two triangles for evry side = 6 indexes) * 6 sides
+  // (two triangles for every side = 6 indexes) * 6 sides
   Shape.Indexes.Capacity := 36;
   for i := 0 to 5 do
   begin

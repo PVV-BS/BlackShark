@@ -66,7 +66,7 @@ type
   { TCanvasObject
     It is a wrapper over TGraphicObject (property Data); in fact, presents 2d
     objects; default is bound at Position2d (a left-up corner) by anchors; type
-    of the Data defined by descendats into method CreateGraphicObject; descendats
+    of the Data defined by descendants into method CreateGraphicObject; descendants
     creating TGraphicObject (for property Data) into CreateGraphicObject MUST
     translate to constructor TGraphicObject itself as parameter AOwner }
 
@@ -120,9 +120,9 @@ type
     procedure SetDefaultSizeLeftTopAnchors; inline;
     function GetParent: TCanvasObject; inline;
 
-    { setter PGraphicInstance a position to 2D dimension; !!! CanvasObjectInstance
+    { setter TGraphicObject a position to 2D dimension; !!! CanvasObjectInstance
       MUST belong to self (TCanvasObject) !!! }
-    procedure SetCanvasObjectPosition(X, Y: BSFloat; CanvasObjectInstance: PGraphicInstance); overload;
+    procedure SetCanvasObjectPosition(X, Y: BSFloat); overload;
     procedure CalcModelBB;
     procedure UpdateBB; inline;
     procedure SetMarginBottom(const Value: BSFloat);
@@ -191,7 +191,7 @@ type
     function Get2dPositionInsideSelf(ScreenX, ScreenY: int32; out IsHit: boolean): TVec2f; overload;
     { place child with combine 2d point on self (ToPosition) and on a child (OnChildPosition) }
     procedure ConnectChild(const ToPosition, OnChildPosition: TVec2f; Child: TCanvasObject);
-    { it returns size of a nearest parent; if parent is nil, then return size viewport renderer }
+    { it returns the size of the nearest parent; if the parent is nil, return the renderer viewport size }
     function GetParentSize: TVec2f; inline;
     function HasAncestor(Ancestor: TCanvasObject): boolean;
     procedure ToParentCenter;
@@ -228,14 +228,14 @@ type
     property Color: TColor4f read GetColor write SetColor;
     { Parent object MUST have property Data.Parent = Parent.Data }
     property Parent: TCanvasObject read GetParent write SetParent;
-    { wraper above TCanvasObject.Data.Angle }
+    { wrapper above TCanvasObject.Data.Angle }
     property Angle: TVec3f read GetAngle write SetAngle;
     { if Independent2dSizeFromMVP is true then sizes takes
       directly from TCanvasObject.Data.Mesh.FBoundingBox }
     property Independent2dSizeFromMVP: boolean read FIndependent2dSizeFromMVP write SetIndependent2dSizeFromMVP;
     { Anchors allow align the object relative parent layout; if parent absent,
       then size and position align relative viewport; default on left and top
-      anchors; for align on center need to set off all anchors and to place 
+      anchors; to align to the center, disable all anchors and to place 
       object into center parent client area }
     property Anchors[Index: TAnchor]: boolean read GetAnchor write SetAnchor;
     property CountAnchors: int8 read FCountAnchors;
@@ -253,7 +253,7 @@ type
     property ModelBB: TBox3f read FModelBB;
     property BoundingBox: TBox2d read GetBoundingBox;
     { object align; take into account own margins and a parent paddings;
-      ! note, not need to set before invoke method Build }
+      ! note, does not need to be set before invoking the Build method }
     property Align: TObjectAlign read FAlign write SetAlign;
     { a full ban of the scalable mode }
     property BanScalableMode: boolean read FBanScalableMode write SetBanScalableMode;
@@ -607,7 +607,7 @@ type
     procedure Build; override;
     procedure Clear; override;
     procedure WriteColorToPoint(AIndexPoint: int32; const AValue: TColor4f);
-    { if it is more 0 then the line has strokes }
+    { if it is greater than 0 then the line has strokes }
     property StrokeLength: BSFloat read GetStrokeLength write SetStrokeLength;
     property Colors[Index: int32]: TColor4f read GetColors;
     property ColorsCount: int32 read GetColorsCount;
@@ -662,7 +662,7 @@ type
     function AddPoint(const APoint: TVec2f; const AColor: TGuiColor): TCircle; overload;
     function AddPoint(X, Y: BSFloat; const AColor: TColor4f): TCircle; overload;
     function AddPoint(X, Y: BSFloat; const AColor: TGuiColor): TCircle; overload;
-    { create a new curve with arc patern; smoothing depend on InterpolateFactor - the less, the better }
+    { create a new curve with arc pattern; smoothing depend on InterpolateFactor - the less, the better }
     procedure AddFirstArc(const APositionCenter: TVec2f; ARadius: BSFloat; AAngle, AStartAngle: BSFloat); overload;
     procedure AddFirstArc(const APositionCenter: TVec2f; ARadius: BSFloat; AAngle, AStartAngle: BSFloat; const AColor: TColor4f); overload;
     procedure AddFirstArc(const APositionCenter: TVec2f; ARadius: BSFloat; AAngle, AStartAngle: BSFloat; const AColor: TGuiColor); overload;
@@ -678,7 +678,7 @@ type
   { TPathMultiColored
 
     The path in which can set itself color for an every point.
-    WARNING: property InterpolateSpline need to switch off because after build
+    WARNING: the InterpolateSpline property needs to be switched off because after build
     interpolated curve quantity points and colors will be different
   }
 
@@ -828,7 +828,7 @@ type
     constructor Create(ACanvas: TBCanvas; AParent: TCanvasObject); override;
     property Size: TVec2f read FSize write SetSize;
     property Fill: boolean read FFill write FFill;
-    { <summary> Width of line. Actual only when Fill = false </summury> }
+    { <summary> Width of line. Actual only when Fill = false </summary> }
     property WidthLine: BSFloat read FWidthLine write FWidthLine;
   end;
 
@@ -1008,7 +1008,7 @@ type
     property Fill: boolean read FFill write FFill;
     property Size: TVec2f read FSize write SetSize;
     property RadiusRound: BSFloat read FRadiusRound write SetRadiusRound;
-    { <summary> Width of line. Actual only when Fill = false </summury> }
+    { <summary> Width of line. Actual only when Fill = false </summary> }
     property WidthLine: BSFloat read FWidthLine write FWidthLine;
   end;
 
@@ -1037,7 +1037,7 @@ type
     property LowerBase: BSFloat read FLowerBase write FLowerBase;
     property HeightBwBases: BSFloat read FHeightBwBases write FHeightBwBases;
     property Fill: boolean read FFill write FFill;
-    { <summary> Width of line. Actual only when Fill = false </summury> }
+    { <summary> Width of line. Actual only when Fill = false </summary> }
     property WidthLine: BSFloat read FWidthLine write FWidthLine;
   end;
 
@@ -1337,7 +1337,7 @@ begin
       else
         Canvas.RealignObjects;
     end else
-      SetCanvasObjectPosition(pos.X, pos.Y, FData.BaseInstance);
+      SetCanvasObjectPosition(pos.X, pos.Y);
 
   finally
     FIsBuilding := false;
@@ -1450,7 +1450,7 @@ var
   absPos2d: TVec2f;
 begin
   Result := vec2(0.0, 0.0);
-  if FCanvas.Renderer.HitTestInstance(ScreenX, ScreenY, FData.BaseInstance, point) then
+  if FCanvas.Renderer.HitTestInstance(ScreenX, ScreenY, FData, point) then
   begin
     IsHit := true;
     point2d := FCanvas.Renderer.ScenePositionToScreenf(point);
@@ -1519,15 +1519,15 @@ begin
     for i := 0 to FData.Mesh.TrianglesCount - 1 do
     begin
       FData.Mesh.ReadTriangle(i, tri1);
-      tri1.A := FData.BaseInstance.ProdStackModelMatrix * tri1.A;
-      tri1.B := FData.BaseInstance.ProdStackModelMatrix * tri1.B;
-      tri1.C := FData.BaseInstance.ProdStackModelMatrix * tri1.C;
+      tri1.A := FData.ProdStackModelMatrix * tri1.A;
+      tri1.B := FData.ProdStackModelMatrix * tri1.B;
+      tri1.C := FData.ProdStackModelMatrix * tri1.C;
       for j := 0 to CanvasObject.Data.Mesh.TrianglesCount - 1 do
       begin
         CanvasObject.Data.Mesh.ReadTriangle(j, tri2);
-        tri2.A := CanvasObject.Data.BaseInstance.ProdStackModelMatrix * tri2.A;
-        tri2.B := CanvasObject.Data.BaseInstance.ProdStackModelMatrix * tri2.B;
-        tri2.C := CanvasObject.Data.BaseInstance.ProdStackModelMatrix * tri2.C;
+        tri2.A := CanvasObject.Data.ProdStackModelMatrix * tri2.A;
+        tri2.B := CanvasObject.Data.ProdStackModelMatrix * tri2.B;
+        tri2.C := CanvasObject.Data.ProdStackModelMatrix * tri2.C;
         if IntersectTriangles(tri1, tri2, d) then
           exit(true);
       end;
@@ -1553,14 +1553,14 @@ begin
     end else
     begin
       FModelBB := FData.Mesh.FBoundingBox*BSConfig.VoxelSizeInv;
-      m := FData.BaseInstance.ModelMatrix;
+      m := FData.LocalTransform;
       m.M3 := m.M3*BSConfig.VoxelSizeInv;
       if Canvas.StickOnScreen or Assigned(Parent) then
       begin
         Box3Recalc(FModelBB, m);
       end else
       begin
-        //FModelBB := FData.BaseInstance.BoundingBox*BSConfig.VoxelSizeInv;
+        //FModelBB := FData.BoundingBox*BSConfig.VoxelSizeInv;
         // to zero position relative frustum; that is allow see real projection BB
         // (with all distortions) on frustum plane in zero position: (0.0, 0.0, 1.0);
         // on the way we can calculate left/top position relative renderer's viewport (screen)
@@ -1575,7 +1575,7 @@ begin
 
   end else
   begin
-    FModelBB.Max := TVec3f(FData.BaseInstance.ModelMatrix.M3);
+    FModelBB.Max := TVec3f(FData.LocalTransform.M3);
     FModelBB.Min := FModelBB.Max;
     FModelBB.IsPoint := true;
     FTopLeft := FModelBB.Min;
@@ -1623,10 +1623,14 @@ begin
     FPosition2d.y := round(ps.Height * 0.5 - vp.y);
     //FPositionZ := Parent.PositionZ-(vp.z+d)*BSConfig.VoxelSizeInv;
   end else
+  if Canvas.ModeRootPostitioning = mpRelativeLeftTopCornerScreen then
   begin
     FPosition2d.x := round(FCanvas.Renderer.WindowWidth  * 0.5 + vp.x);
     FPosition2d.y := round(FCanvas.Renderer.WindowHeight * 0.5 - vp.y);
-    //FPositionZ := (vp.z+d)*BSConfig.VoxelSizeInv;
+  end else
+  begin
+    FPosition2d.x := round(vp.x);
+    FPosition2d.y := round(-vp.y);
   end;
 
   if not FIsBuilding and (FAlign <> TObjectAlign.oaNone) then
@@ -1738,12 +1742,12 @@ begin
     exit;
   FLayer2d := Value;
   if Assigned(FData) then
-    SetCanvasObjectPosition(FPosition2d.X, FPosition2d.Y, FData.BaseInstance);
+    SetCanvasObjectPosition(FPosition2d.X, FPosition2d.Y);
 end;
 
 function TCanvasObject.GetIsVisible: boolean;
 begin
-  Result := Assigned(FData) and FCanvas.Renderer.SceneInstanceToRenderInstance(FData.BaseInstance).Visible;
+  Result := Assigned(FData) and FCanvas.Renderer.IsInstanceVisible(FData);
 end;
 
 procedure TCanvasObject.SetMarginBottom(const Value: BSFloat);
@@ -1793,10 +1797,9 @@ begin
   Position2d := FPosition2d;
 end;
 
-procedure TCanvasObject.SetCanvasObjectPosition(X, Y: BSFloat; CanvasObjectInstance: PGraphicInstance);
+procedure TCanvasObject.SetCanvasObjectPosition(X, Y: BSFloat);
 var
   z: BSFloat;
-  p: TVec3f;
   s_half: TVec2f;
   sp_half: TVec2f;
   parent_size: TVec2f;
@@ -1820,9 +1823,8 @@ begin
     else
       sp_half := vec2(0.0, 0.0);
 
-    p := vec3(s_half.x + (X*BSConfig.VoxelSize - sp_half.x), -s_half.y - (Y*BSConfig.VoxelSize - sp_half.y), z);
+    FData.Position := vec3(s_half.x + (X*BSConfig.VoxelSize - sp_half.x), -s_half.y - (Y*BSConfig.VoxelSize - sp_half.y), z);
 
-    FData.SetPositionInstance(CanvasObjectInstance, p);
     FPosition2d := vec2(X, Y);
 
   finally
@@ -1875,7 +1877,7 @@ end;
 procedure TCanvasObject.SetPosition2d(const AValue: TVec2f);
 begin
 
-  SetCanvasObjectPosition(AValue.X, AValue.Y, FData.BaseInstance);
+  SetCanvasObjectPosition(AValue.X, AValue.Y);
 
   SetDefaultSizeRightBottomAnchors;
   SetDefaultSizeLeftTopAnchors;
@@ -1888,7 +1890,7 @@ end;
 procedure TCanvasObject.SetPositionZ(const Value: BSFloat);
 begin
   FPositionZ := Value;
-  SetCanvasObjectPosition(FPosition2d.X, FPosition2d.Y, FData.BaseInstance);
+  SetCanvasObjectPosition(FPosition2d.X, FPosition2d.Y);
 end;
 
 procedure TCanvasObject.SetWidth(const Value: BSFloat);
@@ -1972,10 +1974,6 @@ end;
 procedure TCanvasObject.Reload;
 begin
   FData.ChangedMesh;
-  //if FData.StaticObject then
-  //	FData.ChangedMesh
-  //else
-  //  CalcBB;
 end;
 
 procedure TCanvasObject.ReloadAnchorsAlign;
@@ -2102,7 +2100,7 @@ begin
         new_ps.Y := Round(FStartScalePos.y*Canvas.Scale);
       end;
 
-      SetCanvasObjectPosition(new_ps.X, new_ps.Y, FData.BaseInstance);
+      SetCanvasObjectPosition(new_ps.X, new_ps.Y);
 
     end else  { if Canvas.Scalable and not FBanScalableMode then }
     begin
@@ -2133,7 +2131,7 @@ begin
       end;
 
       //if (abs(new_ps.X - FPosition2d.X) > EPSILON) or (abs(new_ps.Y - FPosition2d.Y) > EPSILON) then
-        SetCanvasObjectPosition(new_ps.X, new_ps.Y, FData.BaseInstance);
+        SetCanvasObjectPosition(new_ps.X, new_ps.Y);
     end;
 
     RealignChildren;
@@ -2429,7 +2427,7 @@ begin
   if Anchors[aRight] or Anchors[aBottom] then
     TryRealign
   else
-    SetCanvasObjectPosition(pos.X, pos.Y, Data.BaseInstance);
+    SetCanvasObjectPosition(pos.X, pos.Y);
 end;
 
 procedure TCanvasText.SetTextAlign(const Value: TTextAlign);
@@ -3149,8 +3147,8 @@ var
   p: TCircle;
   i: int32;
 begin
-  p := TCircle(PGraphicInstance(Value.BaseHeader.Instance).Owner.Owner);
-  if not p.Data.IsDrag or IsBuilding then
+  p := TCircle(TGraphicObject(Value.BaseHeader.Instance).Owner);
+  if not FCanvas.Renderer.IsInstanceDrag(p.Data) or IsBuilding then
     exit;
   if Canvas.Scalable and not FBanScalableMode then
   begin
@@ -3386,7 +3384,7 @@ var
 begin
   inherited;
 
-  { distributes colors on all vertexes from control points
+  { distributes colors on all vertices from control points
     if the object has mesh which contains color in every vertex }
 
   if TComplexCurveObject(Data).MultiColor then
@@ -3776,7 +3774,7 @@ begin
   inherited;
   if FFill then
   begin
-    { for correct ray test BB MUST be aligned to center Scene, therefore subtract middle of current shape }
+    { for a correct ray test, BB MUST be aligned to the center of the scene, therefore subtract middle of current shape }
     Data.Mesh.AddVertex(vec3(round(FA.x), round(FCanvas.Renderer.WindowHeight-FA.y), 0.0));
     Data.Mesh.AddVertex(vec3(round(FB.x), round(FCanvas.Renderer.WindowHeight-FB.y), 0.0));
     Data.Mesh.AddVertex(vec3(round(FC.x), round(FCanvas.Renderer.WindowHeight-FC.y), 0.0));

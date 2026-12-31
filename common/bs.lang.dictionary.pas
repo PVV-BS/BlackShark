@@ -28,7 +28,7 @@ unit bs.lang.dictionary;
 
 interface
 
-// return translate in current language
+// Return the translation in the current language
 function GetSentence(const NameSentence: string): string;
 
 // you can add own dictionaries by AddToExisting = true

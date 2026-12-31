@@ -155,7 +155,7 @@ type
   TBThread = class
   public
     type
-      { function must return true if need to next iteration }
+      { The function must return true if another iteration is needed }
       TProcessUpdate = function: boolean of object;
       TListUpdateMethods = TSingleList<TProcessUpdate>;
       THeadListUpdateMethods = TListUpdateMethods.TSingleListHead;
@@ -202,7 +202,7 @@ type
     procedure Lock;
     procedure UnLock;
 
-    { returns true if one or more of queues is not empty yet }
+    { returns true if one or more queues are not empty yet }
     function Clear: boolean; virtual;
     procedure Terminate;
     procedure ResetWaiting;

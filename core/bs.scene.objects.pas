@@ -55,9 +55,9 @@ type
     TObjectVertexes
 
     It's the base class for visualisation meshes; vertex consist of position only;
-    vertexes and indexes translate through VBO to GPU if switched on StaticObject
-    property (more suitable for static objects - no changeable the data vertexes,
-    and transforms only through MVP matrix), else every time for draw data vertexes
+    vertices and indexes translate through VBO to GPU if switched on StaticObject
+    property (more suitable for static objects - no changeable the data vertices,
+    and transforms only through MVP matrix), else every time for draw data vertices
     translate from RAM to GPU; note, the class marked as "abstract" because means
     about impossibility use him directly, so as in vertex not enough components
     for visualisation, for example, texture coordinates, colors, or appropriate
@@ -77,10 +77,10 @@ type
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     procedure ChangedMesh; override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
-    procedure DrawVertexs(Instance: PRendererGraphicInstance);
-    procedure AfterDraw({%H-}Item: TGraphicObject); override;
-    { bind vertexes componets }
+    procedure BeforeDraw; override;
+    procedure DrawVertexs(const MVP: TMatrix4f);
+    procedure AfterDraw; override;
+    { bind vertices components }
     procedure BindVBO; inline;
     procedure Clear; override;
     procedure Restore; override;
@@ -92,7 +92,7 @@ type
   {
     TTexturedVertexes
 
-    It's textured graphic object; a shape contains vertexes consist of position
+    It's textured graphic object; a shape contains vertices consist of position
     and texture coordinates; if defined new color, then color take as texture from
     manager textures; important a feature this class, in addition use a texture,
     possibility use gradient fill for object generated manager textures;
@@ -117,7 +117,7 @@ type
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     destructor Destroy; override;
     class function CreateMesh: TMesh; override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
     property Texture: PTextureArea read FTexture write SetTexture;
     property ReplaceColor: boolean read FReplaceColor write SetReplaceColor;
   end;
@@ -131,7 +131,7 @@ type
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     class function CreateMesh: TMesh; override;
     procedure CreateVertexBuffer;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
     property Texture: IBlackSharkTexture read FTexture write FTexture;
     property Size: TVec2f read FSize write SetSize;
   end;
@@ -139,9 +139,9 @@ type
   {
     TColoredVertexes
 
-    The class fills a single color; the shape contains vertexes
+    The class fills a single color; the shape contains vertices
     consist of points (positions); color translate to shader through uniform;
-    vertexes and indexes translate through VBO;
+    vertices and indexes translate through VBO;
   }
 
   TColoredVertexes = class(TObjectVertexes)
@@ -155,7 +155,7 @@ type
     procedure SetShader(const AShader: IBlackSharkShader); override;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
   end;
 
   {  }
@@ -180,7 +180,7 @@ type
   { TComplexCurveObject
 
     The object can draw two models:
-      - single color for all mesh vertexes; a vertex consists of point only (mesh type TMeshP);
+      - single color for all mesh vertices; a vertex consists of point only (mesh type TMeshP);
       - own color for every mesh vertex (mesh type TMeshPCrgba);
   }
 
@@ -206,9 +206,9 @@ type
     procedure WriteComponent(AIndexVertex: int32; AVertexComponent: TVertexComponent; const AValue: TVec3f); overload;
     procedure WriteComponent(AIndexVertex: int32; AVertexComponent: TVertexComponent; const AValue: TVec4f); overload;
     procedure Build;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
     property MultiColor: boolean read FMultiColor write SetMultiColor;
-    { if it is more 0 then the line has strokes }
+    { if it is greater than 0 then the line has strokes }
     property StrokeLength: BSFloat read FStrokeLength write SetStrokeLength;
   end;
 
@@ -278,7 +278,7 @@ type
     FLineThickness: BSFloat;
     FSize: TVec2f;
     //FDrawedData: TMesh;
-    //procedure DrawLayout(Instance: PRendererGraphicInstance);
+    //procedure DrawLayout(Instance: TGraphicObject);
     procedure SetDrawOn(const Value: boolean);
     procedure SetLineThickness(const Value: BSFloat);
     procedure SetSize(const Value: TVec2f);
@@ -303,7 +303,7 @@ type
     procedure SetLineWidth(AValue: BSFloat);
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
     // draw double colored solid lines
     procedure Draw(AWidth: BSFloat; AHorizontal: boolean; ACount: int32);
     procedure Clear; override;
@@ -383,8 +383,8 @@ type
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
     destructor Destroy; override;
     class function CreateMesh: TMesh; override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
-    { method bulds mesh for out a text data }
+    procedure BeforeDraw; override;
+    { method builds mesh for out a text data }
     procedure Build;
     procedure BeginChangeProp;
     procedure EndChangeProp;
@@ -395,13 +395,13 @@ type
     property TextData: bs.strings.PString read FText write SetTextData;
     { calculator properties of lines and required size of space }
     property TxtProcessor: TTextProcessor read GetTxtProcessor write SetTxtProcessor;
-    { drawed a font; assigned only outside }
+    { drawn a font; assigned only outside }
     property Font: IBlackSharkFont read FFont write SetFont;
     { after build it defines which row from array of strings were showed last
       (array of strings see in TxtProcessor property) }
     property IndexLastStringInViewport: int32 read FIndexLastStringInViewport;
     property DiscardBlanks: boolean read FDiscardBlanks write SetDiscardBlanks;
-    { offset of vewport over text }
+    { offset of viewport over text }
     property OffsetX: BSFloat read FOffsetX write SetOffsetX;
     property OffsetY: BSFloat read FOffsetY write SetOffsetY;
     { a maximal width of window for out text, pixels; default 0 - not limited }
@@ -430,7 +430,7 @@ type
     procedure SetTexture(const Value: PTextureArea);
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
     property Color: TColor4f read FColor write FColor;
     property Texture: PTextureArea read FTexture write SetTexture;
     property ShaderNameSingleColored: string read FShaderNameSingleColor write FShaderNameSingleColor;
@@ -452,7 +452,7 @@ type
         BB: TBox3f;
         Lines: TGraphicObjectLines;
       end;
-      TContBB = TListDual<PPair>;//TBinTreeTemplate<PBox3f, PPair>;
+      TContBB = TListDual<PPair>;
       TContNode = TContBB.PListItem;
   private
     Container: TContBB;
@@ -481,7 +481,7 @@ type
     FResolutionAttr: PShaderParametr;
   public
     constructor Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene); override;
-    procedure BeforeDraw({%H-}Item: TGraphicObject); override;
+    procedure BeforeDraw; override;
     property Size: TVec2f read FSize write FSize;
   end;
 
@@ -619,7 +619,7 @@ begin
 
       // Automticaly set visibility by depend on position of Frustum
       if UpdateCount <= 0 then
-        FScene.InstanceTransform(BaseInstance, true);
+        FScene.InstanceTransform(Self, true);
 
     end;
   end else
@@ -673,14 +673,14 @@ end;
 constructor TObjectVertexes.Create(AOwner: TObject; AParent: TGraphicObject; AScene: TBScene);
 begin
   inherited;
-  DrawInstance := DrawVertexs;
+  Draw := DrawVertexs;
   FMesh := CreateMesh;
 end;
 
-procedure TObjectVertexes.DrawVertexs(Instance: PRendererGraphicInstance);
+procedure TObjectVertexes.DrawVertexs(const MVP: TMatrix4f);
 begin
   if Assigned(MVPUniform) then
-    glUniformMatrix4fv(MVPUniform.Location, 1, GL_FALSE, @Instance.LastMVP);
+    glUniformMatrix4fv(MVPUniform.Location, 1, GL_FALSE, @MVP);
 
   if StaticObject then
   begin
@@ -768,7 +768,7 @@ begin
   end;
 end;
 
-procedure TObjectVertexes.AfterDraw(Item: TGraphicObject);
+procedure TObjectVertexes.AfterDraw;
 begin
   inherited;
   {$ifndef ultibo}
@@ -777,7 +777,7 @@ begin
   {$endif}
 end;
 
-procedure TObjectVertexes.BeforeDraw(Item: TGraphicObject);
+procedure TObjectVertexes.BeforeDraw;
 begin
   {$ifndef ultibo}
   if FVAO > 0 then
@@ -796,7 +796,7 @@ end;
 
 { TBlackSharkTexturedGraphicItem }
 
-procedure TTexturedVertexes.BeforeDraw(Item: TGraphicObject);
+procedure TTexturedVertexes.BeforeDraw;
 begin
   inherited;
   if Assigned(FTexture) then
@@ -827,7 +827,7 @@ end;
 
 destructor TTexturedVertexes.Destroy;
 begin
-  { it is single owner the texture - free its }
+  { if it is the sole owner of the texture, free the texture }
   RefTexture := nil;
   inherited;
 end;
@@ -896,7 +896,7 @@ end;
 
 { TColoredVertexes }
 
-procedure TColoredVertexes.BeforeDraw(Item: TGraphicObject);
+procedure TColoredVertexes.BeforeDraw;
 begin
   inherited;
   if Assigned(ColorUniform) then
@@ -934,7 +934,7 @@ end;
 
 { TColoredVertexesOrTextured }
 
-procedure TColoredVertexesOrTextured.BeforeDraw(Item: TGraphicObject);
+procedure TColoredVertexesOrTextured.BeforeDraw;
 begin
   inherited;
   if FTexture <> nil then
@@ -1068,7 +1068,7 @@ begin
   end;
 end;
 
-procedure TGraphicObjectText.BeforeDraw(Item: TGraphicObject);
+procedure TGraphicObjectText.BeforeDraw;
 begin
   inherited;
   if not FFont.IsVectoral then
@@ -1777,7 +1777,7 @@ end;
 
 destructor TGraphicObjectAxises.Destroy;
 begin
-  { so as in a parental destructor, therefore skip releasing the axises }
+  { so as in a parental destructor, therefore skip releasing the axes }
   // FAxelX.Free;
   // FAxelY.Free;
   // FAxelZ.Free;
@@ -1796,7 +1796,7 @@ var
   p: PPair;
 begin
   new(p);
-  p.BB := BB.BaseInstance.BoundingBox;
+  p.BB := BB.BoundingBox;
   p.Lines := TGraphicObjectLines.Create(Self, BB, BB.Scene);
   p.Lines.StaticObject := false;
   p.Lines.LineWidth := FWidthLines;
@@ -1946,13 +1946,13 @@ end;
 
 procedure TBoundingBoxVisualizer.Update(BB: TGraphicObject; ContNode: TContNode);
 begin
-  ContNode.Item.BB := BB.BaseInstance.BoundingBox;
+  ContNode.Item.BB := BB.BoundingBox;
   Draw(ContNode.Item);
 end;
 
 { TGraphicObjectFog }
 
-procedure TGraphicObjectFog.BeforeDraw(Item: TGraphicObject);
+procedure TGraphicObjectFog.BeforeDraw;
 begin
   inherited;
   glUniform1f(FTimeAttr.Location, (TBTimer.CurrentTime.Low - FStartTime)/1000);
@@ -2072,7 +2072,7 @@ end;
 
 { TGraphicObjectBiColoredSolidLines }
 
-procedure TGraphicObjectBiColoredSolidLines.BeforeDraw(Item: TGraphicObject);
+procedure TGraphicObjectBiColoredSolidLines.BeforeDraw;
 begin
   inherited;
   glUniform4fv(FColor2Attr.Location, 1, @FLineColor2);
@@ -2342,7 +2342,7 @@ begin
   inherited;
 end;
 
-//procedure TLayoutObject.DrawLayout(Instance: PRendererGraphicInstance);
+//procedure TLayoutObject.DrawLayout(Instance: TGraphicObject);
 //begin
 //  glUniformMatrix4fv (TBlackSharkLayoutShader(Shader).MVP.Location, 1, GL_FALSE, @Instance.LastMVP );
 //  glUniform4fv( TBlackSharkLayoutShader(Shader).Color^.Location, 1, @FColor );
@@ -2404,7 +2404,7 @@ end;
 
 { TComplexCurveObject }
 
-procedure TComplexCurveObject.BeforeDraw(Item: TGraphicObject);
+procedure TComplexCurveObject.BeforeDraw;
 begin
   inherited;
   if Assigned(ColorUniform) then
@@ -2522,7 +2522,7 @@ end;
 
 { TInstancingTexturedQuads }
 
-procedure TInstancingTexturedQuads.BeforeDraw(Item: TGraphicObject);
+procedure TInstancingTexturedQuads.BeforeDraw;
 begin
   inherited;
   BSTextureManager.UseTexture(FTexture);

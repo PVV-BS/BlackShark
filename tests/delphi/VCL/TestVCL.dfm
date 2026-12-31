@@ -32,7 +32,6 @@ object frmMain: TfrmMain
     Align = alLeft
     TabOrder = 0
     OnClick = PanelInfoClick
-    ExplicitLeft = -3
     DesignSize = (
       225
       602)
@@ -118,70 +117,22 @@ object frmMain: TfrmMain
       State = cbChecked
       TabOrder = 1
       Visible = False
-      OnClick = cbMaxFPSClick
     end
     object GroupBox1: TGroupBox
       Left = 10
       Top = 213
       Width = 202
-      Height = 123
+      Height = 52
       Caption = 'Full screen anti-aliasing'
       TabOrder = 2
-      object lblKernel: TLabel
-        Left = 28
-        Top = 90
-        Width = 34
-        Height = 13
-        Caption = 'Kernel:'
-        Enabled = False
-      end
-      object cbFXAA: TCheckBox
-        Left = 12
-        Top = 14
-        Width = 139
-        Height = 17
-        Caption = 'Fast approXimate (FXAA)'
-        Enabled = False
-        TabOrder = 0
-        OnClick = cbFXAAClick
-      end
       object cbMSAA: TCheckBox
-        Left = 12
-        Top = 31
+        Left = 25
+        Top = 23
         Width = 131
         Height = 17
         Caption = 'Multi Sampling (MSAA)'
-        TabOrder = 1
+        TabOrder = 0
         OnClick = cbMSAAClick
-      end
-      object cbMSAAByKernel: TCheckBox
-        Left = 12
-        Top = 67
-        Width = 165
-        Height = 17
-        Caption = 'Multi Sampling (MSAA)'
-        Enabled = False
-        TabOrder = 2
-        OnClick = cbMSAAByKernelClick
-      end
-      object cbKernels: TComboBox
-        Left = 67
-        Top = 85
-        Width = 110
-        Height = 22
-        Style = csOwnerDrawFixed
-        TabOrder = 3
-        OnChange = cbKernelsChange
-      end
-      object cbPSSAA: TCheckBox
-        Left = 12
-        Top = 49
-        Width = 187
-        Height = 17
-        Caption = 'Super Sampling 4x (SSAA) (Soft)'
-        Enabled = False
-        TabOrder = 4
-        OnClick = cbPSSAAClick
       end
     end
     object GroupBox2: TGroupBox

@@ -216,7 +216,7 @@ procedure TBCheckBoxCustom.OnBodyMouseUp(const Data: BMouseData);
 var
   dist: BSFloat;
 begin
-  if FCanvas.Renderer.HitTestInstance(Data.X, Data.Y, FMainBody.Data.BaseInstance, dist) then
+  if FCanvas.Renderer.HitTestInstance(Data.X, Data.Y, FMainBody.Data, dist) then
   begin
     IsChecked := not IsChecked;
     if not Focused then
@@ -269,7 +269,7 @@ end;
 
 procedure TBCheckBoxCustom.UpdateTextPostion;
 begin
-  { a position of the text mesuared in pixels }
+  { a position of the text measured in pixels }
   FText.Position2d := vec2(UncheckedRect.Width + 5, (UncheckedRect.Height - FText.Height)*0.5);
 end;
 

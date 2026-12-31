@@ -93,7 +93,7 @@ type
       available values:
         - GL_CLAMP_TO_EDGE - absent wrap - default value;
         - GL_REPEAT - repeat texture;
-        - GL_MIRRORED_REPEAT - mirrored image on evry natural number texture coordinate;
+        - GL_MIRRORED_REPEAT - mirrored image on every natural number texture coordinate;
       }
     property WrapOptions: GLint read GetWrapOptions write SetWrapOptions;
     property SelfArea: PTextureArea read GetTextureArea;
@@ -155,7 +155,7 @@ type
     procedure BeginUpdate; stdcall;
     procedure EndUpdate(ReloadIfNeed: boolean); stdcall;
     procedure ClearAreas; virtual; stdcall;
-    { return UV coordinate color into texture }
+    { Return the texture color at the UV coordinate }
     function GenFrameUV(const Rect: TRectBSi): PTextureArea; overload;
     function GenFrameUV(const X, Y, AreaWidth, AreaHeight: int32): PTextureArea; overload; stdcall;
     function Open(const FileName: string): boolean; overload;
@@ -173,7 +173,7 @@ type
       TBlackSharkRenderer.Renderers.Items[0]); if TBlackSharkRenderer.Renderers.Count > 0 then
       first pass always contain FBO for translate result draw geometry to next
       passes as texture; if TBlackSharkRenderer.Renderers.Count = 1 then first
-      pass don't contains FBO and need create new pass by TBlackSharkRenderer.AddRenderer }
+      the pass does not contain an FBO and need create new pass by TBlackSharkRenderer.AddRenderer }
     procedure CopyFromGPU(const Rect: TRectBSi);
     { Load texture to GPU memory with current set properties: filtering and wrapping }
     procedure LoadToGPU(FreeRawData: boolean = false); virtual;
@@ -196,7 +196,7 @@ type
       available values:
         - GL_CLAMP_TO_EDGE - absent wrap - default value;
         - GL_REPEAT - repeat texture;
-        - GL_MIRRORED_REPEAT - mirrored image on evry natural number texture coordinate;
+        - GL_MIRRORED_REPEAT - mirrored image on every natural number texture coordinate;
       }
     property WrapOptions: GLint read GetWrapOptions write SetWrapOptions;
     property MipMap: boolean read FMipMap write SetMipMap;
@@ -566,7 +566,7 @@ begin
   FPicture.Canvas.Changed := false;
   if FProgramID > 0 then
     glDeleteTextures(1, @FProgramID);
-	// request in OpenGL free rexture index
+	// request in OpenGL free texture index
 	glGenTextures(1, @FProgramID);
   if (FProgramID = 0) then
     raise Exception.Create('Cannot load texture to GPU!');
@@ -673,7 +673,7 @@ begin
   if FillBorder then
   begin
     h := FPicture.Canvas.Height-1;
-    // for coorect blend copy part texture as border to gap
+    // for correct blend copy part texture as border to gap
     // border right and left
     if (Pos.x > 0) then
     begin

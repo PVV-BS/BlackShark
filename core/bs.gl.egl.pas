@@ -532,7 +532,7 @@ uses
     SysUtils
   {$ifdef FPC}
     {$ifdef X}
-    , cwstring // include the unit otherwise get excepion on LoadLibrary(X11)
+    , cwstring // include the unit otherwise get exception on LoadLibrary(X11)
     {$endif}
   , math
   {$endif}

@@ -297,7 +297,7 @@ type
     procedure DoChangePosition(const NewPosition: TVec2d); virtual;
     function GetPosition: TVec2f; virtual; abstract;
     procedure SetPosition(const Value: TVec2f); virtual; abstract;
-    { mouse events; X, Y - position relative left-up corner veiwport }
+    { mouse events; X, Y - position relative left-up corner viewport }
     procedure MouseUp(X, Y: int32); virtual;
     procedure MouseMove(X, Y: int32); virtual;
     procedure OnChangeSelectItemDo(Item: ISchemeItemVisual); virtual;
@@ -322,7 +322,7 @@ type
     procedure DragItem(Item: ISchemeItemVisual); virtual;
     procedure DragDropItem(Item: ISchemeItemVisual); virtual;
     procedure EndDragItems; virtual;
-    { in cases when a shape changes parent, need to hide the item but not delete
+    { when a shape changes parent, hide the item without deleting it
       from a model }
     procedure RemoveFromSpaceTree(Item: ISchemeItemVisual);
     { remove from view all children of Ancestor }
@@ -849,7 +849,7 @@ var
   o: TVec2i;
 begin
   p := Value;
-  { align position if grid is drawed and the object is not stretched by user }
+  { align position if grid is drawn and the object is not stretched by user }
   if FRenderer.FDrawGrid and not FRenderer.IsResizing and not FIsDrag then
   begin
     { position and size }
@@ -967,7 +967,7 @@ begin
   if ParentBlock = nil then
     raise Exception.Create('Parameter ParentBlock must be valid!');
 
-  { Reset copyedID to -1 for it can learn which items are copyed (they have
+  { Reset copyedID to -1 for it can learn which items are copied (they have
     CopyedID >= 0) }
   FModel.ResetCopyedItemID;
   Destination.ResetCopyedItemID;
@@ -1101,7 +1101,7 @@ begin
   Result := ISchemeItemVisual(Item.View);
   Result.Caption := Caption;
 
-  { after create need set position for located it to space tree, therfor here
+  { after create need set position for located it to space tree, therefore here
     we do not do it }
   // UpdateInSpaceTree(Result);
   Modified := true;
@@ -1856,7 +1856,7 @@ begin
   ChangeData.Shape := SchemarioItem.FSchemeData;
   ChangeData.CodeChange := TCodeChange.ccDelete;
   OnChangeItem(@ChangeData);
-  { TODO: history; !!! not must merely remove from model, need to do recurcieve if
+  { TODO: history; !!! not must merely remove from model, need to do recursive if
     we will be save history }
   SchemarioItem.FSchemeData.Free;
   // FModel.Remove(SchemarioItem.FSchemeData);

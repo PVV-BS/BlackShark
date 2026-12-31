@@ -168,7 +168,7 @@ var
 begin
   if Running then
     exit;
-  tri := TTriangle(PRendererGraphicInstance(Data.BaseHeader.Instance).Instance.Owner.TagPtr);
+  tri := TTriangle(TGraphicObject(Data.BaseHeader.Instance).TagPtr);
   if Point1 <> nil then
     FreePoints;
 
